@@ -210,6 +210,18 @@ fn agent_job_history_round_trips() {
     assert_eq!(again.agent().agent_job_history, cfg.agent().agent_job_history);
 }
 
+/// DEV-2516: `agent.job_limits` is off by default, guards `provider`, and survives a canonical rewrite.
+#[test]
+fn agent_job_limits_round_trip() {
+    let default = parse_global_from_yaml_str("default.project: DEV\n").unwrap();
+    assert_eq!((default.agent().agent_job_limits.enabled, default.agent().agent_job_limits.fields.join(",")), (false, "provider".to_string()));
+    let cfg = parse_global_from_yaml_str("agent:\n  job_limits:\n    enabled: true\n    tags: [ready]\n    allow:\n      triage: [tickets, agents]\n").unwrap();
+    assert_eq!(cfg.agent().agent_job_limits.allow["triage"].len(), 2);
+    let again = parse_global_from_yaml_str(&to_canonical_global_yaml(&cfg)).unwrap();
+    assert_eq!(again.agent().agent_job_limits, cfg.agent().agent_job_limits);
+    assert!(parse_global_from_yaml_str("agent:\n  job_limits:\n    allow:\n      triage: [everything]\n").is_err(), "an unknown permission is refused");
+}
+
 #[test]
 fn agent_model_prices_merge_by_model_and_round_trip() {
     let mut base = parse_global_from_yaml_str(

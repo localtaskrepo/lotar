@@ -7,6 +7,8 @@ pub enum IdentitySource {
     /// The author a CLI or MCP process named when it sent its write to the
     /// running instance (DEV-1030).
     Caller,
+    /// The agent job whose identity the caller has (DEV-2516).
+    AgentJob,
     ConfigDefaultReporter,
     ProjectManifestAuthor,
     GitUserName,
@@ -19,6 +21,7 @@ impl fmt::Display for IdentitySource {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             IdentitySource::Caller => write!(f, "the caller's X-Lotar-Actor header"),
+            IdentitySource::AgentJob => write!(f, "the agent job's identity"),
             IdentitySource::ConfigDefaultReporter => write!(f, "config.default_reporter"),
             IdentitySource::ProjectManifestAuthor => write!(f, "project manifest author"),
             IdentitySource::GitUserName => write!(f, "git user.name"),

@@ -44,7 +44,7 @@ pub(crate) fn validate_rules(file: &AutomationFile, config: &ResolvedConfig) -> 
         if updating.is_none() && has_actor_condition(rule) {
             result.add_error(ValidationError::warning(
                 Some("automation".to_string()),
-                format!("Rule '{name}': an actor condition never matches without an updating hook. For a custom field named actor, write field:actor."),
+                format!("Rule '{name}': an actor or actor_verified condition never matches without an updating hook. For a custom field named actor, write field:actor."),
             ));
         }
         if let Some(action) = updating

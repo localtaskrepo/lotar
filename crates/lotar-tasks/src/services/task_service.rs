@@ -15,6 +15,7 @@ use crate::storage::task_row::TaskRow;
 use crate::storage::transaction::MultiFileTransaction;
 use crate::types::{Priority, TaskChange, TaskChangeLogEntry, TaskStatus, TaskType};
 use crate::utils::identity::{resolve_current_user_for_project, resolve_me_alias_for_project};
+use crate::utils::job_identity;
 use crate::utils::project::generate_project_prefix;
 use crate::utils::tags::normalize_tags;
 use crate::utils::time;
@@ -740,6 +741,17 @@ impl TaskService {
         if title.trim().is_empty() {
             return Err(LoTaRError::ValidationError("Title cannot be empty.".to_string()));
         }
+        if !options.no_actor {
+            job_identity::check_new(&job_identity::Requested {
+                assignee: assignee.as_deref(),
+                reporter: reporter.as_deref(),
+                tags: &tags,
+                fields: custom_fields.iter().flat_map(|fields| fields.keys().map(String::as_str)).collect(),
+            })
+            .map_err(LoTaRError::ValidationError)?;
+        }
+        // A job files tickets under its own name, whoever the caller says it is (DEV-2516).
+        let reporter = job_identity::agent_name().filter(|_| !options.no_actor).or(reporter);
         let normalized_sprints = Self::normalize_sprint_ids(&sprints);
         let normalized_releases = Self::normalize_sprint_ids(&releases);
         crate::services::release_service::ReleaseService::ensure_exist(&storage.root_path, &normalized_releases)?;
@@ -893,6 +905,7 @@ impl TaskService {
 
     /// Sets `write_started` right before the first file of the task is written.
     fn create_marking_write(storage: &mut Storage, req: TaskCreate, options: CreateOptions, write_started: &mut bool) -> LoTaRResult<TaskDTO> {
+        let _own = options.no_actor.then(job_identity::own_work);
         let (project_name, skip_automation, no_actor) = (options.project_name.clone(), options.skip_automation, options.no_actor);
         let NewTask { task: t, project, sprints: desired_set, .. } = Self::new_task(storage, req, options)?;
 
@@ -1480,6 +1493,8 @@ impl TaskService {
         context: TaskUpdateContext,
         relationship_delta: Option<F>,
     ) -> LoTaRResult<TaskUpdateReceipt> {
+        // A change lotar makes by itself isn't the calling job's (DEV-2516).
+        let _own = context.no_actor.then(job_identity::own_work);
         if let Some(relationships) = &mut patch.relationships {
             crate::storage::moves::spell_as_stored(&storage.root_path, relationships);
         }
@@ -1654,6 +1669,12 @@ impl TaskService {
             Self::enforce_review_owner_transition(storage, &derived, id, &existing, parsed.status.as_ref(), patch.assignee.as_deref(), &config)?;
         }
 
+        // Checked here, not only where the file is written: a held change is saved later, by lotar itself (DEV-2516).
+        let assignee = patch.assignee.as_deref().map(str::trim).filter(|name| !name.is_empty());
+        let assignee = assignee.and_then(|name| resolve_me_alias_for_project(name, Some(&storage.root_path), Some(&derived)));
+        let assignee = assignee.map(|name| crate::utils::member::normalize_member_value(&name, |name| config.is_agent(name)));
+        job_identity::check_status_and_assignee(&storage.root_path, &canonical, &existing, parsed.status.as_ref().map(TaskStatus::as_str), assignee.as_deref())
+            .map_err(LoTaRError::ValidationError)?;
         // Whoever holds the ticket's work lease owns its status and assignee
         // (DEV-320): a change from anyone else is held back for the holder
         // and applied when it lets go. Other fields stay editable so people

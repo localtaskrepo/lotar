@@ -100,6 +100,17 @@ export interface AgentHostConfig {
     note?: string | null
 }
 
+/** `agent.job_limits` (DEV-2516): what an agent job may change. */
+export interface AgentJobLimitsConfig {
+    enabled: boolean
+    /** Tags a job neither sets nor removes. */
+    tags?: string[]
+    /** Ticket fields a job doesn't change. */
+    fields: string[]
+    /** What the jobs of a profile may do beyond that. */
+    allow?: Record<string, ('tickets' | 'tags' | 'fields' | 'agents' | 'workspace')[]>
+}
+
 /** `agent.job_history` (DEV-693, global only): how long job logs are kept. */
 export interface AgentJobHistoryConfig {
     keep_days: number

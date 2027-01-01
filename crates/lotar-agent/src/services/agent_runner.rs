@@ -726,7 +726,9 @@ pub const LOTAR_MCP_JOB_TOOLS: &[&str] =
     &["task_get", "task_list", "task_update", "task_comment_add", "task_reference_add", "relationship_graph", "config_show", "whoami"];
 
 /// LoTaR's MCP server for a job, bound to its tasks directory and limited to [`LOTAR_MCP_JOB_TOOLS`].
-pub fn lotar_mcp_server(lotar_bin: &str, tasks_dir: &std::path::Path) -> harnessmux::McpServer {
+/// `identity` names the job's identity file: not every agent hands its own
+/// environment on to its MCP servers.
+pub fn lotar_mcp_server(lotar_bin: &str, tasks_dir: &std::path::Path, identity: Option<&str>) -> harnessmux::McpServer {
     harnessmux::McpServer::Stdio {
         command: lotar_bin.to_string(),
         args: vec!["mcp".to_string()],
@@ -734,7 +736,10 @@ pub fn lotar_mcp_server(lotar_bin: &str, tasks_dir: &std::path::Path) -> harness
             ("LOTAR_TASKS_DIR".to_string(), tasks_dir.to_string_lossy().to_string()),
             ("LOTAR_MCP_TOOLS".to_string(), LOTAR_MCP_JOB_TOOLS.join(",")),
             ("LOTAR_MCP_AUTORELOAD".to_string(), "0".to_string()),
-        ]),
+        ])
+        .into_iter()
+        .chain(identity.map(|file| (crate::services::job_identity::IDENTITY_VAR.to_string(), file.to_string())))
+        .collect(),
     }
 }
 
@@ -1496,11 +1501,13 @@ done
 
     #[test]
     fn lotar_mcp_is_limited_to_the_job_tools() {
-        let harnessmux::McpServer::Stdio { command, args, env } = lotar_mcp_server("/bin/lotar", std::path::Path::new("/repo/.tasks")) else {
+        let harnessmux::McpServer::Stdio { command, args, env } = lotar_mcp_server("/bin/lotar", std::path::Path::new("/repo/.tasks"), Some("/repo/job.json"))
+        else {
             panic!("stdio server expected");
         };
         assert_eq!((command.as_str(), args.as_slice()), ("/bin/lotar", ["mcp".to_string()].as_slice()));
         assert_eq!(env["LOTAR_TASKS_DIR"], "/repo/.tasks");
+        assert_eq!(env["LOTAR_JOB_IDENTITY"], "/repo/job.json");
         assert!(env["LOTAR_MCP_TOOLS"].contains("task_update") && !env["LOTAR_MCP_TOOLS"].contains("agent_"));
     }
 }

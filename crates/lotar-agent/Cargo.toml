@@ -44,6 +44,7 @@ blake3.workspace = true
 jiff.workspace = true
 dirs.workspace = true
 fs2.workspace = true
+getrandom.workspace = true
 harnessmux.workspace = true
 indexmap.workspace = true
 libc.workspace = true

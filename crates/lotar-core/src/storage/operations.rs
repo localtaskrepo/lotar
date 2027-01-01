@@ -5,6 +5,7 @@ use crate::own_writes::Expected;
 use crate::storage::identity::{TaskId, TaskLocation};
 use crate::storage::safety::{atomic_write_file, validate_project_prefix, with_storage_lock};
 use crate::storage::task::Task;
+use crate::utils::job_identity::{self, JobPermission};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -271,6 +272,7 @@ impl StorageOperations {
             if old_task == merged {
                 return Ok(());
             }
+            job_identity::check_change(root_path, id, &old_task, &merged)?;
             let file_string = serde_yaml_ng::to_string(&merged)?;
             let expected = Expected::one(root_path, &file_path, Some(file_string.as_bytes()));
             atomic_write_file(&file_path, &file_string)?;
@@ -326,6 +328,7 @@ impl StorageOperations {
             let mut after = before.clone();
             let changed = mutation(&mut after)?;
             if changed {
+                job_identity::check_change(root_path, id, &before, &after).map_err(LoTaRError::ValidationError)?;
                 let file_string = serde_yaml_ng::to_string(&after).map_err(|err| LoTaRError::SerializationError(err.to_string()))?;
                 let expected = Expected::one(root_path, &file_path, Some(file_string.as_bytes()));
                 atomic_write_file(&file_path, &file_string)?;
@@ -356,7 +359,7 @@ impl StorageOperations {
         let content = fs::read_to_string(&file_path)?;
         let old_task =
             crate::storage::task::parse_task_file_tolerant(&file_path, &content).ok_or("Cannot safely edit malformed task YAML; repair the task file first")?;
-        Self::stage_task_edit(file_path, id, &old_task, new_task)
+        Self::stage_task_edit(project_path, file_path, id, &old_task, new_task)
     }
 
     /// [`Self::prepare_task_edit`] from `stored`, the task as its file holds
@@ -371,14 +374,21 @@ impl StorageOperations {
         if let Some(message) = archived_refusal(project_path, &file_path, id) {
             return Err(message.into());
         }
-        Self::stage_task_edit(file_path, id, stored, new_task)
+        Self::stage_task_edit(project_path, file_path, id, stored, new_task)
     }
 
-    fn stage_task_edit(file_path: PathBuf, id: &str, stored: &Task, new_task: &Task) -> Result<(PathBuf, String), Box<dyn std::error::Error>> {
+    fn stage_task_edit(
+        project_path: &Path,
+        file_path: PathBuf,
+        id: &str,
+        stored: &Task,
+        new_task: &Task,
+    ) -> Result<(PathBuf, String), Box<dyn std::error::Error>> {
         if let Some(message) = stub_refusal(stored, id) {
             return Err(message.into());
         }
         let merged = Self::merge_task_extensions(stored, new_task);
+        job_identity::check_change(project_path.parent().unwrap_or(project_path), id, stored, &merged)?;
         let file_string = serde_yaml_ng::to_string(&merged)?;
         Ok((file_path, file_string))
     }
@@ -418,6 +428,7 @@ impl StorageOperations {
         }
 
         Self::refuse_cross_root(root_path, id)?;
+        job_identity::check_action(Some(JobPermission::Tickets), &format!("delete {id}"))?;
 
         let project_path = root_path.join(project);
 
@@ -459,6 +470,7 @@ impl StorageOperations {
     pub fn move_archive(root_path: &Path, id: &str, archive: bool) -> LoTaRResult<Option<(PathBuf, PathBuf)>> {
         let parsed = TaskId::parse(id).map_err(|err| LoTaRError::InvalidTaskId(format!("{id}: {err}")))?;
         Self::refuse_cross_root(root_path, id).map_err(|err| LoTaRError::ValidationError(err.to_string()))?;
+        job_identity::check_action(Some(JobPermission::Tickets), &format!("archive or unarchive {id}")).map_err(LoTaRError::ValidationError)?;
         let project_path = root_path.join(&parsed.project);
         with_storage_lock(&project_path, "task", || {
             let file = match crate::storage::layout::find(&project_path, parsed.number).as_slice() {

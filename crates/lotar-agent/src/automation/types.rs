@@ -321,6 +321,11 @@ pub struct AutomationConditionGroup {
     /// matches on other events.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub actor: Option<AutomationFieldCondition>,
+    /// Whether lotar knows who makes that change (DEV-2516): an agent job
+    /// by its identity, or a person at a terminal or in the web UI. A name
+    /// a program only sends isn't verified.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub actor_verified: Option<bool>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub custom_fields: BTreeMap<String, AutomationFieldCondition>,
     #[serde(flatten)]
@@ -334,6 +339,10 @@ pub struct AutomationCommentCondition {
     /// `@any` included).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub author: Option<AutomationFieldCondition>,
+    /// Whether lotar knows who wrote it, as `actor_verified` says of an
+    /// update (DEV-2516).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub verified: Option<bool>,
     /// The option keys an answer comment chose (DEV-488), matched like
     /// `tags`. Comments that answer nothing have no value (`exists: false`).
     #[serde(default, skip_serializing_if = "Option::is_none")]

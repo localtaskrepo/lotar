@@ -164,6 +164,15 @@ fn main() {
         renderer.emit_warning(warning);
     }
 
+    // In an agent job the writes are the job's, whatever name the command
+    // carries; at a terminal they are the person's (DEV-2516).
+    let _caller = (!cli.command.serves_others() && !matches!(cli.command, Commands::Usage { .. }))
+        .then(|| lotar::services::job_identity::act_as_process(&resolver.path, true));
+    if let Err(refusal) = lotar::services::job_actions::check_command(&cli.command) {
+        renderer.emit_error(refusal);
+        std::process::exit(1);
+    }
+
     // Execute the command
     let result = match cli.command {
         Commands::Add(args) => {

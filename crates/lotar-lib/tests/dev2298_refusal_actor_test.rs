@@ -288,7 +288,7 @@ fn an_actor_condition_on_another_hook_is_warned_about() {
     let ws = workspace(&[]);
     set_rules(&ws, "    - name: stray\n      when: { any: [ { not: { actor: owner } } ] }\n      on: { updated: { add: { tags: [seen] } } }\n");
     let (_, text) = lotar(&ws, "claude").text(&["config", "validate"]);
-    assert!(text.contains("Rule 'stray': an actor condition never matches"), "{text}");
+    assert!(text.contains("Rule 'stray': an actor or actor_verified condition never matches"), "{text}");
     set_rules(&ws, "    - name: guard\n      when: { not: { actor: owner } }\n      on: { updating: { refuse: no } }\n");
     let (_, text) = lotar(&ws, "claude").text(&["config", "validate"]);
     assert!(!text.contains("'guard'"), "{text}");

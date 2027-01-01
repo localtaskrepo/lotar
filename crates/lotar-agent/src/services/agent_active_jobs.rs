@@ -324,6 +324,7 @@ pub fn write_prompt(tasks_dir: &Path, job_id: &str, prompt: &str) -> std::io::Re
 }
 
 pub fn unregister(tasks_dir: &Path, job_id: &str) {
+    crate::services::job_identity::revoke(job_id);
     let Some(name) = safe_name(job_id) else {
         return;
     };

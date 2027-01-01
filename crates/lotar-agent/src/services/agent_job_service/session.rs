@@ -43,6 +43,7 @@ pub(super) fn run_session(
     context_messages: &mut Vec<crate::services::agent_context_service::AgentContextMessage>,
 ) -> RunEnd {
     crate::storage::safety::check_no_storage_lock("the agent session");
+    let identity = env.get(crate::services::job_identity::IDENTITY_VAR).cloned();
     let mut session_profile = match crate::services::agent_runner::session_profile(profile, env) {
         Ok(converted) => converted,
         Err(err) => return RunEnd::Failed(err.to_string()),
@@ -61,7 +62,7 @@ pub(super) fn run_session(
     if profile.mcp.as_ref().is_some_and(|mcp| mcp.lotar) && !launch.on_host() {
         if crate::services::agent_runner::takes_mcp_servers(launch.runner_kind) {
             let bin = current_lotar_binary().map(|bin| bin.to_string_lossy().to_string()).unwrap_or_else(|| "lotar".to_string());
-            session_profile.mcp_servers.insert("lotar".to_string(), crate::services::agent_runner::lotar_mcp_server(&bin, tasks_dir));
+            session_profile.mcp_servers.insert("lotar".to_string(), crate::services::agent_runner::lotar_mcp_server(&bin, tasks_dir, identity.as_deref()));
         } else {
             notes.push(format!("The {} runner can't be given LoTaR's MCP server; the agent uses the lotar CLI instead.", launch.agent));
         }

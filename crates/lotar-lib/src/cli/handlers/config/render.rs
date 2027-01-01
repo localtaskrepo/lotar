@@ -419,6 +419,7 @@ fn render_resolved_config_yaml(
         agent_written |= write_nested(&mut agent_body, 2, "planner", &resolved.agent().agent_planner, sources.get("agent.planner"), options);
     }
     agent_written |= write_nested(&mut agent_body, 2, "job_history", &resolved.agent().agent_job_history, sources.get("agent.job_history"), options);
+    agent_written |= write_nested(&mut agent_body, 2, "job_limits", &resolved.agent().agent_job_limits, sources.get("agent.job_limits"), options);
     // Model names with their effective models (env overrides applied by
     // the caller); an env override names its variable, also without
     // `--explain` (DEV-1368).

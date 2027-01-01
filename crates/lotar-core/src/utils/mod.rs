@@ -11,6 +11,7 @@ pub mod fuzzy_match;
 pub mod git;
 pub mod identity;
 pub mod identity_detectors;
+pub mod job_identity;
 pub mod member;
 pub mod pagination;
 pub mod paths;

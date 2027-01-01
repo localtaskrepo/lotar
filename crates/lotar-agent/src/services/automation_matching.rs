@@ -39,6 +39,7 @@ pub(crate) struct ChangeSet {
 struct UpdateFacts {
     /// Who makes the change; `None` when that isn't known.
     actor: Option<String>,
+    verified: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -54,6 +55,7 @@ struct JobFacts {
 #[derive(Debug, Clone)]
 struct CommentFacts {
     author: Option<String>,
+    verified: bool,
     /// The chosen option keys of an answer comment (DEV-488); `None` when
     /// the comment answers nothing.
     choice: Option<Vec<String>>,
@@ -125,10 +127,11 @@ impl ChangeSet {
         Self::new(Some(current), current)
     }
 
-    /// No field changes: `comment` was added to `current`.
-    pub(crate) fn commented(current: &TaskDTO, comment: Option<&crate::types::TaskComment>) -> Self {
+    /// No field changes: `comment` was added to `current`, by its author when `verified`.
+    pub(crate) fn commented(current: &TaskDTO, comment: Option<&crate::types::TaskComment>, verified: bool) -> Self {
         let facts = CommentFacts {
             author: comment.and_then(|comment| comment.author.clone()),
+            verified,
             choice: comment.and_then(|comment| comment.answer.as_ref()).map(|answer| answer.choice.clone()),
             verdict: comment.and_then(|comment| comment.review.as_ref()).map(|review| review.verdict.clone()),
         };
@@ -152,8 +155,8 @@ impl ChangeSet {
     }
 
     /// The changes of an update a refusal rule checks, made by `actor`.
-    pub(crate) fn updating(previous: Option<&TaskDTO>, next: &TaskDTO, actor: Option<&str>) -> Self {
-        Self { update: Some(UpdateFacts { actor: actor.map(str::to_string) }), ..Self::new(previous, next) }
+    pub(crate) fn updating(previous: Option<&TaskDTO>, next: &TaskDTO, actor: Option<&str>, verified: bool) -> Self {
+        Self { update: Some(UpdateFacts { actor: actor.map(str::to_string), verified }), ..Self::new(previous, next) }
     }
 
     fn changed_field(&self, field: &str) -> Option<&FieldChange> {
@@ -322,6 +325,7 @@ pub(crate) fn has_comment_condition(rule: &AutomationRule) -> bool {
 pub(crate) fn has_actor_condition(rule: &AutomationRule) -> bool {
     fn walk(group: &AutomationConditionGroup) -> bool {
         group.actor.is_some()
+            || group.actor_verified.is_some()
             || group.all.iter().flatten().chain(group.any.iter().flatten()).chain(group.not.as_deref()).chain(group.current.as_deref()).any(walk)
     }
     rule.when.as_ref().is_some_and(walk)
@@ -440,6 +444,11 @@ fn matches_group(
         return false;
     }
 
+    if let Some(verified) = group.actor_verified
+        && changes.update.as_ref().is_none_or(|update| update.verified != verified)
+    {
+        return false;
+    }
     if let Some(actor) = group.actor.as_ref()
         && !matches_actor(actor, changes, config)
     {
@@ -514,6 +523,9 @@ fn matches_comment(condition: &AutomationCommentCondition, changes: &ChangeSet, 
     if let Some(review_condition) = condition.review.as_ref()
         && !matches_value_condition(review_condition, comment.verdict.clone().map(AutomationValue::String).as_ref())
     {
+        return false;
+    }
+    if condition.verified.is_some_and(|verified| verified != comment.verified) {
         return false;
     }
     let Some(author_condition) = condition.author.as_ref() else {

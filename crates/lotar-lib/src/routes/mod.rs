@@ -107,6 +107,16 @@ pub(super) fn resolve_repo_tasks_paths() -> Result<(std::path::PathBuf, std::pat
     crate::utils::git::tasks_repository(&resolve_tasks_dir()?.path).ok_or_else(|| bad_request("Not inside a git repository".into()))
 }
 
+/// 403 for a write the caller's agent job may not do (DEV-2516).
+pub(crate) fn refused(message: String) -> HttpResponse {
+    error_json(403, "FORBIDDEN", message)
+}
+
+/// The tasks folder the request is about.
+pub(crate) fn request_tasks_dir() -> Option<std::path::PathBuf> {
+    resolve_tasks_dir().ok().map(|resolver| resolver.path)
+}
+
 pub(super) fn bad_request(msg: String) -> HttpResponse {
     error_json(400, "INVALID_ARGUMENT", msg)
 }

@@ -183,6 +183,8 @@ impl FindingService {
 
     /// Fails with [`LoTaRError::Conflict`] when the ticket changed since it was read.
     fn try_join_bundle(storage: &mut Storage, id: &str, key: &str, title: &str, description: Option<&str>, related: Option<&str>) -> LoTaRResult<TaskDTO> {
+        // Reporting a finding is a job's to do, also when its ticket is an older one.
+        let _own = crate::utils::job_identity::own_work();
         let task = TaskService::get(storage, id, None)?;
         let mut keys = crate::utils::custom_fields::extract_value_strings(&task.custom_fields, FINDING_FIELD).unwrap_or_default();
         keys.push(key.to_string());
@@ -280,10 +282,8 @@ impl FindingService {
         let Some(description) = description.filter(|text| !already_reported(&task, text)) else {
             return Ok((Self::mark_seen(storage, &task.id)?, false));
         };
-        let reporter = reporter
-            .map(str::trim)
-            .filter(|value| !value.is_empty())
-            .map(str::to_string)
+        let reporter = crate::utils::job_identity::agent_name()
+            .or_else(|| reporter.map(str::trim).filter(|value| !value.is_empty()).map(str::to_string))
             .or_else(|| crate::utils::identity::resolve_current_user(Some(storage.root_path.as_path())))
             .unwrap_or_else(|| "unknown".to_string());
         let date = jiff::ZonedDateTime::now().strftime("%Y-%m-%d");
@@ -296,6 +296,8 @@ impl FindingService {
     /// Set `finding_seen` to today. Bookkeeping, not an edit: no history
     /// entry, `modified` stays, no automation.
     fn mark_seen(storage: &mut Storage, id: &str) -> LoTaRResult<TaskDTO> {
+        // lotar's note of a report, which a job may make on any ticket.
+        let _own = crate::utils::job_identity::own_work();
         let today = jiff::ZonedDateTime::now().strftime("%Y-%m-%d").to_string();
         let value = crate::types::custom_value_string(today);
         storage.mutate_task(id, |task| {

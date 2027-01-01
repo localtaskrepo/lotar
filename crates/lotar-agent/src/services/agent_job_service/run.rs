@@ -532,7 +532,12 @@ pub(super) fn run_job(
     if let Some(path) = worktree_context.worktree_path.as_ref() {
         prompt.append("Uncommitted changes from before this job", &left_changes_text(path, &ticket_branch, kept_changes.as_deref()));
     }
-    let env = job_env(&job_id, &tasks_dir, &ticket_id, &config, &profile, runner_kind);
+    let mut env = job_env(&job_id, &tasks_dir, &ticket_id, &config, &profile, runner_kind);
+    if let Err(err) = identify(&job_id, &tasks_dir, &ticket_id, &mut env, worktree_context.worktree_path.as_deref()) {
+        let end = RunEnd::Failed(format!("Could not give the job its identity: {err}"));
+        end_job(&job_id, &ticket_id, end, &context_messages, &tasks_dir, &config);
+        return;
+    }
     #[cfg(feature = "machine")]
     collect_waiting_on_host(&job_id, &ticket_id, &tasks_dir);
     // A job on an agent host readies the host; one it can't take runs here

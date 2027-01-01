@@ -215,8 +215,14 @@ pub(crate) fn invoke_tool(spec: &ToolSpec, id: Option<Value>, mut arguments: Val
     // Taken out here: the request types the handlers read don't know it.
     let force_archived = arguments.as_object_mut().and_then(|arguments| arguments.remove("force_archived"));
     let _archived_writes = crate::storage::operations::allow_archived_writes(force_archived.and_then(|force| force.as_bool()).unwrap_or(false));
-    let request = JsonRpcRequest { jsonrpc: "2.0".into(), id, method: spec.method.into(), params: arguments };
-    let mut response = (spec.handler)(request);
+    // Looked up for each call: the job may end while its server runs on (DEV-2516).
+    let _caller = crate::workspace::TasksDirectoryResolver::resolve_read_only(None, None)
+        .ok()
+        .map(|resolver| crate::services::job_identity::act_as_process(&resolver.path, false));
+    let mut response = match crate::services::job_actions::check_tool(spec.name) {
+        Ok(()) => (spec.handler)(JsonRpcRequest { jsonrpc: "2.0".into(), id, method: spec.method.into(), params: arguments }),
+        Err(refusal) => err(id, -32000, &refusal, None),
+    };
 
     if let Some(error) = response.error.take() {
         if is_reserved_code(error.code) {

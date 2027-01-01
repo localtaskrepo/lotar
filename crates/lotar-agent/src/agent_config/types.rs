@@ -2,6 +2,7 @@
 //! profiles of a config layer, moved out of lotar-core.
 
 use indexmap::IndexMap;
+use lotar_core::utils::job_identity::{JobLimits, JobPermission};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -1411,6 +1412,46 @@ const fn default_job_history_keep_days() -> u32 {
 
 const fn default_job_history_max_mb() -> u64 {
     100
+}
+
+/// What an agent job may change (DEV-2516): `agent.job_limits`. Off, a job
+/// writes under its own name but may change what anyone may.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct AgentJobLimitsConfig {
+    #[serde(default)]
+    pub enabled: bool,
+    /// Tags a job neither sets nor removes, such as those that start or approve work.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tags: Vec<String>,
+    /// Ticket fields a job doesn't set.
+    #[serde(default = "default_job_limits_fields")]
+    pub fields: Vec<String>,
+    /// What the jobs of a profile may do beyond that.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub allow: BTreeMap<String, Vec<JobPermission>>,
+}
+
+impl Default for AgentJobLimitsConfig {
+    fn default() -> Self {
+        Self { enabled: false, tags: Vec::new(), fields: default_job_limits_fields(), allow: BTreeMap::new() }
+    }
+}
+
+impl AgentJobLimitsConfig {
+    /// The limits for a job of `profile`; `None` while they are off.
+    pub fn for_profile(&self, profile: &str) -> Option<JobLimits> {
+        let profile = profile.trim().trim_start_matches('@');
+        let allow = self.allow.iter().filter(|(name, _)| name.trim().trim_start_matches('@').eq_ignore_ascii_case(profile));
+        self.enabled.then(|| JobLimits {
+            tags: self.tags.clone(),
+            fields: self.fields.clone(),
+            allow: allow.flat_map(|(_, allow)| allow.iter().copied()).collect(),
+        })
+    }
+}
+
+fn default_job_limits_fields() -> Vec<String> {
+    vec!["provider".to_string()]
 }
 
 /// An `agent.worktree.cleanup_paths` entry names a path inside the worktree:

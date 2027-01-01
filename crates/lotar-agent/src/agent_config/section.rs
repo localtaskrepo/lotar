@@ -38,6 +38,7 @@ fn value_shape(field: &str, is_global: bool) -> Shape {
         "agent_provider_gate" => Shape::of::<AgentProviderGateConfig>(),
         "agent_provider_health" => Shape::of::<AgentProviderHealthConfig>(),
         "agent_anomaly" => Shape::of::<AgentAnomalyConfig>(),
+        "agent_job_limits" => Shape::of::<AgentJobLimitsConfig>(),
         "agent_job_history" => Shape::of::<AgentJobHistoryConfig>(),
         "agent_hosts" => Shape::named(Shape::of::<AgentHostConfig>()),
         _ => Shape::Any,
@@ -100,7 +101,8 @@ macro_rules! merge_layer {
     ($target:ident <- $layer:ident, $keys:ident) => {
         let defaults = AgentGlobal::default();
         set_or_changed!($target <- $layer, $keys, defaults:
-            agent_context_enabled, agent_context_extension, agent_stall, agent_anomaly, agent_planner, agent_job_history
+            agent_context_enabled, agent_context_extension, agent_stall, agent_anomaly, agent_planner, agent_job_history,
+            agent_job_limits
         );
         // The queue gates merge key by key, as `config set` writes them (DEV-1578).
         merge_keys!($target <- $layer, $keys, defaults: agent_memory_gate {
@@ -210,6 +212,7 @@ const GLOBAL_LAYOUT: &[&str] = &[
     "agent.anomaly",
     "agent.planner",
     "agent.job_history",
+    "agent.job_limits",
     "agent.model_prices",
     "agent.providers",
     "agent.models",
@@ -217,8 +220,16 @@ const GLOBAL_LAYOUT: &[&str] = &[
     "agents",
 ];
 
-const PROJECT_LAYOUT: &[&str] =
-    &["agent.context_extension", "agent.logs_dir", "agent.context_enabled", "agent.instructions", "agent.worktree", "agent.merge", "agents"];
+const PROJECT_LAYOUT: &[&str] = &[
+    "agent.context_extension",
+    "agent.logs_dir",
+    "agent.context_enabled",
+    "agent.instructions",
+    "agent.worktree",
+    "agent.merge",
+    "agent.job_limits",
+    "agents",
+];
 
 const ENV_OVERRIDES: &[EnvOverrideDefinition] = &[
     def("agent_context_enabled", "agent_context_enabled", &["LOTAR_AGENT_CONTEXT_ENABLED"]),
@@ -274,6 +285,9 @@ impl ConfigSection for AgentSection {
         }
         if layer.agent_merge.is_some() {
             target.agent_merge = layer.agent_merge;
+        }
+        if let Some(limits) = layer.agent_job_limits {
+            target.agent_job_limits = limits;
         }
         if let Some(text) = layer.agent_context_extension
             && !text.trim().is_empty()
@@ -372,6 +386,7 @@ impl ConfigSection for AgentSection {
             "agent.disk_gate",
             "agent.stall",
             "agent.job_history",
+            "agent.job_limits",
         ]
     }
 

@@ -10,6 +10,7 @@ pub mod finding_service;
 pub mod git_history;
 pub mod insights;
 pub mod instance_writes;
+pub mod job_actions;
 pub mod project_service;
 pub mod push;
 pub mod repo_file_service;

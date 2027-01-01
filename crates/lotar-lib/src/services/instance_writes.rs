@@ -52,6 +52,10 @@ struct UpdateAnswer {
 pub struct Instance {
     url: String,
     actor: Option<String>,
+    /// The token of the agent job this process runs in (DEV-2516).
+    identity: Option<String>,
+    /// The key that shows a person typed the command.
+    person: Option<String>,
     /// Sent with [`crate::api_server::PROJECT_PREFIX_HEADER`].
     project_is_prefix: bool,
 }
@@ -60,7 +64,11 @@ pub struct Instance {
 /// now; `None` writes the files here. `note` hears once per process where
 /// the writes go (the CLI shows it with `--verbose`).
 pub fn instance_for(tasks_dir: &Path, project: Option<&str>, note: &dyn Fn(&str)) -> Option<Instance> {
-    let Some(url) = crate::services::instance::instance_url(tasks_dir) else {
+    let identity = crate::services::job_identity::credentials(tasks_dir);
+    let person = identity.is_none() && crate::utils::job_identity::actor_verified();
+    // A sandboxed job can't read the instance's record: its own file names the address.
+    let told = || identity.as_ref().filter(|_| !crate::services::instance::had_server(tasks_dir)).and_then(|identity| identity.url.clone());
+    let Some(url) = crate::services::instance::instance_url(tasks_dir).or_else(told) else {
         if !NOTED.swap(true, Ordering::Relaxed) {
             note("No instance serves this folder; writing the task files directly");
         }
@@ -74,7 +82,13 @@ pub fn instance_for(tasks_dir: &Path, project: Option<&str>, note: &dyn Fn(&str)
             note(&format!("The instance at {url} does not answer; writing the task files directly"));
         }
     }
-    reachable.then(|| Instance { url, actor: crate::utils::identity::resolve_current_user_for_project(Some(tasks_dir), project), project_is_prefix: false })
+    reachable.then(|| Instance {
+        url,
+        actor: crate::utils::identity::resolve_current_user_for_project(Some(tasks_dir), project),
+        identity: identity.map(|identity| identity.token),
+        person: person.then(crate::services::job_identity::person_key).flatten(),
+        project_is_prefix: false,
+    })
 }
 
 /// Whether a running instance serves `tasks_dir`. A paused job's retry may
@@ -119,6 +133,12 @@ impl Instance {
         let mut request = agent.post(format!("{}{path}", self.url));
         if let Some(actor) = &self.actor {
             request = request.header(crate::api_server::CALLER_HEADER, actor);
+        }
+        if let Some(identity) = &self.identity {
+            request = request.header(crate::api_server::JOB_IDENTITY_HEADER, identity);
+        }
+        if let Some(person) = &self.person {
+            request = request.header(crate::api_server::PERSON_HEADER, person);
         }
         if self.project_is_prefix {
             request = request.header(crate::api_server::PROJECT_PREFIX_HEADER, "1");
@@ -329,6 +349,9 @@ fn create_body(root: &Path, request: &TaskCreate, project: &str) -> LoTaRResult<
     use crate::utils::task_intel;
     let mut request = request.clone();
     let config = TaskService::resolve_config_for_mutation(root, project)?;
+    if let Some(agent) = crate::utils::job_identity::agent_name().filter(|_| request.reporter.as_deref().is_none_or(|reporter| reporter.trim().is_empty())) {
+        request.reporter = Some(agent);
+    }
     if request.reporter.as_deref().is_none_or(|reporter| reporter.trim().is_empty()) && config.auto_set_reporter {
         request.reporter = config
             .default_reporter
@@ -556,7 +579,7 @@ mod tests {
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let url = format!("http://{}", listener.local_addr().unwrap());
         drop(listener);
-        let instance = Instance { url, actor: None, project_is_prefix: false };
+        let instance = Instance { url, actor: None, identity: None, person: None, project_is_prefix: false };
         assert!(matches!(instance.post("/api/tasks/add", &serde_json::json!({"title": "x"})), Ok(None)));
     }
 

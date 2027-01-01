@@ -49,6 +49,13 @@ pub(super) fn host_is_allowed(host_header: &str, allowed: &[String]) -> bool {
     allowed.iter().any(|entry| entry.trim().trim_end_matches('.').eq_ignore_ascii_case(&name))
 }
 
+/// Whether a page of this server sent the request: a browser names the page's
+/// origin with every write, and a page can't change it. A program can send
+/// the header too, so this holds against other sites, not other programs.
+pub(crate) fn from_own_page(headers: &HashMap<String, String>) -> bool {
+    header_value(headers, "Origin").is_some_and(|origin| !origin.trim().is_empty()) && validate_request_origin(headers).is_ok()
+}
+
 pub(super) fn validate_request_origin(headers: &HashMap<String, String>) -> Result<(), String> {
     let Some(origin) = header_value(headers, "Origin").map(str::trim).filter(|o| !o.is_empty()) else {
         return Ok(());

@@ -106,6 +106,10 @@ pub fn act_as_caller(actor: Option<&str>) -> CallerGuard {
 /// Explain identity using the same effective project and cache as ordinary resolution.
 pub fn resolve_current_user_explain_for_project(tasks_root: Option<&Path>, project: Option<&str>) -> Option<IdentityDetection> {
     if let Some(user) = CALLER.with(|caller| caller.borrow().clone()) {
+        if let Some(job) = super::job_identity::job().filter(|job| job.agent == user) {
+            let details = Some(format!("job {} on {}", job.job, job.ticket));
+            return Some(IdentityDetection { user, source: IdentitySource::AgentJob, confidence: 100, details });
+        }
         return Some(IdentityDetection { user, source: IdentitySource::Caller, confidence: 100, details: None });
     }
     let project = effective_project(tasks_root, project);

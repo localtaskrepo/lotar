@@ -91,7 +91,7 @@ pub(crate) fn running_server(tasks_dir: &Path) -> Option<u32> {
 }
 
 /// Whether a server served `tasks_dir`, running or not.
-pub(crate) fn had_server(tasks_dir: &Path) -> bool {
+pub fn had_server(tasks_dir: &Path) -> bool {
     record(tasks_dir).is_some()
 }
 
@@ -123,6 +123,11 @@ pub fn instance_url(tasks_dir: &Path) -> Option<String> {
         return None;
     }
     record.url.filter(|url| !url.trim().is_empty())
+}
+
+/// The address of the running instance that serves `tasks_dir`, also this process.
+pub fn served_url(tasks_dir: &Path) -> Option<String> {
+    live_record(tasks_dir)?.url.filter(|url| !url.trim().is_empty())
 }
 
 /// The folder whose worker runs `tasks_dir`'s queue: its instance's own, or itself.

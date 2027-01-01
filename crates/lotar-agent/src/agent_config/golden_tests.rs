@@ -53,7 +53,7 @@ impl GoldenExtras for AgentExtras {
     }
 
     fn project_keys(&self) -> usize {
-        7
+        8
     }
 
     fn set_values(&self) -> &'static [&'static str] {

@@ -396,6 +396,7 @@ pub(super) fn stage_tasks(
     }
     let sources = staged.iter().map(|(_, _, record, ..)| inventory.source(record)).collect::<LoTaRResult<Vec<_>>>()?;
     for ((id, parsed, record, previous, edit, relationships_changed), mut task) in staged.into_iter().zip(texts.whole(&sources)?) {
+        let before = task.clone();
         if let Some(history) = edit.history {
             task.history = history;
         }
@@ -411,6 +412,7 @@ pub(super) fn stage_tasks(
                 });
             }
         }
+        crate::utils::job_identity::check_change(&storage.root_path, &id, &before, &task).map_err(LoTaRError::ValidationError)?;
         let relative = record.path.strip_prefix(canonical_root(&storage.root_path)).map_err(|_| invalid("Cross-root relationship staging refused"))?;
         txn.stage(&storage.root_path.join(relative), serde_yaml_ng::to_string(&task)?)?;
         changed.push(id);

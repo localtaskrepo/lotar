@@ -280,6 +280,8 @@ It can't match `sprint`, `release`, [relationships](#relationship-conditions), `
 
 `comment: { author: ... }` checks who wrote the comment that fired a `commented` rule. The author takes the same conditions as `assignee`: a name, a list of names, operators such as `starts_with` or `exists`, and the placeholders `@user`, `@agent` and `@any`. Names match case-insensitively. It works inside `all`, `any`, `not` and `current`, and never matches on other events, so put it only on rules with a `commented` hook. Comments from versions before 0.14 have no author: they match only `exists: false` (or `not`).
 
+`comment: { verified: true }` matches a comment whose author LoTaR knows, not only a name someone sent ([Who makes the change](#who-makes-the-change)): add it beside `author` where an answer decides something. `lotar automation simulate` can't know who wrote a comment and takes the author as verified.
+
 ```yaml
 - name: Owner answered
   when:
@@ -344,7 +346,7 @@ The ticket then ends Blocked, still assigned to `@fix`, and no agent starts. A L
 
 ### Actor conditions
 
-`actor: <name>` matches who makes the change. It works only on `updating` rules; see [Who makes the change](#who-makes-the-change).
+`actor: <name>` matches who makes the change, and `actor_verified: true` whether LoTaR knows it. They work only on `updating` rules; see [Who makes the change](#who-makes-the-change).
 
 ### Special assignee placeholders
 
@@ -804,9 +806,31 @@ automation:
           refuse: "${{ticket.id}} comes from outside: mallox has to approve it first."
 ```
 
-The actor is the name the ticket's history would record ([Identity & Users](identity.md)): for the CLI and MCP the current user, for REST and the web UI the `X-Lotar-Actor` header, else the user `lotar serve` runs as.
+The actor is the name the ticket's history would record ([Identity & Users](identity.md)): in an agent job the job's agent, by its [identity](agent.md#job-identity-and-limits), whatever name it sends; else for the CLI and MCP the current user, and for REST and the web UI the `X-Lotar-Actor` header or the user `lotar serve` runs as.
 
-**How far to trust the name:** LoTaR doesn't check it. `LOTAR_DEFAULT_REPORTER`, `--config default.reporter=…` and `X-Lotar-Actor` are free text, so anyone who can run a command can give another name. An `actor` condition stops an agent that works under its own name; it doesn't stop one that sets out to get around the rule.
+**How far to trust the name:** outside an agent job it is free text: anyone who can run a command can set `LOTAR_DEFAULT_REPORTER` or `X-Lotar-Actor`. `actor_verified: true` matches only when LoTaR knows who writes:
+
+- a running agent job, by its identity
+- a person who types the command at a terminal, not in an agent's shell
+- a person in the web UI
+
+Anything else is unverified: a script, a scheduled command, an MCP client that isn't a job's, a REST request with only a name, and a change [held until a job ends](agent.md#status-and-assignee-during-a-job). So this rule takes an approval only from `mallox` in person:
+
+```yaml
+automation:
+  rules:
+    - name: Owner approves outside tickets
+      when:
+        all:
+          - assignee: "@agent"
+          - current: { tags: { any: [external] } }
+          - not: { actor: mallox, actor_verified: true }
+      on:
+        updating:
+          refuse: "mallox approves ${{ticket.id}} in the web UI or a terminal."
+```
+
+`comment: { verified: true }` says the same of a comment's author on `commented` rules. An agent that runs as you without a sandbox can still get around it; [what the identity protects from](agent.md#job-identity-and-limits) lists how.
 
 Some changes have no known actor:
 
@@ -817,7 +841,7 @@ Some changes have no known actor:
 
 An unknown actor is nobody: `actor: mallox` and `actor: { exists: true }` don't match it, `not: { actor: mallox }`, `actor: { none: [mallox] }` and `actor: { exists: false }` do. So the rule above also refuses an assignment by another rule.
 
-On any other event an `actor` condition never matches, and `lotar config validate` warns about it. A custom field named `actor` is written `field:actor`.
+On any other event an `actor` or `actor_verified` condition never matches, and `lotar config validate` warns about it. A custom field named `actor` is written `field:actor`.
 
 ### Fields a status requires
 

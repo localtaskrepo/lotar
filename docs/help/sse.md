@@ -77,7 +77,7 @@ data: <JSON payload>
 
 ## Attribution (`triggered_by`)
 
-Handlers such as `task add`, `task update`, and config endpoints pass the resolved actor into `api_events::emit_*`. Identity is derived in this order: the `X-Lotar-Actor` header of a forwarded write → config `default_reporter` → git user.name/email → USER/USERNAME → project manifest author. When resolution fails, `triggered_by` is omitted, so clients should treat it as optional.
+Handlers such as `task add`, `task update`, and config endpoints pass the resolved actor into `api_events::emit_*`. Identity is derived in this order: the agent job of the `X-Lotar-Job-Identity` header → the `X-Lotar-Actor` header of a forwarded write → config `default_reporter` → git user.name/email → USER/USERNAME → project manifest author. When resolution fails, `triggered_by` is omitted, so clients should treat it as optional.
 
 ## Debounce & delivery guarantees
 

@@ -158,7 +158,7 @@ pub(super) fn host_thread_settings(profile: &AgentProfileDetail) -> hosted::Thre
 pub(super) fn host_mcp_server(tasks_dir: &std::path::Path, env: &HashMap<String, String>, on_lost: Box<dyn Fn(&str) + Send>) -> hosted::McpServer {
     let program = current_lotar_binary().unwrap_or_else(|| std::path::PathBuf::from("lotar"));
     let mut server_env: std::collections::BTreeMap<String, String> = env.iter().map(|(key, value)| (key.clone(), value.clone())).collect();
-    if let harnessmux::McpServer::Stdio { env, .. } = crate::services::agent_runner::lotar_mcp_server(&program.to_string_lossy(), tasks_dir) {
+    if let harnessmux::McpServer::Stdio { env, .. } = crate::services::agent_runner::lotar_mcp_server(&program.to_string_lossy(), tasks_dir, None) {
         server_env.extend(env);
     }
     hosted::McpServer { program, env: server_env, on_lost }
@@ -600,4 +600,17 @@ pub(super) fn host_check(profile: &AgentProfileDetail) -> AgentResult<crate::ser
     let table = crate::services::agent_runner::job_agent_table(agent, profile).map_err(|err| format!("no {agent} agent command to run there: {err}"))?;
     let spec = table.get(agent).map_err(|err| format!("no {agent} agent command to run there: {err}"))?;
     Ok(crate::services::agent_hosts::Check::Programs(hosted::remote_programs(spec)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_mcp_server_of_a_host_job_names_the_jobs_identity_file() {
+        let env = HashMap::from([(crate::services::job_identity::IDENTITY_VAR.to_string(), "/queue/job.json".to_string())]);
+        let server = host_mcp_server(std::path::Path::new("/repo/.tasks"), &env, Box::new(|_| {}));
+        assert_eq!(server.env.get("LOTAR_JOB_IDENTITY").map(String::as_str), Some("/queue/job.json"));
+        assert_eq!(server.env.get("LOTAR_TASKS_DIR").map(String::as_str), Some("/repo/.tasks"));
+    }
 }

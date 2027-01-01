@@ -160,6 +160,11 @@ agent:
   job_history:
     keep_days: 15
     max_mb: 101
+  job_limits:
+    enabled: true
+    fields:
+    - provider-1
+    - extra-1
   model_prices:
     opus1:
       input: 1.0
@@ -376,6 +381,11 @@ agent:
   job_history:
     keep_days: 16
     max_mb: 102
+  job_limits:
+    enabled: true
+    fields:
+    - provider-2
+    - extra-2
   model_prices:
     opus2:
       input: 2.0
@@ -583,6 +593,11 @@ agent:
     checks:
     - npm test 3
     push: true
+  job_limits:
+    enabled: true
+    fields:
+    - provider-3
+    - extra-3
 agents:
   fix3: claude
   shared:
@@ -644,6 +659,7 @@ agent.disk_gate.idle_hours: default
 agent.disk_gate.min_free_gb: default
 agent.instructions: default
 agent.job_history: default
+agent.job_limits: default
 agent.logs_dir: default
 agent.memory_gate: default
 agent.memory_gate.enabled: default
@@ -747,6 +763,7 @@ agent.disk_gate.idle_hours: global
 agent.disk_gate.min_free_gb: global
 agent.instructions: global
 agent.job_history: global
+agent.job_limits: global
 agent.logs_dir: global
 agent.memory_gate: global
 agent.memory_gate.enabled: default
@@ -854,6 +871,7 @@ agent.disk_gate.idle_hours: global
 agent.disk_gate.min_free_gb: global
 agent.instructions: global
 agent.job_history: global
+agent.job_limits: global
 agent.logs_dir: global
 agent.memory_gate: global
 agent.memory_gate.enabled: global
@@ -961,6 +979,7 @@ agent.disk_gate.idle_hours: global
 agent.disk_gate.min_free_gb: global
 agent.instructions: default
 agent.job_history: global
+agent.job_limits: global
 agent.logs_dir: global
 agent.memory_gate: global
 agent.memory_gate.enabled: global
@@ -1064,6 +1083,7 @@ agent.disk_gate.idle_hours: home
 agent.disk_gate.min_free_gb: global
 agent.instructions: home
 agent.job_history: global
+agent.job_limits: home
 agent.logs_dir: global
 agent.memory_gate: home
 agent.memory_gate.enabled: global
@@ -1139,7 +1159,7 @@ issue.waiting_states: default
 issue.wont_do_states: home
 issue.work_states: default
 members: default
-remotes: home
+remotes: global
 review.reviewers: default
 scan.enable_mentions: home
 scan.enable_ticket_words: global
@@ -1148,20 +1168,20 @@ scan.strip_attributes: global
 scan.ticket_patterns: home
 server.port: home
 server.public_url: default
-sprints.defaults.capacity_hours: home
-sprints.defaults.capacity_points: default
-sprints.defaults.length: default
-sprints.defaults.overdue_after: home
-sprints.notifications.enabled: global
+sprints.defaults.capacity_hours: default
+sprints.defaults.capacity_points: home
+sprints.defaults.length: home
+sprints.defaults.overdue_after: default
+sprints.notifications.enabled: home
 sync.reports_dir: default
 sync.write_reports: home
 ui.custom_fields_from: home
-ui.icon: global
-ui.logo: global
-ui.logo_dark: home
-ui.name: home
-ui.theme: global
-ui.theme_file: home
+ui.icon: home
+ui.logo: home
+ui.logo_dark: global
+ui.name: global
+ui.theme: home
+ui.theme_file: global
 
 ## global labels: served folder, global sets half the keys
 agent.anomaly: instance
@@ -1173,6 +1193,7 @@ agent.disk_gate.idle_hours: global
 agent.disk_gate.min_free_gb: instance
 agent.instructions: global
 agent.job_history: instance
+agent.job_limits: global
 agent.logs_dir: instance
 agent.memory_gate: global
 agent.memory_gate.enabled: instance
@@ -1250,7 +1271,7 @@ issue.waiting_states: global
 issue.wont_do_states: global
 issue.work_states: global
 members: global
-remotes: global
+remotes: instance
 review.reviewers: default
 scan.enable_mentions: global
 scan.enable_ticket_words: global
@@ -1267,12 +1288,12 @@ sprints.notifications.enabled: global
 sync.reports_dir: global
 sync.write_reports: global
 ui.custom_fields_from: global
-ui.icon: instance
-ui.logo: instance
-ui.logo_dark: global
-ui.name: global
-ui.theme: instance
-ui.theme_file: global
+ui.icon: global
+ui.logo: global
+ui.logo_dark: instance
+ui.name: instance
+ui.theme: global
+ui.theme_file: instance
 
 ## global labels: served folder, instance sets half the keys
 agent.anomaly: home
@@ -1284,6 +1305,7 @@ agent.disk_gate.idle_hours: instance
 agent.disk_gate.min_free_gb: home
 agent.instructions: instance
 agent.job_history: home
+agent.job_limits: instance
 agent.logs_dir: home
 agent.memory_gate: instance
 agent.memory_gate.enabled: home
@@ -1359,7 +1381,7 @@ issue.waiting_states: instance
 issue.wont_do_states: instance
 issue.work_states: instance
 members: instance
-remotes: instance
+remotes: home
 review.reviewers: default
 scan.enable_mentions: instance
 scan.enable_ticket_words: instance
@@ -1376,12 +1398,12 @@ sprints.notifications.enabled: instance
 sync.reports_dir: instance
 sync.write_reports: instance
 ui.custom_fields_from: instance
-ui.icon: home
-ui.logo: home
-ui.logo_dark: instance
-ui.name: instance
-ui.theme: home
-ui.theme_file: instance
+ui.icon: instance
+ui.logo: instance
+ui.logo_dark: home
+ui.name: home
+ui.theme: instance
+ui.theme_file: home
 
 ## global labels: env over global
 agent.anomaly: global
@@ -1393,6 +1415,7 @@ agent.disk_gate.idle_hours: global
 agent.disk_gate.min_free_gb: global
 agent.instructions: global
 agent.job_history: global
+agent.job_limits: global
 agent.logs_dir: env
 agent.memory_gate: global
 agent.memory_gate.enabled: global
@@ -1502,6 +1525,7 @@ agent.disk_gate.idle_hours: global
 agent.disk_gate.min_free_gb: global
 agent.instructions: global
 agent.job_history: global
+agent.job_limits: global
 agent.logs_dir: global
 agent.memory_gate: global
 agent.memory_gate.enabled: global
@@ -1609,6 +1633,7 @@ agent.disk_gate.idle_hours: global
 agent.disk_gate.min_free_gb: global
 agent.instructions: global
 agent.job_history: global
+agent.job_limits: global
 agent.logs_dir: global
 agent.memory_gate: global
 agent.memory_gate.enabled: global
@@ -1716,6 +1741,7 @@ agent.disk_gate.idle_hours: global
 agent.disk_gate.min_free_gb: global
 agent.instructions: project
 agent.job_history: global
+agent.job_limits: global
 agent.logs_dir: project
 agent.memory_gate: global
 agent.memory_gate.enabled: global
@@ -1824,6 +1850,7 @@ agent.disk_gate.idle_hours: default
 agent.disk_gate.min_free_gb: default
 agent.instructions: project
 agent.job_history: default
+agent.job_limits: default
 agent.logs_dir: project
 agent.memory_gate: default
 agent.memory_gate.enabled: default
@@ -1929,6 +1956,7 @@ agent.disk_gate.idle_hours: global
 agent.disk_gate.min_free_gb: global
 agent.instructions: global
 agent.job_history: global
+agent.job_limits: global
 agent.logs_dir: global
 agent.memory_gate: global
 agent.memory_gate.enabled: global
@@ -2036,6 +2064,7 @@ agent.disk_gate.idle_hours: global
 agent.disk_gate.min_free_gb: global
 agent.instructions: project
 agent.job_history: global
+agent.job_limits: global
 agent.logs_dir: env
 agent.memory_gate: global
 agent.memory_gate.enabled: global

@@ -4,6 +4,13 @@ use std::collections::HashMap;
 /// sends to the running instance (DEV-1030); headers arrive lowercased.
 pub const CALLER_HEADER: &str = "x-lotar-actor";
 
+/// The request header with the identity of the agent job a write comes from
+/// ([`crate::services::job_identity`]). It beats [`CALLER_HEADER`].
+pub const JOB_IDENTITY_HEADER: &str = "x-lotar-job-identity";
+
+/// The request header that shows a person typed the command the write comes from.
+pub const PERSON_HEADER: &str = "x-lotar-person";
+
 /// The request header of a forwarded create whose `project` is the prefix the
 /// sender chose, such as its default project's: the instance uses it as it is
 /// instead of looking it up as a name (DEV-1940).
@@ -52,6 +59,27 @@ pub struct ApiServer {
     // Key is normalized "METHOD path"
     handlers: HashMap<String, ApiHandler>,
     prefix_handlers: Vec<ApiPrefixHandler>,
+}
+
+/// Who a write comes from, as far as its request proves it (DEV-2516).
+#[expect(dead_code, reason = "held until the write is done")]
+enum Writer {
+    Job(crate::services::job_identity::CallerGuard),
+    Person(crate::utils::job_identity::Guard),
+    Unknown(crate::utils::job_identity::Guard),
+}
+
+impl Writer {
+    fn of(req: &HttpRequest) -> Self {
+        use crate::services::job_identity;
+        if let Some(token) = req.headers.get(JOB_IDENTITY_HEADER) {
+            let tasks_dir = crate::routes::request_tasks_dir().unwrap_or_default();
+            return Self::Job(job_identity::act_as(Some(job_identity::verify(token, &tasks_dir))));
+        }
+        let person = req.headers.get(PERSON_HEADER).is_some_and(|key| job_identity::is_person_key(key))
+            || (!req.headers.contains_key(CALLER_HEADER) && crate::web_server::security::from_own_page(&req.headers));
+        if person { Self::Person(crate::utils::job_identity::act_as_person()) } else { Self::Unknown(crate::utils::job_identity::own_work()) }
+    }
 }
 
 impl Default for ApiServer {
@@ -119,6 +147,10 @@ impl ApiServer {
         let _inference = req.headers.contains_key(CALLER_HEADER).then(crate::utils::task_intel::InferencePaused::new);
         if req.method.eq_ignore_ascii_case("GET") {
             return self.dispatch(req);
+        }
+        let _writer = Writer::of(req);
+        if let Err(refusal) = crate::services::job_actions::check_request(&req.method, &req.path) {
+            return crate::routes::refused(refusal);
         }
         let (mut response, changes) = crate::rule_changes::collect(|| self.dispatch(req));
         if !changes.is_empty()

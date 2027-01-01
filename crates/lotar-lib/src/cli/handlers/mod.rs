@@ -279,7 +279,12 @@ impl AddHandler {
         task.relationships = relationships::new_task_relationships(args.relationships, scope, resolver)?;
 
         // Determine reporter using explicit argument first, then config defaults and identity detection
-        task.reporter = if let Some(reporter) = explicit_reporter {
+        task.reporter = if let Some(agent) = crate::utils::job_identity::agent_name() {
+            // An agent job files tickets under its own name (DEV-2516).
+            let requested = crate::utils::job_identity::Requested { assignee: None, reporter: explicit_reporter.as_deref(), tags: &[], fields: Vec::new() };
+            crate::utils::job_identity::check_new(&requested)?;
+            Some(agent)
+        } else if let Some(reporter) = explicit_reporter {
             crate::utils::identity::resolve_me_alias_for_project(&reporter, Some(resolver.path.as_path()), Some(&project_for_storage))
         } else if config.auto_set_reporter {
             // A configured default.reporter names the reporter, env above

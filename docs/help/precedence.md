@@ -42,7 +42,7 @@ Anywhere a person field is accepted (assignee, reporter, default_reporter), the 
 3) System user ($USER or $USERNAME)
 4) Project manifest author (package.json author, Cargo.toml authors, or .csproj `<Authors>`) — last resort only, since manifest authors are a static guess that may not be the current user
 
-A change that a CLI command or `lotar mcp` sends to a running `lotar serve` instance ([writes through the instance](serve.md#writes-through-the-instance)) keeps the identity the command resolved: it travels in the `X-Lotar-Actor` header and comes before every detector in the instance for that request.
+A change that a CLI command or `lotar mcp` sends to a running `lotar serve` instance ([writes through the instance](serve.md#writes-through-the-instance)) keeps the identity the command resolved (an [agent job](agent.md#job-identity-and-limits) proves its own, which wins): it travels in the `X-Lotar-Actor` header and comes before every detector in the instance for that request.
 
 Identity lookups are cached per workspace and effective project, so CLI/REST/MCP share the same answer for the same scope. Task operations use the task's project; unscoped lookups use configured `default.project` when present. Use `lotar whoami --project <NAME_OR_PREFIX> --explain` to inspect a specific project without creating one. Set `auto.identity=false` to disable the git/manifest detectors (config and system user remain); set `auto.identity_git=false` to skip git-based fallbacks while still honoring env and manifest values. Explain output includes project-resolved toggles and configuration-tier details.
 

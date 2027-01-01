@@ -1,0 +1,445 @@
+//! Who a write comes from, when lotar knows it (DEV-2516): the agent job
+//! whose identity the caller proved, or a person at a terminal or in the web
+//! UI. A job's identity gives its writes their author, whatever name the
+//! caller sends, and `agent.job_limits` says what such a write may change.
+//!
+//! The caller is this thread's, set where a command, an MCP call or a REST
+//! request begins. What lotar does by itself as a consequence (automation,
+//! epics, sync) runs without one: see [`own_work`].
+
+use crate::storage::task::Task;
+use crate::types::{TaskComment, TaskRelationships};
+use std::cell::RefCell;
+use std::collections::BTreeSet;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+/// What `agent.job_limits.allow` can open for a profile.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum JobPermission {
+    /// Change, archive, move and delete other tickets.
+    Tickets,
+    /// Set and remove the guarded tags.
+    Tags,
+    /// Set the guarded fields.
+    Fields,
+    /// Assign agents to tickets, and start and steer jobs.
+    Agents,
+    /// Change everything else: sprints, releases, config, automation, sync.
+    Workspace,
+}
+
+/// What a job's writes may change, from the project's config.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct JobLimits {
+    pub tags: Vec<String>,
+    pub fields: Vec<String>,
+    pub allow: BTreeSet<JobPermission>,
+}
+
+impl JobLimits {
+    fn allows(&self, permission: JobPermission) -> bool {
+        self.allow.contains(&permission)
+    }
+
+    fn guards_tag(&self, tag: &str) -> bool {
+        !self.allows(JobPermission::Tags) && self.tags.iter().any(|guarded| guarded.trim().eq_ignore_ascii_case(tag.trim()))
+    }
+}
+
+/// The agent job a write comes from.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct JobCaller {
+    pub job: String,
+    pub ticket: String,
+    pub tasks_dir: PathBuf,
+    /// The name its comments, tickets and history carry.
+    pub agent: String,
+    /// Its token matched the record lotar keeps of the job. A process that
+    /// can't read the records only knows what the job's own file says.
+    pub verified: bool,
+    /// The job is over: its identity names nobody any more.
+    pub ended: bool,
+    /// `None` when the project sets no limits.
+    pub limits: Option<JobLimits>,
+}
+
+#[derive(Clone, Debug)]
+enum Caller {
+    Job(Arc<JobCaller>),
+    Person,
+}
+
+thread_local! {
+    static CALLER: RefCell<Option<Caller>> = const { RefCell::new(None) };
+}
+
+/// Puts the thread's former caller back when it drops.
+#[must_use = "the caller holds only while the guard lives"]
+pub struct Guard {
+    previous: Option<Caller>,
+}
+
+impl Drop for Guard {
+    fn drop(&mut self) {
+        let previous = self.previous.take();
+        CALLER.with(|caller| caller.replace(previous));
+    }
+}
+
+fn replace(next: Option<Caller>) -> Guard {
+    Guard { previous: CALLER.with(|caller| caller.replace(next)) }
+}
+
+/// This thread's writes come from `job` until the guard drops.
+pub fn act_as_job(job: JobCaller) -> Guard {
+    replace(Some(Caller::Job(Arc::new(job))))
+}
+
+/// This thread's writes come from a person, at a terminal or in the web UI.
+pub fn act_as_person() -> Guard {
+    replace(Some(Caller::Person))
+}
+
+/// What this thread writes until the guard drops is lotar's own work, not
+/// the caller's: no limit holds for it and it verifies no actor.
+pub fn own_work() -> Guard {
+    replace(None)
+}
+
+/// The job this thread's writes come from.
+pub fn job() -> Option<Arc<JobCaller>> {
+    CALLER.with(|caller| match caller.borrow().as_ref() {
+        Some(Caller::Job(job)) => Some(Arc::clone(job)),
+        _ => None,
+    })
+}
+
+/// The name the caller's running job writes under.
+pub fn agent_name() -> Option<String> {
+    job().filter(|job| !job.ended && !job.agent.is_empty()).map(|job| job.agent.clone())
+}
+
+/// Whether lotar knows who writes: a running job by its token, or a person.
+pub fn actor_verified() -> bool {
+    CALLER.with(|caller| match caller.borrow().as_ref() {
+        Some(Caller::Job(job)) => job.verified && !job.ended,
+        Some(Caller::Person) => true,
+        None => false,
+    })
+}
+
+/// The caller's job with the limits that hold for it, an error when it is over.
+fn limited() -> Result<Option<Arc<JobCaller>>, String> {
+    match job().filter(|job| job.limits.is_some()) {
+        Some(job) if job.ended => Err(ended_message(&job)),
+        job => Ok(job),
+    }
+}
+
+fn ended_message(job: &JobCaller) -> String {
+    let name = if job.job.is_empty() { "This agent job".to_string() } else { format!("Agent job {}", job.job) };
+    format!("{name} is over, and so is its identity: nothing was changed. Reading still works")
+}
+
+impl JobCaller {
+    fn refusal(&self, what: &str, instead: &str) -> String {
+        format!("Agent job {} works on {} and may not {what}. {instead}", self.job, self.ticket)
+    }
+
+    fn may(&self, permission: JobPermission) -> bool {
+        self.limits.as_ref().is_none_or(|limits| limits.allows(permission))
+    }
+
+    fn owns(&self, root: &Path, id: &str) -> bool {
+        let canonical = |path: &Path| path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
+        crate::storage::identity::aliases_match(&self.ticket, id) && canonical(&self.tasks_dir) == canonical(root)
+    }
+
+    /// An assignee that starts an agent, other than the job's own name.
+    fn starts_agent(&self, assignee: Option<&str>) -> bool {
+        assignee.is_some_and(|name| name.trim().starts_with('@') && !name.trim().eq_ignore_ascii_case(&self.agent)) && !self.may(JobPermission::Agents)
+    }
+
+    fn refuse_agent(&self, id: &str, assignee: &str) -> String {
+        self.refusal(
+            &format!("assign the agent {assignee} to {id}"),
+            "Say in a comment which agent should take it and why; a person or an automation rule assigns it",
+        )
+    }
+
+    fn check_assignee(&self, id: &str, before: Option<&str>, after: Option<&str>) -> Result<(), String> {
+        match after.filter(|_| before != after) {
+            Some(name) if self.starts_agent(Some(name)) => Err(self.refuse_agent(id, name)),
+            _ => Ok(()),
+        }
+    }
+
+    fn check_tags(&self, id: &str, before: &[String], after: &[String]) -> Result<(), String> {
+        let Some(limits) = self.limits.as_ref() else { return Ok(()) };
+        let changed = |from: &[String], to: &[String]| {
+            to.iter().find(|tag| limits.guards_tag(tag) && !from.iter().any(|other| other.trim().eq_ignore_ascii_case(tag.trim()))).cloned()
+        };
+        let (verb, tag) = match (changed(before, after), changed(after, before)) {
+            (Some(tag), _) => ("set", tag),
+            (None, Some(tag)) => ("remove", tag),
+            (None, None) => return Ok(()),
+        };
+        Err(self.refusal(&format!("{verb} the tag {tag} on {id}"), "It starts or approves work: ask for it in a comment"))
+    }
+
+    fn check_fields(&self, id: &str, before: &Task, after: &Task) -> Result<(), String> {
+        let Some(limits) = self.limits.as_ref().filter(|limits| !limits.allows(JobPermission::Fields)) else { return Ok(()) };
+        for field in &limits.fields {
+            if field_value(before, field) != field_value(after, field) {
+                return Err(self.refusal(&format!("change the field {field} of {id}"), "Ask for it in a comment"));
+            }
+        }
+        Ok(())
+    }
+
+    /// Comments stay as they are, except the agent's own, and new ones carry its name.
+    fn check_comments(&self, id: &str, before: &[TaskComment], after: &[TaskComment]) -> Result<(), String> {
+        let own = |comment: &TaskComment| comment.author.as_deref().is_some_and(|author| author.eq_ignore_ascii_case(&self.agent));
+        let kept =
+            before.iter().enumerate().all(|(index, comment)| after.get(index).map_or_else(|| own(comment), |now| now == comment || (own(comment) && own(now))));
+        if !kept {
+            return Err(self.refusal(&format!("change a comment of someone else on {id}"), "Add a comment of your own"));
+        }
+        if !after.iter().skip(before.len()).all(own) {
+            return Err(self.refusal(&format!("comment on {id} under another name"), &format!("Its comments are by {}", self.agent)));
+        }
+        Ok(())
+    }
+}
+
+/// A field's value by the name the config uses: a built-in one or a custom one.
+fn field_value(task: &Task, field: &str) -> Option<serde_yaml_ng::Value> {
+    let field = field.trim();
+    if let Some((_, value)) = task.custom_fields.iter().find(|(name, _)| name.eq_ignore_ascii_case(field)) {
+        return serde_yaml_ng::to_value(value).ok();
+    }
+    let task = serde_yaml_ng::to_value(task).ok()?;
+    task.as_mapping()?.iter().find(|(name, _)| name.as_str().is_some_and(|name| name.eq_ignore_ascii_case(field))).map(|(_, value)| value.clone())
+}
+
+/// Each link as kind and ticket.
+fn links(relationships: &TaskRelationships) -> BTreeSet<(String, String)> {
+    let Ok(serde_json::Value::Object(kinds)) = serde_json::to_value(relationships) else { return BTreeSet::new() };
+    let mut links = BTreeSet::new();
+    for (kind, value) in kinds {
+        match value {
+            serde_json::Value::Array(items) => {
+                links.extend(items.into_iter().map(|item| (kind.clone(), item.as_str().map_or_else(|| item.to_string(), str::to_string))));
+            }
+            value => {
+                links.insert((kind, value.as_str().map_or_else(|| value.to_string(), str::to_string)));
+            }
+        }
+    }
+    links
+}
+
+const COMMENT_INSTEAD: &str = "Comment on it, link it, or file a ticket of your own";
+
+/// Whether the caller may write `after` where the ticket `id` holds `before`.
+pub fn check_change(root: &Path, id: &str, before: &Task, after: &Task) -> Result<(), String> {
+    let Some(job) = limited()? else { return Ok(()) };
+    if before == after {
+        return Ok(());
+    }
+    job.check_comments(id, &before.comments, &after.comments)?;
+    if before.reporter != after.reporter {
+        return Err(job.refusal(&format!("change who reported {id}"), "Say it in a comment"));
+    }
+    job.check_assignee(id, before.assignee.as_deref(), after.assignee.as_deref())?;
+    job.check_tags(id, &before.tags, &after.tags)?;
+    job.check_fields(id, before, after)?;
+    if job.may(JobPermission::Tickets) {
+        return Ok(());
+    }
+    if before.deleted_at != after.deleted_at || before.moved_to != after.moved_to {
+        return Err(job.refusal(&format!("delete, restore or move {id}"), "Ask for it in a comment"));
+    }
+    if job.owns(root, id) {
+        return Ok(());
+    }
+    // A link of the job's own ticket has its other half here.
+    let (old, new) = (links(&before.relationships), links(&after.relationships));
+    let mut same = after.clone();
+    same.comments.clone_from(&before.comments);
+    same.relationships.clone_from(&before.relationships);
+    same.history.clone_from(&before.history);
+    same.modified.clone_from(&before.modified);
+    same.archived = before.archived;
+    if same != *before || !old.difference(&new).all(|(_, target)| crate::storage::identity::aliases_match(target, &job.ticket)) {
+        return Err(job.refusal(&format!("change {id}"), COMMENT_INSTEAD));
+    }
+    Ok(())
+}
+
+/// Whether the caller may ask for these changes of status and assignee, also
+/// where a running job holds them back until it ends.
+pub fn check_status_and_assignee(root: &Path, id: &str, before: &Task, status: Option<&str>, assignee: Option<&str>) -> Result<(), String> {
+    let Some(job) = limited()? else { return Ok(()) };
+    job.check_assignee(id, before.assignee.as_deref(), assignee)?;
+    let changes = status.is_some_and(|status| status != before.status.as_str()) || assignee.is_some_and(|name| before.assignee.as_deref() != Some(name));
+    if changes && !job.owns(root, id) && !job.may(JobPermission::Tickets) {
+        return Err(job.refusal(&format!("change {id}"), COMMENT_INSTEAD));
+    }
+    Ok(())
+}
+
+/// What a new ticket asks for, before the project's defaults fill the rest in.
+pub struct Requested<'a> {
+    pub assignee: Option<&'a str>,
+    pub reporter: Option<&'a str>,
+    pub tags: &'a [String],
+    pub fields: Vec<&'a str>,
+}
+
+/// Whether the caller may file this ticket.
+pub fn check_new(requested: &Requested<'_>) -> Result<(), String> {
+    let Some(job) = limited()? else { return Ok(()) };
+    let id = "a new ticket";
+    job.check_assignee(id, None, requested.assignee)?;
+    job.check_tags(id, &[], requested.tags)?;
+    if let Some(limits) = job.limits.as_ref().filter(|limits| !limits.allows(JobPermission::Fields))
+        && let Some(field) = requested.fields.iter().find(|field| limits.fields.iter().any(|guarded| guarded.trim().eq_ignore_ascii_case(field.trim())))
+    {
+        return Err(job.refusal(&format!("set the field {field} on {id}"), "File it without and say in its description what you suggest"));
+    }
+    if requested
+        .reporter
+        .is_some_and(|name| !name.trim().is_empty() && !name.trim().eq_ignore_ascii_case(&job.agent) && !name.trim().eq_ignore_ascii_case("@me"))
+    {
+        return Err(job.refusal("file a ticket under another name", &format!("Leave the reporter out: it is {}", job.agent)));
+    }
+    Ok(())
+}
+
+/// Whether the caller may do `what`, which needs `permission` or, with
+/// `None`, nothing but a running job.
+pub fn check_action(permission: Option<JobPermission>, what: &str) -> Result<(), String> {
+    let Some(job) = limited()? else { return Ok(()) };
+    match permission {
+        Some(permission) if !job.may(permission) => Err(job.refusal(what, "Ask for it in a comment on your ticket")),
+        _ => Ok(()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn job(allow: &[JobPermission]) -> JobCaller {
+        JobCaller {
+            job: "job-1".into(),
+            ticket: "TP-1".into(),
+            tasks_dir: "/none/.tasks".into(),
+            agent: "bot".into(),
+            verified: true,
+            ended: false,
+            limits: Some(JobLimits { tags: vec!["ready".into()], fields: vec!["engine".into()], allow: allow.iter().copied().collect() }),
+        }
+    }
+
+    fn change(id: &str, edit: impl FnOnce(&mut Task)) -> Result<(), String> {
+        let mut before = Task { title: "T".into(), assignee: Some("ann".into()), reporter: Some("ann".into()), ..Task::default() };
+        before.comments.push(TaskComment::new("d".into(), Some("ann".into()), "hi".into()));
+        before.relationships.depends_on.push("TP-9".into());
+        let mut after = before.clone();
+        edit(&mut after);
+        check_change(Path::new("/none/.tasks"), id, &before, &after)
+    }
+
+    fn comment(author: &str) -> TaskComment {
+        TaskComment::new("d".into(), Some(author.into()), "x".into())
+    }
+
+    #[test]
+    fn a_job_changes_its_own_ticket_except_what_starts_work_or_names_a_person() {
+        let _job = act_as_job(job(&[]));
+        assert_eq!(change("TP-001", |task| task.description = Some("new".into())), Ok(()));
+        assert_eq!(change("TP-1", |task| task.assignee = Some("eve".into())), Ok(()));
+        assert_eq!(change("TP-1", |task| task.comments.push(comment("bot"))), Ok(()));
+        for (edit, says) in [
+            (Box::new(|task: &mut Task| task.assignee = Some("@fix".into())) as Box<dyn FnOnce(&mut Task)>, "assign the agent @fix"),
+            (Box::new(|task| task.tags.push("Ready".into())), "set the tag Ready"),
+            (Box::new(|task| task.reporter = Some("bot".into())), "who reported"),
+            (Box::new(|task| task.comments.push(comment("ann"))), "under another name"),
+            (Box::new(|task| task.comments[0].text = "bye".into()), "comment of someone else"),
+            (Box::new(|task| task.comments.clear()), "comment of someone else"),
+            (Box::new(|task| task.deleted_at = Some("now".into())), "delete"),
+            (Box::new(|task| drop(task.custom_fields.insert("Engine".into(), crate::types::custom_value_string("x")))), "field engine"),
+        ] {
+            let refusal = change("TP-1", edit).expect_err(says);
+            assert!(refusal.contains(says) && refusal.contains("job-1"), "{refusal}");
+        }
+    }
+
+    #[test]
+    fn a_job_only_comments_on_and_links_other_tickets() {
+        let _job = act_as_job(job(&[]));
+        assert_eq!(change("TP-2", |task| task.comments.push(comment("bot"))), Ok(()));
+        assert_eq!(change("TP-2", |task| task.relationships.related.push("TP-1".into())), Ok(()));
+        assert!(change("TP-2", |task| task.relationships.depends_on.clear()).is_err(), "removing a dependency can start work");
+        assert!(change("TP-2", |task| task.title = "New".into()).is_err());
+        assert!(check_status_and_assignee(Path::new("/none/.tasks"), "TP-2", &Task::default(), Some("Done"), None).is_err());
+        assert!(check_status_and_assignee(Path::new("/none/.tasks"), "TP-1", &Task::default(), Some("Done"), None).is_ok());
+        assert!(check_status_and_assignee(Path::new("/none/.tasks"), "TP-1", &Task::default(), None, Some("@fix")).is_err());
+    }
+
+    #[test]
+    fn a_profile_with_a_permission_may_do_just_that() {
+        let _job = act_as_job(job(&[JobPermission::Tickets, JobPermission::Agents]));
+        assert_eq!(change("TP-2", |task| task.title = "New".into()), Ok(()));
+        assert_eq!(change("TP-2", |task| task.assignee = Some("@fix".into())), Ok(()));
+        assert!(change("TP-2", |task| task.tags.push("ready".into())).is_err());
+        assert_eq!(check_action(Some(JobPermission::Agents), "start a job"), Ok(()));
+        assert!(check_action(Some(JobPermission::Workspace), "change the config").is_err());
+    }
+
+    #[test]
+    fn new_tickets_carry_the_agents_name_and_start_nothing() {
+        let _job = act_as_job(job(&[]));
+        let new = |assignee, reporter, tags: &[String], fields| check_new(&Requested { assignee, reporter, tags, fields });
+        assert_eq!(new(Some("ann"), Some("bot"), &["x".into()], vec!["team"]), Ok(()));
+        assert!(new(Some("@fix"), None, &[], vec![]).is_err());
+        assert!(new(None, Some("ann"), &[], vec![]).is_err());
+        assert!(new(None, None, &["ready".into()], vec![]).is_err());
+        assert!(new(None, None, &[], vec!["engine"]).is_err());
+    }
+
+    #[test]
+    fn an_ended_job_writes_nothing_and_verifies_nobody() {
+        let _job = act_as_job(JobCaller { ended: true, ..job(&[]) });
+        assert!(change("TP-1", |task| task.description = Some("new".into())).is_err_and(|refusal| refusal.contains("is over")));
+        assert!(check_action(None, "comment").is_err());
+        assert!(!actor_verified());
+        assert_eq!(agent_name(), None);
+    }
+
+    #[test]
+    fn lotars_own_work_has_no_limits_and_no_verified_actor() {
+        let _job = act_as_job(job(&[]));
+        assert!(actor_verified());
+        {
+            let _own = own_work();
+            assert_eq!(change("TP-2", |task| task.assignee = Some("@fix".into())), Ok(()));
+            assert!(!actor_verified());
+        }
+        assert!(actor_verified());
+        let _person = act_as_person();
+        assert!(actor_verified());
+        assert_eq!(change("TP-2", |task| task.title = "New".into()), Ok(()));
+    }
+
+    #[test]
+    fn without_limits_a_job_changes_what_it_did_before() {
+        let _job = act_as_job(JobCaller { limits: None, ..job(&[]) });
+        assert_eq!(change("TP-2", |task| task.assignee = Some("@fix".into())), Ok(()));
+        assert_eq!(agent_name().as_deref(), Some("bot"));
+    }
+}

@@ -4388,7 +4388,13 @@ const AGENT_SESSION_VARS: &[&str] = &[
     "CODEX_SANDBOX_NETWORK_DISABLED",
     "CODEX_CI",
     "T3CODE_THREAD_ID",
+    crate::services::job_identity::IDENTITY_VAR,
 ];
+
+/// Whether an agent's session started this process.
+pub fn in_agent_session() -> bool {
+    AGENT_SESSION_VARS.iter().any(|var| std::env::var_os(var).is_some())
+}
 
 fn spawn_worker(tasks_dir: &Path) -> LoTaRResult<()> {
     // The path lotar was started as, so an upgraded install starts the new

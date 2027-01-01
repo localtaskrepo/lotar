@@ -626,8 +626,9 @@ impl AutomationService {
         }
         let asks_actor = !no_actor && rules.iter().any(|(rule, _)| has_actor_condition(rule));
         let actor = asks_actor.then(|| crate::utils::identity::resolve_current_user_for_project(Some(&storage.root_path), project)).flatten();
+        let verified = asks_actor && crate::utils::job_identity::actor_verified();
         let work_landed = RefCell::new(task_id.is_none().then_some(Some(true)));
-        Some(Box::new(RefusalCheck::Rules { task_id: task_id.map(str::to_string), actor, rules, work_landed, wants_git: Cell::new(false) }))
+        Some(Box::new(RefusalCheck::Rules { task_id: task_id.map(str::to_string), actor, verified, rules, work_landed, wants_git: Cell::new(false) }))
     }
 
     /// Run the rules of a created or changed ticket. With `keep_assignee`
@@ -700,12 +701,19 @@ impl AutomationService {
         }))
     }
 
-    /// Fire automation rules for a comment being added to a task.
-    pub fn apply_comment_event(storage: &mut Storage, task: &TaskDTO, comment: &crate::types::TaskComment, config: &ResolvedConfig) -> LoTaRResult<()> {
+    /// Fire automation rules for a comment being added to a task; `verified`
+    /// when lotar knows who wrote it.
+    pub fn apply_comment_event(
+        storage: &mut Storage,
+        task: &TaskDTO,
+        comment: &crate::types::TaskComment,
+        config: &ResolvedConfig,
+        verified: bool,
+    ) -> LoTaRResult<()> {
         let tasks_dir = storage.root_path.clone();
         let project = crate::storage::TaskId::parse(&task.id).map(|parsed| parsed.project).unwrap_or_default();
         let (automation, _) = load_effective_automation(&tasks_dir, if project.is_empty() { None } else { Some(project.as_str()) }, Some(config))?;
-        let changes = ChangeSet::commented(task, Some(comment));
+        let changes = ChangeSet::commented(task, Some(comment), verified);
         let mut starts = AgentStarts::default();
         let mut failures = fire_rules(
             storage,
@@ -1190,11 +1198,12 @@ impl AutomationService {
                         UpdateMatch::Never => false,
                     }
                 }
-                // The latest comment stands in for the new one (DEV-383).
+                // The latest comment stands in for the new one (DEV-383), as
+                // one whose author is verified.
                 AutomationEvent::Commented => matches_rule(
                     rule,
                     task,
-                    &ChangeSet::commented(task, task.comments.iter().rfind(|comment| !comment.is_deleted())),
+                    &ChangeSet::commented(task, task.comments.iter().rfind(|comment| !comment.is_deleted()), true),
                     MatchMode::Current,
                     config,
                     &active_sprints,
@@ -2097,6 +2106,7 @@ enum RefusalCheck {
         task_id: Option<String>,
         /// Who makes the change, when a rule asks (DEV-2298).
         actor: Option<String>,
+        verified: bool,
         rules: Vec<(AutomationRule, String)>,
         /// Whether the ticket's work landed, once git was asked.
         work_landed: RefCell<Option<Option<bool>>>,
@@ -2107,13 +2117,13 @@ enum RefusalCheck {
 
 impl crate::hooks::UpdateCheck for RefusalCheck {
     fn check(&self, storage: &Storage, before_and_after: &dyn Fn() -> (Option<TaskDTO>, TaskDTO), config: &ResolvedConfig) -> LoTaRResult<()> {
-        let (actor, rules, work_landed, wants_git) = match self {
+        let (actor, verified, rules, work_landed, wants_git) = match self {
             Self::Failed(err) => return Err(LoTaRError::ValidationError(format!("Failed to read the automation that checks this update: {err}"))),
-            Self::Rules { actor, rules, work_landed, wants_git, .. } => (actor, rules, work_landed, wants_git),
+            Self::Rules { actor, verified, rules, work_landed, wants_git, .. } => (actor, *verified, rules, work_landed, wants_git),
         };
         let (previous, next) = before_and_after();
         let task_id = &next.id;
-        let changes = ChangeSet::updating(previous.as_ref(), &next, actor.as_deref());
+        let changes = ChangeSet::updating(previous.as_ref(), &next, actor.as_deref(), verified);
         let state = compute_active_sprint_ids(storage);
         let matches = |rule: &AutomationRule, landed: Option<bool>| {
             let state = MatchState { work_landed: WorkLanded::Known(landed), ..state.clone() };

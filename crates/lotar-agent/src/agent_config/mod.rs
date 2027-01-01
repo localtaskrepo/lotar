@@ -66,6 +66,9 @@ pub struct AgentGlobal {
     pub agent_planner: BTreeMap<String, AgentPlannerConfig>,
     #[serde(default)]
     pub agent_job_history: AgentJobHistoryConfig,
+    /// `agent.job_limits` (DEV-2516): what an agent job may change.
+    #[serde(default)]
+    pub agent_job_limits: AgentJobLimitsConfig,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub agent_model_prices: BTreeMap<String, AgentModelPrice>,
     /// `agent.providers` (DEV-1208): providers lotar recognizes besides,
@@ -99,6 +102,7 @@ impl Default for AgentGlobal {
             agent_anomaly: AgentAnomalyConfig::default(),
             agent_planner: BTreeMap::new(),
             agent_job_history: AgentJobHistoryConfig::default(),
+            agent_job_limits: AgentJobLimitsConfig::default(),
             agent_model_prices: BTreeMap::new(),
             agent_providers: BTreeMap::new(),
             agent_models: BTreeMap::new(),
@@ -124,6 +128,9 @@ pub struct AgentProject {
     pub agent_worktree: Option<AgentWorktreeConfigOverride>,
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub agent_merge: Option<AgentMergeConfig>,
+    /// Replaces the global `agent.job_limits` as a whole.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub agent_job_limits: Option<AgentJobLimitsConfig>,
 }
 
 /// The resolved agent settings, under their flat config names.
@@ -157,6 +164,8 @@ pub struct AgentResolved {
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub agent_planner: BTreeMap<String, AgentPlannerConfig>,
     pub agent_job_history: AgentJobHistoryConfig,
+    /// `agent.job_limits` (DEV-2516): what an agent job may change.
+    pub agent_job_limits: AgentJobLimitsConfig,
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub agent_model_prices: BTreeMap<String, AgentModelPrice>,
     /// `agent.providers` (DEV-1208): providers lotar recognizes besides,
@@ -193,6 +202,7 @@ impl AgentResolved {
             agent_anomaly: global.agent_anomaly,
             agent_planner: global.agent_planner,
             agent_job_history: global.agent_job_history,
+            agent_job_limits: global.agent_job_limits,
             agent_model_prices: global.agent_model_prices,
             agent_providers: global.agent_providers,
             agent_models: global.agent_models,

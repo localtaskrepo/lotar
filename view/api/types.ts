@@ -6,6 +6,7 @@ import type {
     AgentInstructionsValue,
     AgentJob,
     AgentJobHistoryConfig,
+    AgentJobLimitsConfig,
     AgentJobLogEntry,
     AgentMemoryGateConfig,
     AgentMergeConfig,
@@ -1762,6 +1763,7 @@ export interface ResolvedConfigDTO {
     agent_provider_health?: AgentProviderHealthConfig
     agent_planner?: Record<string, AgentPlannerConfig>
     agent_job_history?: AgentJobHistoryConfig
+    agent_job_limits?: AgentJobLimitsConfig
     agent_model_prices?: Record<string, { input?: number; cache_read?: number; cache_write?: number; output?: number }>
     /** `agent.providers` (DEV-1208): changes to and additions of the built-in providers. */
     agent_providers?: Record<

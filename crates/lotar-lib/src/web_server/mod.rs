@@ -16,7 +16,7 @@ use std::time::Duration;
 mod http;
 #[cfg(test)]
 mod own_change_tests;
-mod security;
+pub(crate) mod security;
 mod sse;
 mod static_files;
 mod watch;

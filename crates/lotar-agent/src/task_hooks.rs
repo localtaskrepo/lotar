@@ -13,6 +13,7 @@ use crate::services::agent_queue_service::AgentQueueService;
 use crate::services::automation_service::{AutomationEvent, AutomationService, option_set_patch};
 use crate::storage::manager::Storage;
 use crate::types::{OptionSet, TaskComment};
+use crate::utils::job_identity::{actor_verified, own_work};
 use std::collections::HashMap;
 use std::path::Path;
 
@@ -62,6 +63,8 @@ pub fn install_hooks() {
     crate::config::write_hook::install(|tasks_dir, write| crate::trust::TrustService::rewrite(tasks_dir, write));
 }
 
+/// What follows from a write, such as rules and queue changes, is lotar's own
+/// work: the limits of the job that wrote don't hold for it (DEV-2516).
 impl TaskHooks for AgentHooks {
     fn prepare_update_check(&self, storage: &Storage, task_id: &str, no_actor: bool) -> Option<Box<dyn crate::hooks::UpdateCheck>> {
         AutomationService::prepare_update_check(storage, task_id, no_actor)
@@ -76,14 +79,18 @@ impl TaskHooks for AgentHooks {
     }
 
     fn task_saved(&self, storage: &mut Storage, previous: Option<&TaskDTO>, task: &TaskDTO, config: &ResolvedConfig, keep_assignee: bool) {
+        let _own = own_work();
         let _ = AutomationService::apply_task_update(storage, previous, task, config, keep_assignee);
     }
 
     fn comment_added(&self, storage: &mut Storage, task: &TaskDTO, comment: &TaskComment, config: &ResolvedConfig) {
-        let _ = AutomationService::apply_comment_event(storage, task, comment, config);
+        let verified = actor_verified();
+        let _own = own_work();
+        let _ = AutomationService::apply_comment_event(storage, task, comment, config, verified);
     }
 
     fn task_event(&self, storage: &mut Storage, event: TaskEvent, task: &TaskDTO, previous: Option<&TaskDTO>, vars: &[(&str, String)]) {
+        let _own = own_work();
         let event = match event {
             TaskEvent::Archived => AutomationEvent::Archived,
             TaskEvent::Unarchived => AutomationEvent::Unarchived,
@@ -99,14 +106,17 @@ impl TaskHooks for AgentHooks {
     }
 
     fn dependents_unblocked(&self, storage: &mut Storage, previous: &TaskDTO, task: &TaskDTO) {
+        let _own = own_work();
         AutomationService::fire_unblocked_dependents(storage, previous, task);
     }
 
     fn status_changed(&self, tasks_dir: &Path, ticket_id: &str) {
+        let _own = own_work();
         cleanup_done_ticket_worktree(tasks_dir, ticket_id);
     }
 
     fn ticket_moved(&self, tasks_dir: &Path, from: &str, to: &str, source: &ResolvedConfig, target: &ResolvedConfig) {
+        let _own = own_work();
         AgentContextService::carry_on_move(tasks_dir, from, to, source, target);
     }
 
@@ -127,6 +137,7 @@ impl TaskHooks for AgentHooks {
     }
 
     fn drop_waiting_work(&self, tasks_dir: &Path, ticket_id: &str, assignee_changed: bool) -> Option<DroppedJob> {
+        let _own = own_work();
         AgentQueueService::drop_unwanted(tasks_dir, ticket_id, assignee_changed)
     }
 

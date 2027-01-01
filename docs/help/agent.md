@@ -663,6 +663,47 @@ $ lotar assignee QIS-174 ravi
 - Automation `run` commands of the job's own events carry `LOTAR_AUTOMATION_EVENT`, `LOTAR_AGENT_JOB_ID` and `LOTAR_TICKET_ID`; their changes are part of the lifecycle and apply at once. So are those of a `run` command an ordinary event (`updated`, `commented`) fires for a change the job's agent made on its ticket: the command carries the job's `LOTAR_AGENT_JOB_ID`, also when a running `lotar serve` runs the rule.
 - The outcome lives next to the job's record and goes once it is applied. A job that only a `lotar-agent-wrapper` process shows (no job record) still refuses the change.
 
+## Job identity and limits
+
+Every agent job gets an identity when it starts: a secret that names the job. The job's `lotar` commands and its `lotar mcp` server find it by themselves and send it with their writes, so LoTaR takes the author of a change from the job, not from a name the caller gives. A job that sets `LOTAR_DEFAULT_REPORTER`, passes `--config default.reporter=…` or sends another `X-Lotar-Actor` is still recorded and checked under its own name. This holds for the CLI, MCP and REST, for local jobs, T3 Code threads and jobs on an [agent host](#agent-hosts), whose agent reaches the MCP server here. `lotar whoami --explain` names the job.
+
+The secret is in a file only your user can read, in the Git folder of the job's worktree, or in the agent queue's `identities` folder for a job without one. `LOTAR_JOB_IDENTITY` names that file; the secret itself is in no variable, prompt, log or ticket. A T3 Code thread gets no variables: its commands find the file through the worktree they run in. When the job ends, the file goes and the secret stops working, also a copy of it.
+
+**Limits.** By default a job may change what you may. With `agent.job_limits.enabled: true` it changes only what its ticket allows:
+
+```yaml
+# .tasks/config.yml
+agent:
+  job_limits:
+    enabled: true
+    tags: [ready, approved]   # tags that start or approve work; none by default
+    fields: [provider]        # the default
+    allow:
+      triage: [tickets, tags, fields, agents]
+      merge: [tickets]
+```
+
+| A job may | A job may not |
+| --- | --- |
+| edit its own ticket: description, status, references, links and the like | change another ticket beyond a comment or an added link |
+| comment on any ticket under its own name, and edit its own comments | comment, report or file a ticket under another name, or change someone else's comment |
+| file new tickets | assign an agent (a name with `@`) to a ticket, or start, stop or message jobs |
+| assign its own ticket to a person | set or remove a tag of `tags`, or change a field of `fields` |
+| read everything | delete, archive or move tickets, change sprints, releases or config, run rules or sync |
+
+A refusal names the job and says what to do instead (`Agent job job-… works on DEV-1 and may not change DEV-2. Comment on it, link it, or file a ticket of your own`); REST answers 403, or 400 where the ticket's change itself is refused. `allow` opens more for the jobs of a profile: `tickets` (other tickets, also delete, archive and move), `tags`, `fields`, `agents` (assign agents, steer jobs) and `workspace` (sprints, releases, config, rules, sync). The limits are those of the job's own project. What LoTaR does as a consequence, such as an [automation rule](automation.md) a job's change fires or a rule's `run` command, isn't the job's and has no limits. Once the job has ended, its writes are refused under limits; reading still works.
+
+**What it protects from, and what not.** The identity stops an agent from passing for a person or another agent through LoTaR, by mistake or because a text it read told it to. It is no wall around an agent that runs as you without a sandbox:
+
+- It can edit the files in `.tasks/` directly, past every check.
+- It can read the identity file of another running job, or LoTaR's own key for your terminal.
+- It can drop its identity (clear the variables and leave the worktree). Its change then counts as [unverified](automation.md#who-makes-the-change), so a rule on `actor_verified` still tells it from a person, but the limits don't hold.
+- It can send the running server a request that looks like the web UI's.
+
+To close these, run the agent in a sandbox that can't write `.tasks/`, can't read the agent queue's folder and can reach `lotar serve`: its commands then write through the [running instance](serve.md#writes-through-the-instance), which checks each one. A sandboxed job needs a [worktree](#worktrees) for this, as it can't read an identity kept in the queue's folder.
+
+A T3 Code thread that goes on after its job ended has no identity, and its commands can't tell; they count as unverified.
+
 ## Environment variables
 
 - `LOTAR_AGENT_WRAPPER` — absolute path to the wrapper binary if it is not on `PATH`.
@@ -673,11 +714,12 @@ $ lotar assignee QIS-174 ravi
 - `LOTAR_MERGE_NETWORK_WAIT` — how long [lotar's own merge](#lotars-own-merge) waits for the network when a check fails without one: minutes, or a number with `s`, `m` or `h` (default 2 hours; `0`: no wait).
 - `LOTAR_MERGE_LOAD_WAIT` — how long [lotar's own merge](#lotars-own-merge) waits for the machine's load to fall when a check fails on an overloaded machine: minutes, or a number with `s`, `m` or `h` (default 1 hour; `0`: no wait).
 - `LOTAR_AGENT_USAGE_LIMIT_WAIT_SECONDS` — how long a job paused on a [usage limit](#usage-limits) that names no reset time waits (default 3600).
+- `LOTAR_JOB_IDENTITY` — set by LoTaR for a job's agent: the file with the job's [identity](#job-identity-and-limits).
 - `LOTAR_AGENT_RESUMED_LOOK_SECONDS` — how often `lotar serve` and the queue worker look for `t3` threads T3 Code runs again (default 30).
 
 Every job also gets the ticket's `LOTAR_*` variables (`LOTAR_TICKET_ID`, `LOTAR_TICKET_PROJECT`, `LOTAR_TICKET_REPORTER`, `LOTAR_TASKS_DIR`, the worktree path and branch, …) and `LOTAR_BIN`, the absolute path of the `lotar` that started the job. The built-in instructions call that path (`${{lotar.bin}}`) and its directory is put first on PATH, so an older `lotar` elsewhere (or a CLI that runs commands in a login shell, like Codex) can't answer instead.
 
-A job's agent also gets `LOTAR_DEFAULT_REPORTER` set to its agent's name, the runner (`claude`, `codex`, `copilot`, …), so the comments it writes, the history entries of its changes and the tickets it files carry that name, not the name of the person whose lotar runs the job, and `comment.author` conditions on `claude` or `codex` tell them apart. A profile whose `env` sets `LOTAR_DEFAULT_REPORTER` keeps its value. The job's name replaces a `LOTAR_DEFAULT_REPORTER` the process that runs the job has itself (`lotar serve` or a worker started from an agent's shell), and outranks the project's `default.reporter` as the variable always does ([identity](identity.md)); a command that sets the variable itself, or `lotar add --reporter`, still wins for that command. A `command` runner gets none, as its program can be anything: its comments carry the person's name unless its profile's `env` sets one. A T3 Code thread gets no environment; its instructions name the value instead (see [T3 Code threads](#t3-code-threads)).
+A job's agent also gets `LOTAR_DEFAULT_REPORTER` set to its agent's name, the runner (`claude`, `codex`, `copilot`, …), so the comments it writes, the history entries of its changes and the tickets it files carry that name, not the name of the person whose lotar runs the job, and `comment.author` conditions on `claude` or `codex` tell them apart. A profile whose `env` sets `LOTAR_DEFAULT_REPORTER` keeps its value. The job's name replaces a `LOTAR_DEFAULT_REPORTER` the process that runs the job has itself (`lotar serve` or a worker started from an agent's shell), and outranks the project's `default.reporter` as the variable always does ([identity](identity.md)). A command that sets the variable itself is still recorded under the job's name ([job identity](#job-identity-and-limits)), and so are the tickets it files. A `command` runner gets none, as its program can be anything: its comments carry the person's name unless its profile's `env` sets one. A T3 Code thread gets no environment; its instructions name the value instead (see [T3 Code threads](#t3-code-threads)).
 
 ## Windows agent commands
 

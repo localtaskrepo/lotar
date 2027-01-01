@@ -51,6 +51,10 @@ impl TaskService {
 
     /// [`Self::move_task`], where a new number is also above `promised`.
     fn move_past(storage: &mut Storage, request: &TaskMoveRequest, promised: u64) -> LoTaRResult<TaskMoveResponse> {
+        if !request.dry_run {
+            crate::utils::job_identity::check_action(Some(crate::utils::job_identity::JobPermission::Tickets), &format!("move {}", request.id.trim()))
+                .map_err(LoTaRError::ValidationError)?;
+        }
         let root = storage.root_path.clone();
         let named = request.project.trim();
         let target = match find_project(named, &root) {

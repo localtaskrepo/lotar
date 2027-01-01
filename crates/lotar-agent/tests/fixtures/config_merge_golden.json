@@ -24,6 +24,13 @@
       "keep_days": 15,
       "max_mb": 101
     },
+    "agent_job_limits": {
+      "enabled": true,
+      "fields": [
+        "provider-1",
+        "extra-1"
+      ]
+    },
     "agent_logs_dir": "logs1",
     "agent_memory_gate": {
       "max_load_per_core": 5,
@@ -284,6 +291,12 @@
       "keep_days": 14,
       "max_mb": 100
     },
+    "agent_job_limits": {
+      "enabled": false,
+      "fields": [
+        "provider"
+      ]
+    },
     "agent_logs_dir": "logs1",
     "agent_memory_gate": {
       "max_load_per_core": 4,
@@ -529,6 +542,13 @@
     "agent_job_history": {
       "keep_days": 15,
       "max_mb": 101
+    },
+    "agent_job_limits": {
+      "enabled": true,
+      "fields": [
+        "provider-1",
+        "extra-1"
+      ]
     },
     "agent_logs_dir": "logs1",
     "agent_memory_gate": {
@@ -788,6 +808,13 @@
     "agent_job_history": {
       "keep_days": 16,
       "max_mb": 102
+    },
+    "agent_job_limits": {
+      "enabled": true,
+      "fields": [
+        "provider-2",
+        "extra-2"
+      ]
     },
     "agent_logs_dir": "logs2",
     "agent_memory_gate": {
@@ -1078,6 +1105,13 @@
       "keep_days": 15,
       "max_mb": 101
     },
+    "agent_job_limits": {
+      "enabled": true,
+      "fields": [
+        "provider-1",
+        "extra-1"
+      ]
+    },
     "agent_logs_dir": "logs1",
     "agent_memory_gate": {
       "max_load_per_core": 5,
@@ -1334,6 +1368,12 @@
       "keep_days": 14,
       "max_mb": 100
     },
+    "agent_job_limits": {
+      "enabled": false,
+      "fields": [
+        "provider"
+      ]
+    },
     "agent_logs_dir": "logs1",
     "agent_memory_gate": {
       "max_load_per_core": 4,
@@ -1576,6 +1616,13 @@
     "agent_job_history": {
       "keep_days": 15,
       "max_mb": 101
+    },
+    "agent_job_limits": {
+      "enabled": true,
+      "fields": [
+        "provider-1",
+        "extra-1"
+      ]
     },
     "agent_logs_dir": "logs1",
     "agent_memory_gate": {
@@ -1839,6 +1886,13 @@
     "agent_job_history": {
       "keep_days": 16,
       "max_mb": 102
+    },
+    "agent_job_limits": {
+      "enabled": true,
+      "fields": [
+        "provider-2",
+        "extra-2"
+      ]
     },
     "agent_logs_dir": "logs2",
     "agent_memory_gate": {
@@ -2127,6 +2181,13 @@
       "keep_days": 15,
       "max_mb": 101
     },
+    "agent_job_limits": {
+      "enabled": true,
+      "fields": [
+        "provider-3",
+        "extra-3"
+      ]
+    },
     "agent_logs_dir": "logs1",
     "agent_memory_gate": {
       "max_load_per_core": 5,
@@ -2408,6 +2469,13 @@
       "keep_days": 15,
       "max_mb": 101
     },
+    "agent_job_limits": {
+      "enabled": true,
+      "fields": [
+        "provider-1",
+        "extra-1"
+      ]
+    },
     "agent_logs_dir": "logs1",
     "agent_memory_gate": {
       "max_load_per_core": 5,
@@ -2664,6 +2732,13 @@
       "keep_days": 14,
       "max_mb": 100
     },
+    "agent_job_limits": {
+      "enabled": true,
+      "fields": [
+        "provider-3",
+        "extra-3"
+      ]
+    },
     "agent_logs_dir": "logs3",
     "agent_memory_gate": {
       "max_load_per_core": 4,
@@ -2882,6 +2957,13 @@
     "agent_job_history": {
       "keep_days": 15,
       "max_mb": 101
+    },
+    "agent_job_limits": {
+      "enabled": true,
+      "fields": [
+        "provider-3",
+        "extra-3"
+      ]
     },
     "agent_logs_dir": "logs3",
     "agent_memory_gate": {

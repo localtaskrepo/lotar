@@ -25,6 +25,7 @@ pub mod claude_settings;
 #[cfg(feature = "machine")]
 pub mod disk_gate;
 pub mod instance;
+pub mod job_identity;
 pub mod job_messages;
 mod jsonl;
 pub mod launch_gate;

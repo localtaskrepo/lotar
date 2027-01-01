@@ -1619,6 +1619,7 @@ dependencies = [
  "dirs",
  "dtor",
  "fs2",
+ "getrandom 0.4.4",
  "harnessmux",
  "indexmap 2.15.0",
  "jiff 1.1.1",

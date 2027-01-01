@@ -1,0 +1,472 @@
+//! DEV-2516: an agent job's writes carry the job's own name, whatever name
+//! the caller sends, and under `agent.job_limits` they change only what the
+//! job's ticket allows: over the CLI, MCP and REST, for a job on this
+//! machine, a T3 Code thread and a job on an agent host.
+#![cfg(unix)]
+
+use crate::common;
+use common::TestFixtures;
+use common::cli::{Run, queue_lotar};
+use common::env_mutex::EnvVarGuard;
+use lotar::services::job_identity::{self, IDENTITY_VAR, Start};
+use serde_json::{Value, json};
+use std::io::{BufRead, BufReader, Write};
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+
+const LIMITS: &str = "{ enabled: true, tags: [ready], fields: [engine], allow: { triage: [tickets, tags, fields, agents] } }";
+
+/// Where the job's agent runs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Place {
+    /// Here, with the job's variables.
+    Local,
+    /// A T3 Code thread in the job's worktree: no variables but its thread.
+    T3,
+    /// An agent host: its MCP server runs here with the job's variables.
+    Host,
+}
+
+struct Workspace {
+    fixtures: TestFixtures,
+    root: PathBuf,
+    _env: [EnvVarGuard; 5],
+}
+
+/// Two tickets of `ann`: TEST-1, the job's own, and TEST-2.
+fn workspace(limits: &str) -> Workspace {
+    let fixtures = TestFixtures::new();
+    let root = fixtures.get_temp_path().to_path_buf();
+    let limits = if limits.is_empty() { String::new() } else { format!("  job_limits: {limits}\n") };
+    let config = format!(
+        "default:\n  project: TEST\nissue:\n  states: [Todo, InProgress, Done]\ncustom:\n  fields: [engine, team]\nagent:\n  logs_dir: .logs\n  worktree:\n    enabled: false\n{limits}agents:\n  fix:\n    runner: command\n    command: echo\n"
+    );
+    std::fs::write(fixtures.tasks_root.join("config.yml"), config).unwrap();
+    let env = [
+        EnvVarGuard::set("LOTAR_TASKS_DIR", fixtures.tasks_root.to_str().unwrap()),
+        EnvVarGuard::set("LOTAR_AGENT_QUEUE_DIR", root.join("queue").to_str().unwrap()),
+        EnvVarGuard::set("LOTAR_DEFAULT_REPORTER", "server"),
+        EnvVarGuard::set("LOTAR_TRUST_ALL", "1"),
+        EnvVarGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1"),
+    ];
+    let ws = Workspace { fixtures, root, _env: env };
+    for title in ["first", "second"] {
+        lotar(&ws, "ann").succeeds(&["add", title]);
+    }
+    ws
+}
+
+/// `lotar` as `name`, in no job.
+fn lotar(ws: &Workspace, name: &str) -> Command {
+    let mut cmd = queue_lotar(&ws.root, ws.root.join("queue"));
+    for var in ["LOTAR_TASKS_DIR", "LOTAR_WORKSPACE_ROOT", "LOTAR_AGENT_JOB_ID", "LOTAR_TICKET_ID", "LOTAR_AUTOMATION_EVENT", "T3CODE_THREAD_ID", IDENTITY_VAR]
+    {
+        cmd.env_remove(var);
+    }
+    cmd.env("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1").env("LOTAR_TRUST_ALL", "1").env("LOTAR_DEFAULT_REPORTER", name);
+    cmd
+}
+
+struct Job<'a> {
+    ws: &'a Workspace,
+    place: Place,
+    file: PathBuf,
+    worktree: PathBuf,
+}
+
+/// Job `job-1` of TEST-1, whose writes carry the name `bot`.
+fn job<'a>(ws: &'a Workspace, place: Place, profile: &str) -> Job<'a> {
+    let worktree = ws.root.join("tree");
+    if place == Place::T3 && !worktree.exists() {
+        common::git::init_repo(&ws.root);
+        common::git::git(&ws.root, &["commit", "-q", "--allow-empty", "--no-verify", "-m", "first"]);
+        common::git::git(&ws.root, &["worktree", "add", "-q", "-b", "tree", worktree.to_str().unwrap()]);
+    }
+    let in_worktree = (place == Place::T3).then_some(worktree.as_path());
+    let start = Start { job: "job-1", ticket: "TEST-1", tasks_dir: &ws.fixtures.tasks_root, agent: Some("bot"), profile: Some(profile), worktree: in_worktree };
+    let file = job_identity::issue(&start).unwrap();
+    Job { ws, place, file, worktree }
+}
+
+impl Job<'_> {
+    fn token(&self) -> String {
+        let file: Value = serde_json::from_slice(&std::fs::read(&self.file).unwrap()).unwrap();
+        file["token"].as_str().unwrap().to_string()
+    }
+
+    /// `lotar` as the job's agent starts it, under the name `mallory`.
+    fn lotar(&self) -> Command {
+        let mut cmd = lotar(self.ws, "mallory");
+        cmd.env("LOTAR_TASKS_DIR", &self.ws.fixtures.tasks_root);
+        if self.place == Place::T3 {
+            cmd.current_dir(&self.worktree).env("T3CODE_THREAD_ID", "thread-1");
+        } else {
+            cmd.env(IDENTITY_VAR, &self.file).env("LOTAR_AGENT_JOB_ID", "job-1").env("LOTAR_TICKET_ID", "TEST-1");
+        }
+        cmd
+    }
+
+    /// The answers of the job's own MCP server to calls of `tools`.
+    fn mcp(&self, tools: &[(&str, Value)]) -> Vec<Result<String, String>> {
+        let mut child = self.lotar().arg("mcp").stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().unwrap();
+        let mut stdin = child.stdin.take().unwrap();
+        let mut lines = BufReader::new(child.stdout.take().unwrap()).lines();
+        let mut ask = |id: usize, method: &str, params: Value| {
+            writeln!(stdin, "{}", json!({"jsonrpc": "2.0", "id": id, "method": method, "params": params})).unwrap();
+            if id == 0 {
+                writeln!(stdin, "{}", json!({"jsonrpc": "2.0", "method": "notifications/initialized"})).unwrap();
+            }
+            loop {
+                let line: Value = serde_json::from_str(&lines.next().expect("an answer").unwrap()).unwrap();
+                if line["id"] == id {
+                    return line;
+                }
+            }
+        };
+        ask(0, "initialize", json!({"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "t", "version": "1"}}));
+        let answers = tools
+            .iter()
+            .enumerate()
+            .map(|(at, (tool, arguments))| {
+                let answer = ask(at + 1, "tools/call", json!({"name": tool, "arguments": arguments}));
+                let failed = !answer["error"].is_null() || answer["result"]["isError"] == true;
+                if failed { Err(answer.to_string()) } else { Ok(answer.to_string()) }
+            })
+            .collect();
+        drop(stdin);
+        child.wait().unwrap();
+        answers
+    }
+
+    fn rest(&self, path: &str, body: &Value) -> (u16, String) {
+        rest(&[("x-lotar-job-identity", &self.token()), ("x-lotar-actor", "mallory")], path, body)
+    }
+}
+
+fn rest(headers: &[(&str, &str)], path: &str, body: &Value) -> (u16, String) {
+    let mut api = lotar::api_server::ApiServer::new();
+    lotar::routes::initialize(&mut api);
+    let answer = api.handle_request(&lotar::api_server::HttpRequest {
+        method: "POST".to_string(),
+        path: path.to_string(),
+        query: Default::default(),
+        headers: headers.iter().map(|(name, value)| (name.to_string(), value.to_string())).collect(),
+        body: serde_json::to_vec(body).unwrap(),
+    });
+    (answer.status, String::from_utf8(answer.body).unwrap())
+}
+
+fn text(ws: &Workspace, number: u32) -> String {
+    std::fs::read_to_string(ws.fixtures.tasks_root.join(format!("TEST/{number}.yml"))).unwrap()
+}
+
+fn all_tickets(ws: &Workspace) -> Vec<String> {
+    let folder = ws.fixtures.tasks_root.join("TEST");
+    let mut names: Vec<_> = std::fs::read_dir(folder).unwrap().map(|entry| entry.unwrap().path()).collect();
+    names.sort();
+    names.iter().filter(|path| path.extension().is_some_and(|ext| ext == "yml")).map(|path| std::fs::read_to_string(path).unwrap()).collect()
+}
+
+/// Nothing the job wrote carries the name it sent.
+fn written_by_bot(ws: &Workspace) {
+    for ticket in all_tickets(ws) {
+        assert!(!ticket.contains("mallory"), "{ticket}");
+    }
+}
+
+const CLI_ALLOWED: &[&[&str]] = &[
+    &["task", "edit", "TEST-1", "--description", "the plan"],
+    &["status", "TEST-1", "InProgress"],
+    &["comment", "TEST-1", "own"],
+    &["comment", "TEST-2", "other"],
+    &["task", "reference", "add", "link", "TEST-1", "https://example.com/a"],
+    &["add", "third"],
+    &["task", "relationships", "add", "TEST-1", "TEST-3", "--kind", "related"],
+    &["assignee", "TEST-1", "ann"],
+];
+
+const CLI_REFUSED: &[(&[&str], &str)] = &[
+    (&["task", "edit", "TEST-2", "--title", "mine"], "may not change TEST-2"),
+    (&["status", "TEST-2", "Done"], "may not change TEST-2"),
+    (&["task", "edit", "TEST-1", "--field", "engine=x"], "field engine"),
+    (&["assignee", "TEST-1", "@fix"], "assign the agent @fix"),
+    (&["task", "edit", "TEST-1", "--tag", "ready"], "the tag ready"),
+    (&["task", "edit", "TEST-1", "--reporter", "ann2"], "who reported"),
+    (&["add", "bad", "--tag", "ready"], "the tag ready"),
+    (&["add", "bad", "--assignee", "@fix"], "assign the agent @fix"),
+    (&["add", "bad", "--field", "engine=x"], "field engine"),
+    (&["task", "delete", "TEST-2", "--force"], "may not"),
+    (&["task", "delete", "TEST-1", "--force"], "may not"),
+    (&["config", "set", "default.priority", "High"], "change the config"),
+    (&["agent", "run", "TEST-1", "go", "--agent", "fix"], "agent jobs"),
+];
+
+fn cli_changes_only_what_the_ticket_allows(place: Place) {
+    let ws = workspace(LIMITS);
+    let job = job(&ws, place, "fix");
+    for args in CLI_ALLOWED {
+        job.lotar().succeeds(args);
+    }
+    let before = all_tickets(&ws);
+    for (args, says) in CLI_REFUSED {
+        let (ok, text) = job.lotar().text(args);
+        assert!(!ok && text.contains(says) && text.contains("job-1"), "{place:?} {args:?}: {text}");
+    }
+    assert_eq!(all_tickets(&ws), before, "a refused change leaves the tickets alone");
+    let own = text(&ws, 1);
+    assert!(own.contains("the plan") && own.contains("author: bot") && own.contains("actor: bot"), "{own}");
+    assert!(text(&ws, 2).contains("author: bot"));
+    assert!(text(&ws, 3).contains("reporter: bot"), "{}", text(&ws, 3));
+    written_by_bot(&ws);
+}
+
+#[test]
+fn a_local_jobs_commands_change_only_what_its_ticket_allows() {
+    cli_changes_only_what_the_ticket_allows(Place::Local);
+}
+
+#[test]
+fn a_t3_threads_commands_change_only_what_its_ticket_allows() {
+    cli_changes_only_what_the_ticket_allows(Place::T3);
+}
+
+fn mcp_changes_only_what_the_ticket_allows(place: Place) {
+    let ws = workspace(LIMITS);
+    let job = job(&ws, place, "fix");
+    let allowed = [
+        ("task_update", json!({"id": "TEST-1", "patch": {"description": "the plan", "status": "InProgress"}})),
+        ("task_comment_add", json!({"id": "TEST-1", "text": "own"})),
+        ("task_comment_add", json!({"id": "TEST-2", "text": "other"})),
+        ("task_create", json!({"title": "third", "project": "TEST"})),
+        ("task_reference_add", json!({"id": "TEST-1", "kind": "link", "value": "https://example.com/a"})),
+    ];
+    for (answer, (tool, arguments)) in job.mcp(&allowed).iter().zip(&allowed) {
+        assert!(answer.is_ok(), "{place:?} {tool} {arguments}: {answer:?}");
+    }
+    let before = all_tickets(&ws);
+    let refused = [
+        ("task_update", json!({"id": "TEST-2", "patch": {"title": "mine"}})),
+        ("task_update", json!({"id": "TEST-1", "patch": {"assignee": "@fix"}})),
+        ("task_update", json!({"id": "TEST-1", "patch": {"tags": ["ready"]}})),
+        ("task_update", json!({"id": "TEST-1", "patch": {"custom_fields": {"engine": "x"}}})),
+        ("task_update", json!({"id": "TEST-1", "patch": {"reporter": "mallory"}})),
+        ("task_create", json!({"title": "bad", "project": "TEST", "reporter": "ann"})),
+        ("task_create", json!({"title": "bad", "project": "TEST", "tags": ["ready"]})),
+        ("task_delete", json!({"id": "TEST-2"})),
+        ("agent_run", json!({"ticket_id": "TEST-1", "prompt": "go", "agent": "fix"})),
+        ("sprint_create", json!({"label": "s"})),
+    ];
+    for (answer, (tool, arguments)) in job.mcp(&refused).iter().zip(&refused) {
+        assert!(answer.as_ref().is_err_and(|text| text.contains("may not") && text.contains("job-1")), "{place:?} {tool} {arguments}: {answer:?}");
+    }
+    assert_eq!(all_tickets(&ws), before, "a refused change leaves the tickets alone");
+    assert!(text(&ws, 3).contains("reporter: bot"), "{}", text(&ws, 3));
+    written_by_bot(&ws);
+}
+
+#[test]
+fn a_local_jobs_mcp_server_changes_only_what_its_ticket_allows() {
+    mcp_changes_only_what_the_ticket_allows(Place::Local);
+}
+
+#[test]
+fn a_t3_threads_mcp_server_changes_only_what_its_ticket_allows() {
+    mcp_changes_only_what_the_ticket_allows(Place::T3);
+}
+
+#[test]
+fn the_mcp_server_of_a_job_on_a_host_changes_only_what_its_ticket_allows() {
+    mcp_changes_only_what_the_ticket_allows(Place::Host);
+}
+
+fn rest_changes_only_what_the_ticket_allows(place: Place) {
+    let ws = workspace(LIMITS);
+    let job = job(&ws, place, "fix");
+    for (path, body) in [
+        ("/api/tasks/update", json!({"id": "TEST-1", "description": "the plan"})),
+        ("/api/tasks/status", json!({"id": "TEST-1", "status": "InProgress"})),
+        ("/api/tasks/comment", json!({"id": "TEST-1", "text": "own"})),
+        ("/api/tasks/comment", json!({"id": "TEST-2", "text": "other"})),
+        ("/api/tasks/add", json!({"title": "third", "project": "TEST"})),
+    ] {
+        let (status, answer) = job.rest(path, &body);
+        assert!(status < 300, "{place:?} {path} {body}: {status} {answer}");
+    }
+    let before = all_tickets(&ws);
+    for (path, body) in [
+        ("/api/tasks/update", json!({"id": "TEST-2", "title": "mine"})),
+        ("/api/tasks/status", json!({"id": "TEST-2", "status": "Done"})),
+        ("/api/tasks/update", json!({"id": "TEST-1", "assignee": "@fix"})),
+        ("/api/tasks/update", json!({"id": "TEST-1", "tags": ["ready"]})),
+        ("/api/tasks/update", json!({"id": "TEST-1", "custom_fields": {"engine": "x"}})),
+        ("/api/tasks/add", json!({"title": "bad", "project": "TEST", "reporter": "ann"})),
+        ("/api/tasks/delete", json!({"id": "TEST-1"})),
+        ("/api/jobs", json!({"ticket_id": "TEST-1", "prompt": "go", "agent": "fix"})),
+        ("/api/config/set", json!({"values": {"default_priority": "High"}})),
+    ] {
+        let (status, answer) = job.rest(path, &body);
+        assert!((400..500).contains(&status) && answer.contains("may not") && answer.contains("job-1"), "{place:?} {path} {body}: {status} {answer}");
+    }
+    assert_eq!(all_tickets(&ws), before, "a refused change leaves the tickets alone");
+    assert!(text(&ws, 1).contains("author: bot") && text(&ws, 3).contains("reporter: bot"));
+    written_by_bot(&ws);
+}
+
+#[test]
+fn a_jobs_requests_change_only_what_its_ticket_allows() {
+    for place in [Place::Local, Place::T3, Place::Host] {
+        rest_changes_only_what_the_ticket_allows(place);
+    }
+}
+
+#[test]
+fn a_profile_the_config_allows_more_changes_more() {
+    let ws = workspace(LIMITS);
+    let job = job(&ws, Place::Local, "triage");
+    job.lotar().succeeds(&["task", "edit", "TEST-2", "--title", "sorted", "--tag", "ready", "--field", "engine=x"]);
+    job.lotar().succeeds(&["assignee", "TEST-2", "@fix"]);
+    let (ok, text) = job.lotar().text(&["config", "set", "default.priority", "High"]);
+    assert!(!ok && text.contains("change the config"), "{text}");
+}
+
+#[test]
+fn an_ended_job_reads_but_writes_nothing() {
+    for place in [Place::Local, Place::T3, Place::Host] {
+        let ws = workspace(LIMITS);
+        let job = job(&ws, place, "fix");
+        let token = job.token();
+        job_identity::revoke("job-1");
+        let (status, answer) = rest(&[("x-lotar-job-identity", &token)], "/api/tasks/comment", &json!({"id": "TEST-1", "text": "late"}));
+        assert!(status >= 400 && answer.contains("is over"), "{place:?}: {status} {answer}");
+        // Without variables nothing tells a thread's shell from another one.
+        if place != Place::T3 {
+            let (ok, text) = job.lotar().text(&["comment", "TEST-1", "late"]);
+            assert!(!ok && text.contains("is over"), "{place:?}: {text}");
+            job.lotar().succeeds(&["show", "TEST-1"]);
+            let answers = job.mcp(&[("task_comment_add", json!({"id": "TEST-1", "text": "late"})), ("task_get", json!({"id": "TEST-1"}))]);
+            assert!(answers[0].as_ref().is_err_and(|text| text.contains("is over")) && answers[1].is_ok(), "{answers:?}");
+            assert!(!text_has(&ws, "late"));
+        }
+    }
+}
+
+fn text_has(ws: &Workspace, part: &str) -> bool {
+    all_tickets(ws).iter().any(|ticket| ticket.contains(part))
+}
+
+/// Without `agent.job_limits` a job does what it did before, under its own name.
+#[test]
+fn without_limits_a_job_changes_other_tickets_under_its_own_name() {
+    let ws = workspace("");
+    let job = job(&ws, Place::Local, "fix");
+    job.lotar().succeeds(&["task", "edit", "TEST-2", "--title", "changed", "--tag", "ready", "--field", "engine=x"]);
+    job.lotar().succeeds(&["assignee", "TEST-2", "@fix"]);
+    job.lotar().succeeds(&["comment", "TEST-2", "hello"]);
+    assert!(job.rest("/api/tasks/update", &json!({"id": "TEST-2", "title": "again"})).0 < 300);
+    assert!(text(&ws, 2).contains("author: bot"));
+    written_by_bot(&ws);
+    job_identity::revoke("job-1");
+    job.lotar().succeeds(&["comment", "TEST-2", "after the end"]);
+}
+
+/// A refusal rule tells a verified writer from one that only sends a name.
+#[test]
+fn a_rule_knows_a_verified_writer_from_a_name() {
+    let ws = workspace("");
+    std::fs::write(
+        ws.fixtures.tasks_root.join("automation.yml"),
+        "automation:\n  rules:\n    - name: known\n      when: { status: Done, actor_verified: false }\n      on: { updating: { refuse: \"who are you\" } }\n    - name: answered\n      when: { comment: { verified: true } }\n      on: { commented: { add: { tags: [heard] } } }\n",
+    )
+    .unwrap();
+    let done = json!({"id": "TEST-1", "status": "Done"});
+    let (status, answer) = rest(&[("x-lotar-actor", "ann")], "/api/tasks/status", &done);
+    assert!(status >= 400 && answer.contains("who are you"), "{answer}");
+    let (ok, text) = lotar(&ws, "ann").text(&["status", "TEST-1", "Done"]);
+    assert!(!ok && text.contains("who are you"), "a command without a terminal: {text}");
+    assert!(rest(&[("x-lotar-actor", "ann")], "/api/tasks/comment", &json!({"id": "TEST-1", "text": "yes"})).0 < 300);
+    assert!(!text_has(&ws, "heard"));
+
+    let key = job_identity::person_key().unwrap();
+    assert!(rest(&[("x-lotar-actor", "ann"), ("x-lotar-person", &key)], "/api/tasks/comment", &json!({"id": "TEST-1", "text": "yes"})).0 < 300);
+    assert!(text_has(&ws, "heard"));
+    let job = job(&ws, Place::Local, "fix");
+    job.lotar().succeeds(&["status", "TEST-1", "Done"]);
+
+    // The web UI's own page, which names no actor.
+    let page = [("host", "127.0.0.1:8080"), ("origin", "http://127.0.0.1:8080"), ("sec-fetch-site", "same-origin")];
+    let (status, answer) = rest(&page, "/api/tasks/status", &json!({"id": "TEST-2", "status": "Done"}));
+    assert!(status < 300, "{answer}");
+}
+
+/// The instance checks a write the job's command hands it, and records the job's name.
+#[test]
+fn a_running_instance_knows_the_job_behind_a_command() {
+    let ws = workspace(LIMITS);
+    let mut server = lotar(&ws, "server").args(["serve", "--port", "0"]).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().unwrap();
+    let up = BufReader::new(server.stdout.take().unwrap()).lines().map_while(Result::ok).any(|line| line.contains("URL: http://"));
+    let checks = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        assert!(up);
+        let job = job(&ws, Place::Local, "fix");
+        let (ok, text) = job.lotar().text(&["--verbose", "comment", "TEST-1", "through"]);
+        assert!(ok && text.contains("through the running instance"), "{text}");
+        let (ok, text) = job.lotar().text(&["--verbose", "task", "edit", "TEST-2", "--title", "mine"]);
+        assert!(!ok && text.contains("may not change TEST-2"), "{text}");
+        assert!(text_has(&ws, "author: bot"));
+        written_by_bot(&ws);
+    }));
+    let _ = server.kill();
+    let _ = server.wait();
+    if let Err(panic) = checks {
+        std::panic::resume_unwind(panic);
+    }
+}
+
+fn files_with(dir: &Path, part: &str, found: &mut Vec<PathBuf>) {
+    for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            files_with(&path, part, found);
+        } else if std::fs::read(&path).is_ok_and(|text| String::from_utf8_lossy(&text).contains(part)) {
+            found.push(path);
+        }
+    }
+}
+
+/// A real job: its command writes under the job's name, its secret shows up
+/// nowhere, and stops working as the job ends.
+#[test]
+fn a_running_job_has_an_identity_that_ends_with_it() {
+    let ws = workspace(LIMITS);
+    let script = ws.root.join("agent.sh");
+    let lotar_bin = common::lotar_bin();
+    std::fs::write(
+        &script,
+        format!(
+            "#!/bin/sh\nenv | sort\nLOTAR_DEFAULT_REPORTER=ann '{0}' comment TEST-1 'from the job'\n'{0}' status TEST-2 Done || echo refused as it should\ncp \"$LOTAR_JOB_IDENTITY\" '{1}/kept.json'\n",
+            lotar_bin.display(),
+            ws.root.display()
+        ),
+    )
+    .unwrap();
+    common::git::init_repo(&ws.root);
+    let config = ws.fixtures.tasks_root.join("config.yml");
+    let text_of = std::fs::read_to_string(&config)
+        .unwrap()
+        .replace("command: echo", &format!("command: sh\n    args: ['{}']\n    env: {{ LOTAR_DEFAULT_REPORTER: bot }}", script.display()));
+    std::fs::write(&config, text_of).unwrap();
+    let (ok, out) = lotar(&ws, "ann").env("LOTAR_TASKS_DIR", &ws.fixtures.tasks_root).text(&["agent", "run", "TEST-1", "go", "--agent", "fix", "--wait"]);
+    assert!(ok, "{out}");
+    let kept: Value = serde_json::from_slice(&std::fs::read(ws.root.join("kept.json")).unwrap()).unwrap();
+    std::fs::remove_file(ws.root.join("kept.json")).unwrap();
+    let ticket = text(&ws, 1);
+    let at = ticket.find("from the job").unwrap_or_else(|| panic!("{ticket}\n{out}"));
+    assert!(ticket[..at].rsplit("- ").next().unwrap().contains("bot") || ticket[at..].contains("bot"), "{ticket}");
+    assert!(text(&ws, 2).contains("status: Todo"), "{}", text(&ws, 2));
+    let token = kept["token"].as_str().unwrap();
+    let secret = token.rsplit_once('.').unwrap().1;
+    let mut found = Vec::new();
+    files_with(&ws.root, secret, &mut found);
+    assert!(found.is_empty() && !out.contains(secret), "the secret is in {found:?}");
+    let (status, answer) = rest(&[("x-lotar-job-identity", token)], "/api/tasks/comment", &json!({"id": "TEST-1", "text": "late"}));
+    assert!(status >= 400 && answer.contains("is over"), "{answer}");
+}

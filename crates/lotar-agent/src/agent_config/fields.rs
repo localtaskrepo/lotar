@@ -284,6 +284,7 @@ const AGENT_FIELDS: &[ConfigFieldMeta] = &[
         .set(&Setter::global_only(planner, |g| &mut g.agent_mut().agent_planner))
         .check(Parse),
     field("agent_job_history").aliases(&["agent.job_history"]).source("agent.job_history").by_file(),
+    field("agent_job_limits").aliases(&["agent.job_limits"]).source("agent.job_limits").by_file(),
     field("agent_model_prices").aliases(&["agent.model_prices"]),
     field("agent_providers").aliases(&["agent.providers"]),
     field("agent_models").aliases(&["agent.models"]),

@@ -229,6 +229,23 @@ pub(super) fn job_env(
     env
 }
 
+/// Give the job the identity its lotar commands write with (DEV-2516), and
+/// its environment the file that holds it.
+pub(super) fn identify(
+    job_id: &str,
+    tasks_dir: &std::path::Path,
+    ticket_id: &str,
+    env: &mut HashMap<String, String>,
+    worktree: Option<&std::path::Path>,
+) -> std::io::Result<()> {
+    use crate::services::job_identity::{IDENTITY_VAR, Start, issue};
+    let profile = JOB_REGISTRY.lock().ok().and_then(|registry| registry.jobs.get(job_id)?.record.agent_profile.clone());
+    let agent = env.get(REPORTER_VAR).map(String::as_str);
+    let file = issue(&Start { job: job_id, ticket: ticket_id, tasks_dir, agent, profile: profile.as_deref(), worktree })?;
+    env.insert(IDENTITY_VAR.to_string(), file.to_string_lossy().to_string());
+    Ok(())
+}
+
 /// Publish the job's spawned process, unless the job was cancelled or is
 /// gone meanwhile: false then, and the caller stops the process.
 pub(super) fn publish_process(job_id: &str, child: &Arc<Mutex<std::process::Child>>) -> bool {
