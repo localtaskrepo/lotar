@@ -1,11 +1,10 @@
 title: 'GET /api/jobs still takes 0.3-4.3 s at load 40-50 with DEV-2509: profile the live server in a slow round and fix the cause'
-status: Merging
+status: Done
 priority: High
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2027-01-01T16:59:50.262670+00:00
-modified: 2027-01-01T19:39:06.325008+00:00
+modified: 2027-01-01T19:41:03.188876+00:00
 effort: 2.19pt
 relationships:
   blocks:
@@ -18,6 +17,7 @@ relationships:
   - DEV-2561
   - DEV-2562
   - DEV-2564
+  - DEV-1523
   parent: DEV-1335
 comments:
 - date: 2027-01-01T17:06:39.770946+00:00
@@ -217,12 +217,24 @@ comments:
       reason: needs the fix installed, DEV-1620
     next: 'After install: time both requests on the standards server at load 40 or more (DEV-1620)'
   job: job-20270101T181044.036Z-75
+- date: 2027-01-01T19:40:50.093922+00:00
+  author: automation
+  text: DEV-2566 is on main (`@localtaskrepo/lotar` at `57753a495`, `step lotar` at `5bad3d5a8`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 57753a495079eea422defcb7151b84d66d0c54f4
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abbe9499795fa838b396c22a056d6f7e94c05bbcd0b9f3616d3865198b9182839
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac5f352e56fd1f407a5b2bcc8d834948edb3afe01e1369a87bd3040078ba2d65b
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8da19710cca6aad1bf15005fff1bfaaa93f71a464e2e142fb97a7ca066adebfa
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac6a1f23601c3e9cfede73fa262115e62655c149ab085b01149aeacbbed2cbbf2
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8aae4393cd0f92472c1d6a6ebd2739952bc186b8d49c25bbedb90550cb9a04bf
+releases:
+- 34
 description: |-
   Both job lists on the standards server still miss their 300 ms goal at load 40 and above, also with the fix from DEV-2509 installed. Split from DEV-1620, whose question was answered "profile: File a ticket to profile the live server and fix what is left" (by triage, 2027-01-01).
 
@@ -264,7 +276,6 @@ description: |-
   The live check on the standards server at load about 40 stays in DEV-1620.
 tags:
 - health
-- live-pending
 custom_fields:
   finding: perf:api-jobs-live-slow-round
   provider: claudeAgent
@@ -435,4 +446,37 @@ history:
   - field: tags
     old: health
     new: health, live-pending
+- at: 2027-01-01T19:40:49.810589+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2027-01-01T19:40:50.381997+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2027-01-01T19:40:50.879427+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health, live-closing
+- at: 2027-01-01T19:40:52.056423+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2027-01-01T19:41:02.852388+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2027-01-01T19:41:03.188876+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-closing
+    new: health
 fix_provider: claude

@@ -105,18 +105,17 @@ pub(crate) fn run(
         };
         renderer.log_debug(format_args!("[START] tasks_pre={} repo_root={} tasks_rel={}", tasks.len(), repo_root.display(), tasks_rel.display()));
         let mut reader = crate::services::git_history::HistoryReader::for_tickets(&repo_root, &resolver.path);
-        tasks.retain(|(id, _t)| {
+        let mut matched = Vec::new();
+        for (id, task) in tasks {
             // Find the corresponding file via the canonical ID parse
-            let Ok(parsed) = crate::storage::TaskId::parse(id) else {
-                return false;
+            let Ok(parsed) = crate::storage::TaskId::parse(&id) else {
+                continue;
             };
-            let Some(file_abs) = crate::storage::operations::StorageOperations::get_file_path_for_id(&resolver.path.join(&parsed.project), id) else {
-                return false;
+            let Some(file_abs) = crate::storage::operations::StorageOperations::get_file_path_for_id(&resolver.path.join(&parsed.project), &id) else {
+                continue;
             };
             let file_rel = tasks_rel.join(file_abs.strip_prefix(&resolver.path).unwrap_or(&file_abs));
-            let Ok(history) = reader.value_history(&file_rel, parse_status_from_yaml) else {
-                return false;
-            };
+            let history = reader.value_history(&file_rel, parse_status_from_yaml)?;
             let reached = |status: &TaskStatus| enum_token_eq(status.as_str(), trans_status.as_str());
             let transition = history
                 .changes()
@@ -124,9 +123,10 @@ pub(crate) fn run(
             renderer.log_debug(format_args!("[FILE] id={}, rel={}", id, file_rel.to_string_lossy()));
             if let Some(change) = &transition {
                 renderer.log_debug(format_args!("  -> MATCH: id={} transitioned into {} in {}", id, change.new, change.commit));
+                matched.push((id, task));
             }
-            transition.is_some()
-        });
+        }
+        tasks = matched;
         renderer.log_debug(format_args!("[END] tasks_post={}", tasks.len()));
     }
 

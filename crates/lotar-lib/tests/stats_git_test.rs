@@ -301,6 +301,36 @@ mod git_required {
         }
     }
 
+    /// DEV-2563: a history git couldn't read counted as one without the transition.
+    #[cfg(unix)]
+    #[test]
+    fn stats_effort_transitions_reports_a_failing_git_log() {
+        use std::os::unix::fs::PermissionsExt;
+        let temp = workspace_with_one_done_in_oth();
+        let path = std::env::var_os("PATH").unwrap();
+        let real = std::env::split_paths(&path).map(|dir| dir.join("git")).find(|git| git.is_file()).unwrap();
+        let bin = crate::common::temp_dir();
+        let fake = bin.path().join("git");
+        let script = format!("#!/bin/sh\ncase \" $* \" in *' log '*) echo broken log >&2; exit 3;; esac\nexec '{}' \"$@\"\n", real.display());
+        std::fs::write(&fake, script).unwrap();
+        std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let paths = std::env::join_paths(std::iter::once(bin.path().to_path_buf()).chain(std::env::split_paths(&path))).unwrap();
+        for command in [&["effort", "--transitions", "Done"][..], &["time-in-status"]] {
+            let out = crate::common::lotar_cmd()
+                .unwrap()
+                .current_dir(temp.path())
+                .env("PATH", &paths)
+                .arg("stats")
+                .args(command)
+                .args(["--global", "--since", "2025-08-01", "--until", "2025-08-31"])
+                .output()
+                .unwrap();
+            let told = String::from_utf8_lossy(&out.stderr);
+            assert!(!out.status.success(), "{command:?}: {out:?}");
+            assert!(told.contains("git log failed") && told.contains("broken log"), "{command:?}: {out:?}");
+        }
+    }
+
     #[test]
     fn stats_effort_transitions_counts_matches_in_every_scope() {
         let temp = workspace_with_one_done_in_oth();

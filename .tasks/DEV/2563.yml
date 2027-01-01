@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2027-01-01T15:40:43.239846+00:00
-modified: 2027-01-01T18:29:41.646473+00:00
+modified: 2027-01-01T19:51:20.055697+00:00
 effort: 2.21pt
 relationships:
   depends_on:
@@ -176,12 +176,19 @@ comments:
       reason: the fix agent ran it; the merge's CI runs it after the rebase
     next: 'Merge: rebase onto main, full CI run'
   job: job-20270101T182606.031Z-97
+- date: 2027-01-01T19:51:18.989708+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-2563` onto `main` conflicts in `crates/lotar-lib/src/cli/handlers/stats/effort.rs`; lotar aborted the rebase, `agent/DEV-2563` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A73bf6fe439a2807cba6b6266c0f57d5b6691eef589c779dd59bac4f3b0f35a31
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A60b6c6712ea6b0cd75ae064452587f61de84a3933befbe01e90f85fc5f758b1d
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9a7373c98473319a9e62e23d34e5f8f9150c933db1d7e75f5d6b69edac1e2f89
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A55a8a34cc74d1dd9f0b89a5382671fa2768bb5e282347f6e73e728ecc89a73a2
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af7125f78b4695a04b1c97e96adc4a294f15fe5d3b670c0f80346683bf4fb2923
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad0ab26372fe7acf422b969e86236de0f406010f969414fe9276d97e8da830a30
 description: |-
   Found in DEV-2561, and there before it: `stats/effort.rs` treats a ticket whose git history can't be read as one without the transition.
 
@@ -341,4 +348,9 @@ history:
   - field: tags
     old: health, spare, merge-retried, review-passed
     new: health, spare, merge-retried
+- at: 2027-01-01T19:51:20.055697+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad0ab26372fe7acf422b969e86236de0f406010f969414fe9276d97e8da830a30
 fix_provider: claude

@@ -4,7 +4,8 @@ priority: Medium
 type: Chore
 reporter: claude
 created: 2026-12-23T05:32:19.310061+00:00
-modified: 2027-01-01T17:01:24.883726+00:00
+modified: 2027-01-01T19:41:38.898451+00:00
+due_date: 2027-01-02T16:00:00+00:00
 relationships:
   depends_on:
   - DEV-1611
@@ -313,6 +314,28 @@ comments:
       reason: part of DEV-2566
     next: 'When DEV-2566 is done and its fix is installed and running: time both requests five times each on 10.0.0.10:19305 at load about 40'
   job: job-20270101T165623.767Z-5
+- date: 2027-01-01T19:41:29.677198+00:00
+  author: claude
+  text: |-
+    **Not checked yet: the newest speed fix (DEV-2566) is merged but not installed on this Mac.**
+
+    - **Installed:** `0.18.0-next.143`, built Jan 1, 09:45 CST. The fix `57753a495` was committed at 13:38 CST; the newest tag, `v0.18.0-next.145`, doesn't contain it either.
+    - **Waits for:** the first installed `next` build with `57753a495`, and a load of about 40. Due date: Jan 2, 10:00 CST, my estimate of when both are likely.
+    - **Measured anyway, without the fix:** Jan 1, 13:41 CST, load 5, five calls each on `10.0.0.10:19305`, all HTTP 200:
+      - `/api/jobs?active=true&limit=50&tickets=true`: 57-152 ms
+      - `/api/jobs?limit=50`: 68-136 ms
+    - These times don't count for the goal: the Mac was almost idle, and the same build took 0.69-4.33 s at load 49-51 this morning.
+    - No files changed, nothing to commit.
+  report:
+    checks:
+    - command: installed build contains DEV-2566 (57753a495)
+      result: failed
+      reason: next.143 is older, no next tag contains it yet
+    - command: both requests under 300 ms at load about 40, with DEV-2566
+      result: not_run
+      reason: fix not installed, load only 5
+    next: 'After 2027-01-02 10:00 CST: confirm with git merge-base --is-ancestor 57753a495 <installed tag>, then time both requests five times each on 10.0.0.10:19305 at load about 40'
+  job: job-20270101T194054.987Z-24
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad29fec671dbc5757ba164e5a839fbb4509f47a1456f6ba5f85a5d9fe840b7a1d
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adf1d899ed44499b4401adee029ee38104a392d64beabb052a1a3edb49277268f
@@ -325,6 +348,7 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A13a4d591d2ecc411b913dadc8a51d6a081af9a06b8639f8bf683bb8ccac2d8d8
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac43322f55dc91211339370a736a662975c29e234b3fb02cf74253431fdf67131
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A32a0ee67b37839d8fcf1421c762e84554ff5cf235527403f8b7a4b2c4e07c240
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aacd7a15ad8d882f694e6d9472921c0a86faef518ed42212ae0b7a172c3212b65
 description: |-
   DEV-1611 cut `GET /api/jobs` on a seeded hub from about 700-1100 ms to 130-190 ms. The standards server runs the installed release, so its own times show only after the release with DEV-1611 is installed.
 
@@ -766,6 +790,41 @@ history:
   - field: due_date
     old: 2027-01-01T17:00:00+00:00
 - at: 2027-01-01T17:01:24.883726+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
+  - field: assignee
+    old: '@fix'
+- at: 2027-01-01T19:40:54.361741+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: spare, goal:DEV-1335, waits
+    new: spare, goal:DEV-1335
+- at: 2027-01-01T19:40:54.542185+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2027-01-01T19:41:06.188749+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aacd7a15ad8d882f694e6d9472921c0a86faef518ed42212ae0b7a172c3212b65
+- at: 2027-01-01T19:41:30.747735+00:00
+  actor: claude
+  changes:
+  - field: due_date
+    new: 2027-01-02T16:00:00+00:00
+  - field: tags
+    old: spare, goal:DEV-1335
+    new: spare, goal:DEV-1335, waits
+- at: 2027-01-01T19:41:38.898451+00:00
   actor: mallox
   changes:
   - field: status

@@ -1,11 +1,10 @@
 title: 'Code scanning alerts: open'
-status: Merging
+status: Done
 priority: High
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2027-01-01T16:20:44.464856+00:00
-modified: 2027-01-01T19:16:46.559929+00:00
+modified: 2027-01-01T19:56:00.015227+00:00
 effort: 1.68pt
 relationships:
   depends_on:
@@ -15,6 +14,9 @@ relationships:
   - DEV-2561
   - DEV-2563
   - DEV-2566
+  - DEV-1471
+  - DEV-1473
+  - DEV-1523
 comments:
 - date: 2027-01-01T16:31:07.424188+00:00
   author: claude
@@ -210,6 +212,81 @@ comments:
       reason: it runs on GitHub after the push to main
     next: 'After the merge and its CodeQL run on main: check that alert 38 is closed'
   job: job-20270101T181904.365Z-92
+- date: 2027-01-01T19:41:02.799472+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: the finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` still lists `[scanning:open]`: localtaskrepo/lotar [scanning:open] 1 open code scanning alerts (gh api repos/localtaskrepo/lotar/code-scanning/alerts, skill security).
+
+    - Rebased `agent/DEV-2564` onto `main` (`93cde749c8f2`): `ae45e33f1979`
+    - Waited 24 min after CI for the merge of DEV-2561, then DEV-2566 to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 18 min on `ae45e33f1979`: https://github.com/localtaskrepo/lotar/actions/runs/53184246865
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2564` onto `main` (`57753a495079`): `04945d510c02`
+    - The CI run passed on `ae45e33f1979`, and the rebase onto `main` was clean: `04945d510c02` landed without a new run
+    - Fast-forwarded `main` to `04945d510c02`
+    - Amended the pending `.tasks` changes into the merged commit: `5bad3d5a8a37`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 04945d510
+      what: 'DEV-2564 Code scanning alerts: open'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53184246865, on `ae45e33f1979` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53184246865, on `ae45e33f1979` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53184246865, on `ae45e33f1979` before a clean rebase'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: failed
+      reason: still lists [scanning:open]
+    next: The merge agent takes over in a new session
+- date: 2027-01-01T19:50:49.628576+00:00
+  author: claude
+  text: |-
+    Merged and pushed; no code scanning alerts are open any more.
+
+    - **Why the merge stopped:** it checked the alerts before CodeQL had scanned the fix. Nothing was wrong with the work
+    - **Alert 38:** GitHub closed it as fixed once CodeQL passed on `5bad3d5a8`: https://github.com/localtaskrepo/lotar/actions/runs/53189314558
+    - **Merged:** `5bad3d5a8` is on `origin/main`, with nothing left to push
+    - **Trust:** still Trusted; the merge changed no rules or config
+    - **Other findings `repos.ts` still lists, not from this ticket:** `[stale:tickets]` (DEV-1473, DEV-1471) and `[untracked:DEV-1439]`
+    - The check after the merge that the review asked for is done, so no follow-up ticket is needed
+  report:
+    commits:
+    - hash: 5bad3d5a8
+      what: 'DEV-2564 Code scanning alerts: open'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53184246865, on ae45e33f1979 before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53184246865, on ae45e33f1979 before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53184246865, on ae45e33f1979 before a clean rebase'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+      reason: no longer lists [scanning:open]; exits 1 for two other findings
+  job: job-20270101T185757.683Z-98
+- date: 2027-01-01T19:50:53.923884+00:00
+  author: claude
+  text: 'Removed tag `continues`: the ticket''s "Done when" is met (no open alerts), so it can close instead of going back to @fix.'
+  job: job-20270101T185757.683Z-98
+- date: 2027-01-01T19:55:55.774787+00:00
+  author: automation
+  text: DEV-2564 is on main (`@localtaskrepo/lotar` at `5bad3d5a8`, `step lotar` at `5bad3d5a8`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 5bad3d5a8a375e656b221ae7e1b71cd8273c56ce
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa6d8b59c852e3aaf9627aedbd0e1954c7a8862c33147d38ebd8b62dda6a2a7e7
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9856354b9cbee6c2089972e9b81aac40c31544e70768e2dce6c5bf0cf69eb788
@@ -218,6 +295,9 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acc2ecbf47b45e16c4bd2da8bd08b96d7f714a8fa43bb43d7a610d508cf5736a6
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad28fa8b366e12efccedfc4bbc03db51668afcefeed5e0d854ddae35d575b252a
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab83bace2a66985929285960cb95c9150a2e39f37172c5fe07ea992c4667348be
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A15adf4559b1c762958600f871e4260019057bab88415a89676a53f5531585664
+releases:
+- 34
 description: |-
   4 open code scanning alerts (gh api repos/localtaskrepo/lotar/code-scanning/alerts, skill security)
 
@@ -232,9 +312,7 @@ description: |-
   No open code scanning alerts: fixed in the code (skill security in standards). Repos without code scanning are not checked; turning it on is a GitHub setting, the owner's.
 tags:
 - health
-- continues
 - small-diff
-- merge-retried
 custom_fields:
   finding: scanning:open
   provider: claudeAgent
@@ -465,4 +543,65 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2566"]}'
+- at: 2027-01-01T19:41:04.230989+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A15adf4559b1c762958600f871e4260019057bab88415a89676a53f5531585664
+- at: 2027-01-01T19:50:49.909239+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1471","DEV-1473"]}'
+- at: 2027-01-01T19:50:53.753066+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, continues, small-diff, merge-retried
+    new: health, small-diff, merge-retried
+- at: 2027-01-01T19:51:03.191168+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, small-diff, merge-retried
+    new: health, small-diff
+- at: 2027-01-01T19:51:03.806041+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, small-diff
+    new: health, small-diff, live-pending
+- at: 2027-01-01T19:55:55.483047+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2027-01-01T19:55:56.052605+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2027-01-01T19:55:56.594562+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, small-diff, live-pending
+    new: health, small-diff, live-closing
+- at: 2027-01-01T19:55:57.861052+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2027-01-01T19:55:59.678240+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2027-01-01T19:56:00.015227+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, small-diff, live-closing
+    new: health, small-diff
 fix_provider: claude
