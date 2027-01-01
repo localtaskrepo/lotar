@@ -241,7 +241,7 @@ impl AddHandler {
         let base_tags = if args.tags.is_empty() {
             let mut defaults = config.default_tags.clone();
             if let Some(label) = crate::utils::task_intel::auto_tag_from_path(&config)
-                && !defaults.iter().any(|existing| existing.eq_ignore_ascii_case(&label))
+                && !defaults.iter().any(|existing| crate::types::eq_letters(existing, &label))
             {
                 defaults.push(label);
             }

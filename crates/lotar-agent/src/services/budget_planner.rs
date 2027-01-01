@@ -967,7 +967,7 @@ fn start(folder: &Path, id: &str, how: &AgentPlannerStart) -> AgentResult<()> {
     let mut patch = TaskUpdate::default();
     let mut edit = TaskEdit::default();
     if let Some(tag) = &how.tag {
-        if task.tags.iter().any(|existing| existing.eq_ignore_ascii_case(tag)) {
+        if task.tags.iter().any(|existing| crate::types::eq_letters(existing, tag)) {
             let removal = TaskEdit { remove_tags: vec![tag.clone()], ..TaskEdit::default() };
             TaskService::update_with_context(&mut storage, id, TaskUpdate::default(), context(removal))?;
         }

@@ -386,7 +386,7 @@ fn create_body(root: &Path, request: &TaskCreate, project: &str) -> LoTaRResult<
         && let Some(label) = task_intel::auto_tag_from_path(&config)
     {
         let mut tags = config.default_tags.clone();
-        if !tags.iter().any(|existing| existing.eq_ignore_ascii_case(&label)) {
+        if !tags.iter().any(|existing| crate::types::eq_letters(existing, &label)) {
             tags.push(label);
         }
         request.tags = tags;

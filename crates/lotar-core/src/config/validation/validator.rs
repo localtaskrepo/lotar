@@ -3,7 +3,7 @@ use crate::config::resolution::LayerKeys;
 use crate::config::types::{GlobalConfig, ProjectConfig, ResolvedConfig, StringConfigField, SyncAuthProfile, SyncProvider, SyncRemoteConfig};
 use crate::config::validation::conflicts::PrefixConflictDetector;
 use crate::config::validation::errors::{ValidationError, ValidationResult};
-use crate::types::Priority;
+use crate::types::{Priority, eq_letters};
 use std::collections::HashSet;
 use std::path::Path;
 
@@ -841,7 +841,7 @@ impl ConfigValidator {
             if trimmed.is_empty() {
                 continue;
             }
-            if !allowed.values.iter().any(|candidate| candidate.eq_ignore_ascii_case(trimmed)) {
+            if !allowed.values.iter().any(|candidate| eq_letters(candidate, trimmed)) {
                 invalid.push(trimmed.to_string());
             }
         }
@@ -881,7 +881,7 @@ impl ConfigValidator {
             }
             if let Some(fields) = fields
                 && !fields.has_wildcard()
-                && !fields.values.iter().any(|field| field.eq_ignore_ascii_case(name))
+                && !fields.values.iter().any(|field| eq_letters(field, name))
             {
                 result.add_error(
                     ValidationError::warning(Some("custom_field_properties".to_string()), format!("Field '{name}' has properties but is not in custom.fields"))
@@ -908,7 +908,7 @@ impl ConfigValidator {
             }
             if let Some(tags) = tags
                 && !tags.has_wildcard()
-                && !tags.values.iter().any(|tag| tag.eq_ignore_ascii_case(name))
+                && !tags.values.iter().any(|tag| eq_letters(tag, name))
             {
                 result.add_error(
                     ValidationError::warning(Some("tag_properties".to_string()), format!("Tag '{name}' has properties but is not in the tag list"))

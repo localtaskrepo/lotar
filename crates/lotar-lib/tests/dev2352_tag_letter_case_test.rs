@@ -50,3 +50,46 @@ fn one_spelling_in_both_options_or_only_untag_removes_every_spelling() {
     edit(&["--tag", "bug", "--untag", "bug"]);
     assert_eq!(stored(&fixtures, 1), json!(["keep"]));
 }
+
+/// DEV-2540: letter case is ignored for every letter; accents still count.
+#[test]
+fn untag_ignores_the_letter_case_of_non_english_letters() {
+    let fixtures = workspace();
+    let edit = |args: &[&str]| lotar_in(fixtures.get_temp_path()).stdout_ok(&[&["edit", "ABC-1"], args].concat());
+    edit(&["--tag", "Übung"]);
+    edit(&["--untag", "ubung"]);
+    assert_eq!(stored(&fixtures, 1), json!(["bug", "keep", "Übung"]));
+    edit(&["--tag", "übung", "--untag", "Übung"]);
+    assert_eq!(stored(&fixtures, 1), json!(["bug", "keep", "übung"]));
+    edit(&["--untag", "ÜBUNG"]);
+    assert_eq!(stored(&fixtures, 1), json!(["bug", "keep"]));
+}
+
+#[test]
+fn a_new_ticket_gets_the_folder_tag_once_whatever_its_letter_case() {
+    let fixtures = workspace();
+    let config = "default:\n  project: ABC\n  tags: [Übung]\nauto:\n  tags_from_path: true\n";
+    std::fs::write(fixtures.tasks_root.join("config.yml"), config).unwrap();
+    let folder = fixtures.get_temp_path().join("packages/übung");
+    std::fs::create_dir_all(&folder).unwrap();
+    lotar_in(&folder).stdout_ok(&["add", "New"]);
+    assert_eq!(stored(&fixtures, 3), json!(["Übung"]));
+}
+
+#[test]
+fn config_validate_finds_a_listed_tag_or_field_whatever_its_letter_case() {
+    let fixtures = workspace();
+    let validate = |tag: &str| {
+        let config = format!(
+            "default:\n  project: ABC\n  tags: [{tag}]\nissue:\n  tags: [Übung]\n  tag_properties:\n    {tag}: {{ color: red }}\ncustom:\n  fields: [Übung]\n  field_properties:\n    {tag}: {{ type: version }}\n"
+        );
+        std::fs::write(fixtures.tasks_root.join("config.yml"), config).unwrap();
+        lotar_in(fixtures.get_temp_path()).text(&["config", "validate"]).1
+    };
+    let other = validate("ubung");
+    for finding in ["not in the tag list", "not in custom.fields", "not present in issue.tags"] {
+        assert!(other.contains(finding), "{finding}: {other}");
+    }
+    let same = validate("übung");
+    assert!(!same.contains("übung"), "{same}");
+}

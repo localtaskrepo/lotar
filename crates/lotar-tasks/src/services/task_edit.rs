@@ -8,7 +8,7 @@ use super::release_service::ReleaseService;
 use crate::api_types::{TaskDTO, TaskUpdate};
 use crate::errors::{LoTaRError, LoTaRResult};
 use crate::storage::task::Task;
-use crate::types::{CustomFieldValue, CustomFields, TaskStatus};
+use crate::types::{CustomFieldValue, CustomFields, TaskStatus, eq_letters};
 use std::path::Path;
 
 /// Changes to make on a task as it is stored when they are applied.
@@ -93,7 +93,7 @@ impl TaskEdit {
     /// while another spelling of it goes counts as added, which keeps it.
     pub fn change_tags(&mut self, before: &[String], after: &[String]) {
         let gone: Vec<&String> = before.iter().filter(|tag| !after.contains(tag)).collect();
-        let respelled = |tag: &str| gone.iter().any(|gone| gone.trim().eq_ignore_ascii_case(tag.trim()));
+        let respelled = |tag: &str| gone.iter().any(|gone| eq_letters(gone.trim(), tag.trim()));
         self.add_tags.extend(after.iter().filter(|tag| !before.contains(tag) || respelled(tag)).cloned());
         self.remove_tags.extend(gone.into_iter().cloned());
     }
@@ -143,7 +143,7 @@ impl TaskEdit {
         if !self.fields.is_empty() {
             let mut edited = patch.custom_fields.take().unwrap_or_else(|| stored.fields.clone());
             for (name, value) in &self.fields {
-                edited.retain(|existing, _| !existing.trim().eq_ignore_ascii_case(name.trim()));
+                edited.retain(|existing, _| !eq_letters(existing.trim(), name.trim()));
                 if let Some(value) = value {
                     edited.insert(name.clone(), value.clone());
                 }
@@ -169,7 +169,7 @@ impl TaskEdit {
         let mut gone: Vec<&str> = Vec::new();
         for value in &self.remove_tags {
             let whole = value.trim();
-            if tags.iter().any(|tag| tag.trim().eq_ignore_ascii_case(whole)) {
+            if tags.iter().any(|tag| eq_letters(tag.trim(), whole)) {
                 gone.push(whole);
             } else {
                 gone.extend(crate::utils::tags::split_tag_list(whole));
@@ -177,7 +177,7 @@ impl TaskEdit {
         }
         tags.retain(|tag| {
             let added = self.add_tags.contains(tag) && !gone.contains(&tag.trim());
-            added || !gone.iter().any(|gone| gone.eq_ignore_ascii_case(tag.trim()))
+            added || !gone.iter().any(|gone| eq_letters(gone, tag.trim()))
         });
     }
 }
@@ -236,6 +236,15 @@ mod tests {
         let mut edit = TaskEdit::default();
         edit.change_tags(&strings(&["bug", "Bug"]), &strings(&["Bug"]));
         assert_eq!(composed(&edit, &["bug", "Bug", "late"], &[]).tags, Some(strings(&["Bug", "late"])));
+    }
+
+    #[test]
+    fn letter_case_is_ignored_for_non_english_letters_and_accents_count() {
+        let mut edit = TaskEdit::default();
+        edit.change_tags(&strings(&["übung", "Übung"]), &strings(&["Übung"]));
+        assert_eq!(composed(&edit, &["übung", "Übung", "ubung"], &[]).tags, Some(strings(&["Übung", "ubung"])));
+        let edit = TaskEdit { fields: vec![("übung".into(), Some(custom_value_string("b")))], ..TaskEdit::default() };
+        assert_eq!(composed(&edit, &[], &[("Übung", "a"), ("ubung", "c")]).custom_fields, Some(fields(&[("übung", "b"), ("ubung", "c")])));
     }
 
     #[test]

@@ -13,7 +13,7 @@ use crate::storage::sprint::SprintTaskEntry;
 use crate::storage::task::Task;
 use crate::storage::task_row::TaskRow;
 use crate::storage::transaction::MultiFileTransaction;
-use crate::types::{Priority, TaskChange, TaskChangeLogEntry, TaskStatus, TaskType};
+use crate::types::{Priority, TaskChange, TaskChangeLogEntry, TaskStatus, TaskType, eq_letters};
 use crate::utils::identity::{resolve_current_user_for_project, resolve_me_alias_for_project};
 use crate::utils::job_identity;
 use crate::utils::project::generate_project_prefix;
@@ -879,7 +879,7 @@ impl TaskService {
                 normalized_tags.extend(config.default_tags.clone());
             }
             if let Some(label) = crate::utils::task_intel::auto_tag_from_path(&config)
-                && !normalized_tags.iter().any(|existing| existing.eq_ignore_ascii_case(&label))
+                && !normalized_tags.iter().any(|existing| eq_letters(existing, &label))
             {
                 normalized_tags.push(label);
             }
