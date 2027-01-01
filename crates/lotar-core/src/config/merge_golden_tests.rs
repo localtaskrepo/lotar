@@ -67,6 +67,7 @@ fn hand_values(n: u8, extras: &dyn GoldenExtras) -> serde_json::Map<String, Valu
         "default_status": tag("Status"),
         "custom_field_properties": { tag("field"): { "type": "number" }, "shared": { "type": "text" } },
         "ui_custom_fields_from": if n % 2 == 1 { "config" } else { "scanned" },
+        "notifications_waiting_filter": tag("tag:urgent"),
         "scan_ticket_patterns": [tag("PAT-\\d+")],
         "branch_type_aliases": { tag("Feat"): "Feature" },
         "branch_status_aliases": { tag("Wip"): "InProgress" },
@@ -198,7 +199,7 @@ pub(crate) fn check_fixtures_set_every_field(extras: &dyn GoldenExtras) {
         assert_ne!(blank.get(key), Some(value), "project layer: {key} is unset");
     }
     // Every `ProjectConfig` field: a new field there fails here until the fixture sets it.
-    assert_eq!(project.as_object().expect("an object").len(), 51 + extras.project_keys(), "every ProjectConfig field is set");
+    assert_eq!(project.as_object().expect("an object").len(), 52 + extras.project_keys(), "every ProjectConfig field is set");
 }
 
 /// `value` with object keys sorted at every level, so the output doesn't

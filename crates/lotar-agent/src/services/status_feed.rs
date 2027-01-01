@@ -242,6 +242,8 @@ struct TicketActivity {
     /// The tickets in a status their project's `issue.waiting_states` lists,
     /// with their assignee (`""` for none) (DEV-1480).
     waiting_for: BTreeMap<String, String>,
+    /// When the newest open question of each of those was asked (DEV-2571).
+    asked: BTreeMap<String, Timestamp>,
     /// Each project's effective `issue.waiting_states` and
     /// `issue.blocked_states`, the global lists under `""`; a config change
     /// reads everything again, which clears it.
@@ -264,6 +266,10 @@ impl TicketActivity {
         }
         if !task.archived && self.is_waiting_state(&id, task.status.as_str()) {
             self.waiting_for.insert(id.clone(), task.assignee.clone().map(|assignee| assignee.trim().to_string()).unwrap_or_default());
+            let open = crate::types::open_questions(&task.comments).into_iter();
+            if let Some(newest) = open.filter_map(|index| task.comments[index].date.parse().ok()).max() {
+                self.asked.insert(id.clone(), newest);
+            }
         }
         let dates: Vec<_> = task
             .comments
@@ -282,12 +288,9 @@ impl TicketActivity {
     fn states_of(&mut self, project: &str) -> &ProjectStates {
         let tasks_dir = &self.tasks_dir;
         self.states.entry(project.to_string()).or_insert_with(|| {
-            // A monorepo's sibling folder holds its project's configuration.
-            let sibling = (!project.is_empty() && !tasks_dir.join(project).is_dir())
-                .then(|| StorageLocator::candidate_task_roots(tasks_dir).into_iter().find(|root| root.join(project).is_dir()))
-                .flatten();
-            let root = sibling.as_deref().unwrap_or(tasks_dir);
-            let Ok(config) = crate::config::resolution::config_for_project(root, Some(project).filter(|project| !project.is_empty())) else {
+            let Ok(config) =
+                crate::config::resolution::config_for_project(&project_root(tasks_dir, project), Some(project).filter(|project| !project.is_empty()))
+            else {
                 return ProjectStates::default();
             };
             let names = |list: Option<crate::config::types::ConfigurableField<crate::types::TaskStatus>>| {
@@ -323,6 +326,14 @@ impl TicketActivity {
         }
         all
     }
+}
+
+/// The tasks folder that holds the project's configuration: a monorepo's sibling folder for its projects.
+fn project_root(tasks_dir: &Path, project: &str) -> PathBuf {
+    (!project.is_empty() && !tasks_dir.join(project).is_dir())
+        .then(|| StorageLocator::candidate_task_roots(tasks_dir).into_iter().find(|root| root.join(project).is_dir()))
+        .flatten()
+        .unwrap_or_else(|| tasks_dir.to_path_buf())
 }
 
 /// What the task events changed since the last call.
@@ -376,6 +387,8 @@ struct Activity {
     questions: BTreeMap<String, usize>,
     /// The tickets in a configured waiting status with their assignee, `""` for none.
     waiting_for: BTreeMap<String, String>,
+    /// When the newest open question of each of those was asked.
+    asked: BTreeMap<String, Timestamp>,
     /// The configured waiting statuses of every project.
     waiting_states: Vec<String>,
 }
@@ -411,6 +424,7 @@ fn ticket_activity(tasks_dir: &Path, now: Timestamp) -> Activity {
         list.waiting.remove(&id);
         list.questions.remove(&id);
         list.waiting_for.remove(&id);
+        list.asked.remove(&id);
         if let Some(task) = load(&storage, &id) {
             list.update(id, &task, since);
         }
@@ -429,7 +443,7 @@ fn ticket_activity(tasks_dir: &Path, now: Timestamp) -> Activity {
         .collect();
     let mut tickets: Vec<StatusWaitingTicket> = list.waiting.values().cloned().collect();
     tickets.sort_by(|a, b| a.since.cmp(&b.since).then_with(|| a.ticket_id.cmp(&b.ticket_id)));
-    Activity { waiting: tickets, questions, waiting_for: list.waiting_for.clone(), waiting_states: list.all_waiting_states() }
+    Activity { waiting: tickets, questions, waiting_for: list.waiting_for.clone(), asked: list.asked.clone(), waiting_states: list.all_waiting_states() }
 }
 
 fn read_all(tasks_dir: &Path, storage: &Storage, since: Timestamp) -> TicketActivity {
@@ -440,6 +454,7 @@ fn read_all(tasks_dir: &Path, storage: &Storage, since: Timestamp) -> TicketActi
         waiting: BTreeMap::new(),
         questions: BTreeMap::new(),
         waiting_for: BTreeMap::new(),
+        asked: BTreeMap::new(),
         states: BTreeMap::new(),
     };
     let filter = TaskFilter { archived: ArchiveFilter::All, ..TaskFilter::default() };
@@ -481,14 +496,41 @@ pub fn waiting_for_you<'a>(folders: impl IntoIterator<Item = &'a Path>, owns: im
     event
 }
 
-/// The tickets [`waiting_for_you`] counts, those waiting longest first in each folder.
-pub fn tickets_waiting_for_you<'a>(folders: impl IntoIterator<Item = &'a Path>, owns: impl Fn(&Path, &str) -> bool) -> Vec<StatusWaitingTicket> {
+/// A ticket in a configured waiting status (DEV-2571).
+pub struct TicketInWaiting {
+    pub ticket: StatusWaitingTicket,
+    /// Whether [`waiting_for_you`] counts it: it is assigned to the server's user.
+    pub for_you: bool,
+    /// When its newest open question was asked.
+    pub asked: Option<Timestamp>,
+    pub project: String,
+    /// The served folder it was read from, and the one with its project's configuration.
+    pub folder: PathBuf,
+    pub project_root: PathBuf,
+}
+
+/// The tickets in a configured waiting status, whoever has them, those waiting longest first in each folder.
+pub fn tickets_in_waiting<'a>(folders: impl IntoIterator<Item = &'a Path>, owns: impl Fn(&Path, &str) -> bool) -> Vec<TicketInWaiting> {
     let mut tickets = Vec::new();
     for folder in folders {
         let me = crate::utils::identity::resolve_current_user(Some(folder));
         let activity = ticket_activity(folder, Timestamp::now());
-        let ids: HashSet<&str> = activity.waiting_for_member(me.as_deref()).filter(|id| owns(folder, id)).collect();
-        tickets.extend(activity.waiting.iter().filter(|ticket| ids.contains(ticket.ticket_id.as_str())).cloned());
+        let for_you: HashSet<&str> = activity.waiting_for_member(me.as_deref()).collect();
+        for ticket in &activity.waiting {
+            let id = ticket.ticket_id.as_str();
+            if !activity.waiting_for.contains_key(id) || !owns(folder, id) {
+                continue;
+            }
+            let project = crate::storage::TaskId::parse(id).map(|parsed| parsed.project).unwrap_or_default();
+            tickets.push(TicketInWaiting {
+                for_you: for_you.contains(id),
+                asked: activity.asked.get(id).copied(),
+                project_root: project_root(folder, &project),
+                project,
+                folder: folder.to_path_buf(),
+                ticket: ticket.clone(),
+            });
+        }
     }
     tickets
 }

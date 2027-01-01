@@ -402,6 +402,9 @@ pub struct ProjectConfig {
     /// Which custom fields the web UI offers (DEV-485).
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub ui_custom_fields_from: Option<CustomFieldsFrom>,
+    /// Which waiting tickets are announced, as a list query; unset: all (DEV-2571).
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub notifications_waiting_filter: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub auto_set_reporter: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none", default)]
@@ -496,6 +499,7 @@ impl ProjectConfig {
             custom_fields: None,
             custom_field_properties: None,
             ui_custom_fields_from: None,
+            notifications_waiting_filter: None,
             auto_set_reporter: None,
             auto_reciprocal_relationships: None,
             auto_link_mentions: None,
@@ -674,6 +678,9 @@ pub struct GlobalConfig {
     /// Which custom fields the web UI offers (DEV-485).
     #[serde(default)]
     pub ui_custom_fields_from: CustomFieldsFrom,
+    /// Which waiting tickets are announced, as a list query; unset: all (DEV-2571).
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub notifications_waiting_filter: Option<String>,
     #[serde(default = "default_scan_signal_words")]
     pub scan_signal_words: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none", default)]
@@ -813,6 +820,8 @@ pub struct ResolvedConfig {
     /// Effective per-field properties: global, then project entries per field.
     pub custom_field_properties: BTreeMap<String, CustomFieldProperties>,
     pub ui_custom_fields_from: CustomFieldsFrom,
+    /// Which waiting tickets are announced, as a list query; unset: all (DEV-2571).
+    pub notifications_waiting_filter: Option<String>,
     pub scan_signal_words: Vec<String>,
     pub scan_strip_attributes: bool,
     // Effective scanner options
@@ -1137,6 +1146,7 @@ impl Default for GlobalConfig {
             custom_fields: default_custom_fields(),
             custom_field_properties: BTreeMap::new(),
             ui_custom_fields_from: CustomFieldsFrom::default(),
+            notifications_waiting_filter: None,
             scan_signal_words: default_scan_signal_words(),
             scan_ticket_patterns: None,
             scan_enable_ticket_words: true,

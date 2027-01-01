@@ -400,6 +400,27 @@ issue:
   blocked_states: [Blocked]
 ```
 
+### Which waiting tickets are announced
+
+`notifications.waiting_filter` is a query in the language of [`lotar list`](./list.md#filters-in-the-query). With it, a [notification](./preferences.md#notifications) about a ticket that waits for you comes only once the ticket also matches, whether it matches from the start or later. Unset, every ticket that starts waiting for you is announced. Only the notifications read it: `has:waiting`, `waiting_count` and the web UI's waiting-for-you button show every waiting ticket.
+
+```yaml
+notifications:
+  waiting_filter: tag:triaged
+```
+
+```bash
+lotar config set notifications.waiting_filter 'tag:triaged' --global
+lotar config set notifications.waiting_filter 'has:waiting' --project=ENG
+lotar config set notifications.waiting_filter '' --project=ENG
+```
+
+- A project's filter replaces the global one; clearing it inherits the global one again. To announce every waiting ticket of a project despite a global filter, use `has:waiting`, which they all match.
+- A ticket is announced once for a question. It is announced again when it left the waiting status or went to another person and then waits for you again, or when a newer [question](./comment.md#questions-and-answers) is open. Handing it to an agent profile, or clearing the assignee, and giving it back in a waiting status isn't a new question.
+- A changed filter announces nothing that waits and matches at that moment; a ticket that matches it later is announced.
+- A filter that can't be used (an unknown `key:`, a filter without a value, a status the project doesn't have) keeps nothing quiet: every waiting ticket is announced, the server's log says why, and `lotar config validate` and `lotar verify` report it as an error.
+- `project:` in the filter takes a project of the same tasks folder. On a [hub](./serve.md#hub) each folder uses its own configuration.
+
 ## Status Roles
 
 Agent jobs and finding reports act on a ticket's status. These keys say which statuses an agent works, reviews or merges in; LoTaR never reads a role from a status name. Each list follows the rules of `issue.waiting_states`: values from the resolved project's `issue.states`, a project list replaces the global one, `[]` turns it off for that project, and unset everywhere the behaviour is off. The statuses a ticket waits in are [`issue.waiting_states` and `issue.blocked_states`](#waiting-states).
@@ -499,6 +520,7 @@ The last command clears the project override, so the project inherits the global
 - `default.strict_members` - Enforce member list for reporter/assignee fields
 - `custom_fields` - Custom field definitions, optionally with a type ([Version fields](#version-fields))
 - `custom.field_properties` - Field types for inherited fields
+- `notifications.waiting_filter` - Which waiting tickets are announced, as a `lotar list` query; replaces the global one. See [Which waiting tickets are announced](#which-waiting-tickets-are-announced).
 - `ui.custom_fields_from` - Which custom fields the web UI offers: `config`, `scanned` or `both` (see [config reference](./config-reference.md))
     
 For review recovery, for example when a reporter is an agent or has left the
@@ -558,6 +580,7 @@ Automation (defaults inherited from global):
 - `members` - Members list shared by every project without its own; a project's own `members` replaces it
 - `default.strict_members` - Enforce member list globally (projects can override)
 - `custom_fields` - Default custom fields for all projects
+- `notifications.waiting_filter` - Default query for which waiting tickets are announced. Unset, all of them.
 - `ui.custom_fields_from` - Which custom fields the web UI offers: `config` (named ones), `scanned` (used ones) or `both` (default)
 - `sprints.defaults.length` - Default planned sprint length (e.g., `2w`) applied when creating sprints without an explicit length.
 - `sprints.defaults.capacity_points` / `sprints.defaults.capacity_hours` - Default sprint capacity values used when not provided by the caller.

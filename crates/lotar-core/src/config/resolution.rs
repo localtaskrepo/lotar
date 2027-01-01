@@ -881,7 +881,7 @@ macro_rules! merge_global_layer {
         // issue.done_states is presence-based: an explicit override wins even
         // when it equals the base value, and absence keeps the base setting.
         take_fields!(present $target <- $layer:
-            issue_done_states, issue_waiting_states, issue_blocked_states, issue_work_states, issue_merging_states, issue_review_states, issue_wont_do_states, issue_bug_types, default_assignee, default_reporter, server_public_url, scan_ticket_patterns,
+            issue_done_states, issue_waiting_states, issue_blocked_states, issue_work_states, issue_merging_states, issue_review_states, issue_wont_do_states, issue_bug_types, notifications_waiting_filter, default_assignee, default_reporter, server_public_url, scan_ticket_patterns,
         );
         take_fields!(non_empty $target <- $layer: default_tags, members, branch_type_aliases, branch_status_aliases, branch_priority_aliases);
         // Tag and field properties and remotes merge per entry.
@@ -1060,7 +1060,7 @@ pub(crate) fn apply_project_config_overrides(resolved: &mut ResolvedConfig, proj
     // global list; Some(...) overrides it, including an explicit pin that
     // happens to equal the global value.
     take_fields!(present resolved <- project:
-        issue_done_states, issue_waiting_states, issue_blocked_states, issue_work_states, issue_merging_states, issue_review_states, issue_wont_do_states, issue_bug_types, default_assignee, default_reporter, default_status, scan_ticket_patterns,
+        issue_done_states, issue_waiting_states, issue_blocked_states, issue_work_states, issue_merging_states, issue_review_states, issue_wont_do_states, issue_bug_types, notifications_waiting_filter, default_assignee, default_reporter, default_status, scan_ticket_patterns,
     );
     take_fields!(some_extend resolved <- project: tag_properties, custom_field_properties);
     take_fields!(some_non_blank resolved <- project: sync_reports_dir);
@@ -1124,6 +1124,7 @@ impl ResolvedConfig {
             custom_fields: global.custom_fields,
             custom_field_properties: global.custom_field_properties,
             ui_custom_fields_from: global.ui_custom_fields_from,
+            notifications_waiting_filter: global.notifications_waiting_filter,
             scan_signal_words: global.scan_signal_words,
             scan_strip_attributes: global.scan_strip_attributes,
             scan_ticket_patterns: global.scan_ticket_patterns,

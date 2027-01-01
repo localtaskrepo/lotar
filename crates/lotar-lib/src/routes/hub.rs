@@ -102,9 +102,9 @@ impl Hub {
         crate::services::status_feed::waiting_for_you(self.roots(), |root, id| self.owns_task(root, id))
     }
 
-    /// The tickets [`Self::waiting_for_you`] counts.
-    pub(crate) fn tickets_waiting_for_you(&self) -> Vec<crate::api_types::StatusWaitingTicket> {
-        crate::services::status_feed::tickets_waiting_for_you(self.roots(), |root, id| self.owns_task(root, id))
+    /// The tickets in a waiting status in every served folder.
+    pub(crate) fn tickets_in_waiting(&self) -> Vec<crate::services::status_feed::TicketInWaiting> {
+        crate::services::status_feed::tickets_in_waiting(self.roots(), |root, id| self.owns_task(root, id))
     }
 
     fn project_index(&self, projects: &BTreeMap<String, usize>, name: &str) -> Option<usize> {

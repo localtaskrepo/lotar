@@ -132,8 +132,13 @@ impl Fixture {
 
 /// A server that already watches its files: a change from before would never be an event.
 fn serve(repo: &Path, state: &Path, service: &PushService) -> ServeChild {
+    serve_with(repo, state, service, |_| {})
+}
+
+fn serve_with(repo: &Path, state: &Path, service: &PushService, configure: impl FnOnce(&mut std::process::Command)) -> ServeChild {
     let ServeStart::Ready(serve) = try_spawn_serve_with(repo, HUB_ARGS, |cmd| {
         cmd.env("LOTAR_SSE_READY", "1").env("LOTAR_TEST_FAST_IO", "1").env("LOTAR_PUSH_STATE_DIR", state).env("LOTAR_TEST_PUSH_ORIGIN", &service.origin);
+        configure(cmd);
     }) else {
         panic!("serve did not start");
     };
@@ -267,6 +272,141 @@ fn a_hub_announces_the_tickets_of_every_served_folder() {
     write_assigned_task(&second.join(".tasks/SECOND/1.yml"), "Over there", "AskAda", "ada");
     assert_eq!(service.next().message, json!({ "title": "SECOND-1 is waiting for you", "body": "Over there", "url": "/task/SECOND-1" }));
     assert!(serve.stop().success());
+}
+
+/// A ticket with `question`, the time its open question was asked, and a tag unless it is empty.
+fn write_question(path: &Path, title: &str, assignee: &str, tag: &str, question: &str) {
+    write_assigned_task(path, title, "NeedsAnswer", assignee);
+    let mut task = std::fs::read_to_string(path).unwrap();
+    if !tag.is_empty() {
+        task.push_str(&format!("tags: [{tag}]\n"));
+    }
+    if !question.is_empty() {
+        task.push_str(&format!("comments:\n  - {{ date: {question}, author: bot, text: Which one?, question: {{ options: [{{ key: red, label: Red }}, {{ key: blue, label: Blue }}] }} }}\n"));
+    }
+    // In one step: a half written task would be read as another one.
+    let whole = path.with_extension("tmp");
+    std::fs::write(&whole, task).unwrap();
+    std::fs::rename(whole, path).unwrap();
+}
+
+const FILTERED: &str = "notifications:\n  waiting_filter: tag:triaged\nagents:\n  helper: { runner: command, command: 'true' }\n";
+
+/// DEV-2571: only what matches `notifications.waiting_filter` is announced, once for each question.
+#[test]
+fn a_waiting_ticket_is_announced_when_it_matches_the_filter_once_per_question() {
+    let fixture = Fixture::new();
+    std::fs::write(fixture.repo.join(".tasks/config.yml"), format!("{CONFIG}{FILTERED}")).unwrap();
+    // A project with a filter of its own.
+    std::fs::create_dir_all(fixture.repo.join(".tasks/ALL")).unwrap();
+    std::fs::write(fixture.repo.join(".tasks/ALL/config.yml"), "notifications:\n  waiting_filter: has:waiting\n").unwrap();
+    fixture.write(1, "Which colour?", "Todo", "ada");
+    let mut serve = fixture.serve();
+    subscribe(&serve, &fixture.service.device("phone"));
+    let count = |expected: u64| {
+        await_condition("the waiting count", || hub_json(&serve, "GET", "/api/waiting-for-you", None, 200)["data"]["count"] == expected);
+    };
+    let ask = |assignee: &str, tag: &str, question: &str| write_question(&fixture.repo.join(".tasks/DEMO/1.yml"), "Which colour?", assignee, tag, question);
+    // Announces a ticket of the other project, which comes after every message the changes before it made.
+    let marker = |number: u32| {
+        write_assigned_task(&fixture.repo.join(format!(".tasks/ALL/{number}.yml")), "Marker", "NeedsAnswer", "ada");
+        assert_eq!(fixture.service.next().message["url"], format!("/task/ALL-{number}"));
+    };
+
+    // Without the tag: counted, not announced; neither while an agent has it, who adds the tag.
+    ask("ada", "", "2026-01-01T10:00:00Z");
+    count(1);
+    marker(1);
+    ask("'@helper'", "triaged", "2026-01-01T10:00:00Z");
+    count(1);
+    marker(2);
+    ask("ada", "triaged", "2026-01-01T10:00:00Z");
+    assert_eq!(fixture.service.next().message["title"], "DEMO-1 is waiting for you");
+
+    // To the agent and back in the same status: nothing more, until there is a newer question.
+    ask("'@helper'", "triaged", "2026-01-01T10:00:00Z");
+    count(2);
+    marker(3);
+    ask("ada", "triaged", "2026-01-01T10:00:00Z");
+    count(4);
+    marker(4);
+    ask("ada", "triaged", "2026-01-01T11:00:00Z");
+    assert_eq!(fixture.service.next().message["url"], "/task/DEMO-1");
+
+    // A changed setting announces nothing that waits already, but what starts waiting then.
+    write_assigned_task(&fixture.repo.join(".tasks/DEMO/2.yml"), "Quiet", "NeedsAnswer", "ada");
+    count(6);
+    marker(5);
+    std::fs::write(fixture.repo.join(".tasks/config.yml"), CONFIG).unwrap();
+    marker(6);
+    fixture.write(3, "After the change", "NeedsAnswer", "ada");
+    assert_eq!(fixture.service.next().message["url"], "/task/DEMO-3");
+    assert!(serve.stop().success());
+}
+
+/// DEV-2571: a filter that can't be used keeps nothing quiet, and the server's log says so.
+#[test]
+fn a_filter_that_cannot_be_used_announces_every_waiting_ticket_and_is_logged() {
+    let fixture = Fixture::new();
+    std::fs::write(fixture.repo.join(".tasks/config.yml"), format!("{CONFIG}notifications:\n  waiting_filter: 'tagg:triaged'\n")).unwrap();
+    fixture.write(1, "Which colour?", "Todo", "ada");
+    let mut serve = serve_with(&fixture.repo, &fixture.state, &fixture.service, |cmd| {
+        cmd.env_remove("LOTAR_TEST_SILENT");
+    });
+    subscribe(&serve, &fixture.service.device("phone"));
+    for number in 1..=2 {
+        fixture.write(number, "Which colour?", "NeedsAnswer", "ada");
+        assert_eq!(fixture.service.next().message["url"], format!("/task/DEMO-{number}"));
+    }
+    assert!(serve.stop().success());
+    let log = serve.stderr_snapshot();
+    assert_eq!(log.matches("notifications.waiting_filter 'tagg:triaged' can't be used in DEMO").count(), 1, "{log}");
+}
+
+/// DEV-2571: `config validate` and `verify` report it, in the configuration that holds it.
+#[test]
+fn a_filter_that_cannot_be_used_is_a_configuration_error() {
+    let fixture = Fixture::new();
+    let tasks = fixture.repo.join(".tasks");
+    std::fs::create_dir_all(tasks.join("OTHER")).unwrap();
+    fixture.write(1, "Which colour?", "Todo", "ada");
+    write_assigned_task(&tasks.join("OTHER/1.yml"), "Other", "Todo", "ada");
+    let run = |args: &[&str]| {
+        let output = crate::common::lotar_cmd().unwrap().current_dir(&fixture.repo).args(args).output().unwrap();
+        (output.status.success(), format!("{}{}", String::from_utf8_lossy(&output.stdout), String::from_utf8_lossy(&output.stderr)))
+    };
+    let set = |path: &str, base: &str, filter: &str| {
+        std::fs::write(tasks.join(path), format!("{base}notifications:\n  waiting_filter: '{filter}'\n")).unwrap();
+    };
+    for bad in ["tagg:triaged", "tag:", "status:Nowhere"] {
+        set("config.yml", CONFIG, bad);
+        for args in [&["config", "validate", "--global"][..], &["verify"][..]] {
+            let (success, text) = run(args);
+            assert!(!success, "{bad} {args:?}: {text}");
+            assert_eq!(text.matches(&format!("'{bad}' can't be used")).count(), 1, "{args:?}: {text}");
+        }
+    }
+    for good in ["tag:triaged", "has:waiting", "-tag:later priority:Medium"] {
+        set("config.yml", CONFIG, good);
+        for args in [&["config", "validate", "--global"][..], &["verify"][..]] {
+            let (success, text) = run(args);
+            assert!(success && !text.contains("can't be used"), "{good} {args:?}: {text}");
+        }
+    }
+    // A status that only one project has: an error for the other, which inherits the filter.
+    set("config.yml", CONFIG, "status:AskAda");
+    std::fs::write(tasks.join("DEMO/config.yml"), "issue:\n  states: [Todo, AskAda, Done]\n  waiting_states: [AskAda]\n").unwrap();
+    assert!(run(&["config", "validate", "--global"]).0);
+    assert!(run(&["config", "validate", "--project=DEMO"]).0);
+    let (success, text) = run(&["verify"]);
+    assert!(!success && text.contains("OTHER") && text.matches("can't be used").count() == 1, "{text}");
+    // The project's own filter.
+    set("config.yml", CONFIG, "tag:triaged");
+    set("DEMO/config.yml", "", "tagg:x");
+    for args in [&["config", "validate", "--project=DEMO"][..], &["verify"][..]] {
+        let (success, text) = run(args);
+        assert!(!success && text.contains("'tagg:x' can't be used"), "{args:?}: {text}");
+    }
 }
 
 /// The choices of a new device (DEV-2529).

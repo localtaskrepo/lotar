@@ -31,6 +31,7 @@ fn make_resolver_in(tasks_dir: std::path::PathBuf) -> ProjectResolver {
         tag_properties: Default::default(),
         custom_field_properties: Default::default(),
         ui_custom_fields_from: Default::default(),
+        notifications_waiting_filter: None,
         default_assignee: None,
         default_reporter: None,
         default_tags: vec![],

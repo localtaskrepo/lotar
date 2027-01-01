@@ -6,6 +6,7 @@ use crate::config::validation::sync_mapping::validate_sync_mappings;
 use crate::config::validation::{ConfigValidator, ValidationSeverity};
 use crate::errors::LoTaRResult;
 use crate::output::{OutputFormat, OutputRenderer};
+use crate::services::waiting_filter;
 use crate::workspace::TasksDirectoryResolver;
 use std::path::Path;
 
@@ -131,6 +132,7 @@ impl ConfigHandler {
             unknown_global_keys.into_iter().for_each(|key| result.add_error(key.into()));
             if let Some(resolved) = resolved_base.as_ref() {
                 result.merge(validator.validate_resolved_config(resolved, || default_priority_is_set(&resolver.path, None)));
+                result.merge(waiting_filter::validate(resolved, None, &resolver.path));
                 hints.extend(wont_do_hint(resolved, &ValidationScope::Global));
                 hints.extend(bug_types_hint(resolved, &ValidationScope::Global));
             }
@@ -172,6 +174,7 @@ impl ConfigHandler {
                                                 .validate_resolved_config(&project_resolved, || default_priority_is_set(&resolver.path, Some(&project_name))),
                                         );
                                         combined_result.merge(validate_sync_mappings(&project_resolved));
+                                        combined_result.merge(waiting_filter::validate(&project_resolved, Some(&project_name), &resolver.path));
                                         let scope = ValidationScope::Project(project_name.clone());
                                         hints.extend(wont_do_hint(&project_resolved, &scope));
                                         hints.extend(bug_types_hint(&project_resolved, &scope));

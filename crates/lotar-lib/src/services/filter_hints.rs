@@ -172,7 +172,7 @@ pub fn comment_matches_hint<'a>(
     })
 }
 
-fn declared_fields<'a>(configs: &[&'a ResolvedConfig]) -> Vec<&'a str> {
+pub(super) fn declared_fields<'a>(configs: &[&'a ResolvedConfig]) -> Vec<&'a str> {
     configs.iter().flat_map(|config| &config.custom_fields.values).map(String::as_str).filter(|name| *name != "*").collect()
 }
 
@@ -182,7 +182,7 @@ fn is_worth_a_hint(unknown: &UnknownKey, nothing_found: bool) -> bool {
     nothing_found || (unknown.excluded && unknown.closest.is_some())
 }
 
-fn filter_advice(unknown: &UnknownKey) -> String {
+pub(super) fn filter_advice(unknown: &UnknownKey) -> String {
     match &unknown.closest {
         Some(closest) => format!("Did you mean \"{closest}\"?"),
         None => "See the filters: lotar help list".to_string(),

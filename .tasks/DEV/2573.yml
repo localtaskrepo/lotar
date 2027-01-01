@@ -1,16 +1,19 @@
 title: Gantt diagram keeps its first width when the panel gets wider or narrower
-status: Todo
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@fix'
 created: 2027-01-01T21:29:24.317488+00:00
-modified: 2027-01-01T21:29:34.857979+00:00
+modified: 2027-01-01T21:57:03.062651+00:00
 effort: 2.19pt
 relationships:
   depends_on:
   - DEV-2570
   related:
   - DEV-2567
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afedea5516388c74cce80e20645836ee7cefdcd4a5948acada8b538fbce83fc61
 description: |-
   Since DEV-2570 a gantt is drawn at the width its box has at that moment and isn't drawn again when the box changes. Before, it scaled with the box.
 
@@ -32,6 +35,7 @@ description: |-
   - [ ] A smoke test covers the switch to the large view
 tags:
 - ui
+- spare
 custom_fields:
   provider: claudeAgent
 history:
@@ -45,3 +49,25 @@ history:
   changes:
   - field: effort
     new: 2.19pt
+- at: 2027-01-01T21:55:26.137339+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, spare
+- at: 2027-01-01T21:55:26.553778+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2027-01-01T21:57:00.357758+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2027-01-01T21:57:03.062651+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afedea5516388c74cce80e20645836ee7cefdcd4a5948acada8b538fbce83fc61

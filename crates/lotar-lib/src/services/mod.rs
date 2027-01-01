@@ -23,3 +23,4 @@ pub mod task_field_diff;
 pub mod task_timeline;
 pub mod theme_file;
 pub mod verify_service;
+pub mod waiting_filter;

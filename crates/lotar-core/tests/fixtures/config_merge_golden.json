@@ -99,6 +99,7 @@
     "members": [
       "member1"
     ],
+    "notifications_waiting_filter": "tag:urgent1",
     "remotes": {
       "remote1": {
         "provider": "github",
@@ -264,6 +265,7 @@
     "members": [
       "member1"
     ],
+    "notifications_waiting_filter": "tag:urgent1",
     "remotes": {
       "remote1": {
         "provider": "github",
@@ -431,6 +433,7 @@
     "members": [
       "member1"
     ],
+    "notifications_waiting_filter": "tag:urgent1",
     "remotes": {
       "remote1": {
         "provider": "github",
@@ -592,6 +595,7 @@
     "members": [
       "member2"
     ],
+    "notifications_waiting_filter": "tag:urgent2",
     "remotes": {
       "remote1": {
         "provider": "github",
@@ -760,6 +764,7 @@
     "members": [
       "member1"
     ],
+    "notifications_waiting_filter": "tag:urgent1",
     "remotes": {
       "remote1": {
         "provider": "github",
@@ -903,6 +908,7 @@
     "members": [
       "member1"
     ],
+    "notifications_waiting_filter": "tag:urgent1",
     "remotes": {
       "remote1": {
         "provider": "github",
@@ -1048,6 +1054,7 @@
     "members": [
       "member1"
     ],
+    "notifications_waiting_filter": "tag:urgent1",
     "remotes": {
       "remote1": {
         "provider": "github",
@@ -1198,6 +1205,7 @@
     "members": [
       "member2"
     ],
+    "notifications_waiting_filter": "tag:urgent2",
     "remotes": {
       "remote1": {
         "provider": "github",
@@ -1355,6 +1363,7 @@
     "members": [
       "member3"
     ],
+    "notifications_waiting_filter": "tag:urgent3",
     "remotes": {
       "remote1": {
         "provider": "github",
@@ -1511,6 +1520,7 @@
     "members": [
       "member1"
     ],
+    "notifications_waiting_filter": "tag:urgent1",
     "remotes": {
       "remote1": {
         "provider": "github",
@@ -1658,6 +1668,7 @@
     "members": [
       "member3"
     ],
+    "notifications_waiting_filter": "tag:urgent3",
     "remotes": {
       "remote3": {
         "provider": "github",
@@ -1802,6 +1813,7 @@
     "members": [
       "member3"
     ],
+    "notifications_waiting_filter": "tag:urgent3",
     "remotes": {
       "remote1": {
         "provider": "github",

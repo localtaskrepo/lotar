@@ -8,8 +8,9 @@
 mod message;
 mod notice;
 mod served;
+mod turns;
 
-use crate::api_types::{PushFollow, PushOptions, PushSubscribeRequest, StatusWaitingTicket};
+use crate::api_types::{PushFollow, PushOptions, PushSubscribeRequest};
 use crate::output::{LogLevel, OutputFormat, OutputRenderer};
 use crate::services::{agent_env, locked_file, state_dir};
 use crate::{LoTaRError, LoTaRResult};
@@ -21,6 +22,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use std::sync::mpsc::RecvTimeoutError;
 use std::time::{Duration, Instant};
+use turns::Turns;
 use ureq::http::Uri;
 
 /// The push services of the browsers (Chrome, Safari, Firefox, Edge): lotar sends to no other host, so a made-up
@@ -44,8 +46,8 @@ struct State {
 #[derive(Clone, Default, PartialEq, Serialize, Deserialize)]
 struct Server {
     devices: Vec<Device>,
-    /// The tickets waiting at the last look; only one missing here is announced.
-    waiting: BTreeSet<String>,
+    #[serde(flatten)]
+    turns: Turns,
     /// The tickets assigned to the user at the last look; `None` while no device asks for it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     assigned: Option<BTreeSet<String>>,
@@ -171,13 +173,13 @@ pub fn subscribe(served: &Served, subscription: PushSubscribeRequest) -> LoTaRRe
     let first = entry.is_none_or(|server| server.devices.is_empty());
     // What happened to followed tickets while no device was on isn't announced either.
     let tickets = (first && entry.is_some_and(|server| !server.followed.is_empty())).then(|| served.tickets()).flatten();
-    let waiting = first.then(|| served.waiting()).flatten().map(|tickets| ids(&tickets));
+    let waiting = first.then(|| served.waiting(|_, _| true)).flatten().map(|waiting| Turns::from_now_on(&waiting));
     let folders = served.folder_keys();
     change(|state| {
         let server = state.servers.entry(key).or_default();
         if server.devices.is_empty() {
             if let Some(waiting) = waiting {
-                server.waiting = waiting;
+                server.turns = waiting;
             }
             server.assigned = None;
             server.failures.clear();
@@ -440,10 +442,6 @@ fn warn(message: std::fmt::Arguments<'_>) {
     OutputRenderer::new(OutputFormat::Text, LogLevel::Warn).log_warn(message);
 }
 
-fn ids(tickets: &[StatusWaitingTicket]) -> BTreeSet<String> {
-    tickets.iter().map(|ticket| ticket.ticket_id.clone()).collect()
-}
-
 /// Announces what this server's last look didn't have, and what `events` since then say happened.
 fn look(server: &str, served: &Served, events: Vec<Notice>) -> LoTaRResult<()> {
     let before = state()?;
@@ -451,7 +449,7 @@ fn look(server: &str, served: &Served, events: Vec<Notice>) -> LoTaRResult<()> {
         return Ok(());
     };
     // Read before the lock: it can take a while in a large repository.
-    let waiting = served.waiting();
+    let waiting = served.waiting(|id, question| entry.turns.is_pending(id, question));
     let wants_tickets = !entry.followed.is_empty() || entry.asks(|options| options.assigned) || !events.is_empty();
     let tickets = if wants_tickets { served.tickets() } else { None };
     let folders = served.folder_keys();
@@ -466,9 +464,7 @@ fn look(server: &str, served: &Served, events: Vec<Notice>) -> LoTaRResult<()> {
         entry.folders = folders;
         let mut notices = Vec::new();
         if let Some(waiting) = &waiting {
-            let new = waiting.iter().filter(|ticket| !entry.waiting.contains(&ticket.ticket_id));
-            notices.extend(new.map(Notice::waiting));
-            entry.waiting = ids(waiting);
+            notices.extend(entry.turns.look(waiting).into_iter().map(Notice::waiting));
         }
         if let Some(tickets) = &tickets {
             if entry.asks(|options| options.assigned) {

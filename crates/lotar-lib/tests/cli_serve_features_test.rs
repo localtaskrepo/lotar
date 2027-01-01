@@ -166,7 +166,7 @@ impl ServeChild {
         self.stdout_dump.lock().map(|s| s.clone()).unwrap_or_default()
     }
 
-    fn stderr_snapshot(&self) -> String {
+    pub(super) fn stderr_snapshot(&self) -> String {
         self.stderr_dump.lock().map(|s| s.clone()).unwrap_or_default()
     }
 

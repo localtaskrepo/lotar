@@ -84,7 +84,10 @@ fn start_tasks_watcher(tasks_dir: PathBuf, settled: Arc<WatcherSettled>, hub: Op
         let outside: Vec<PathBuf> = follower.dirs().filter(|dir| !dir.starts_with(&tasks_dir)).map(Path::to_path_buf).collect();
         let mut announced = seed_fingerprints(&tasks_dir, &follower);
 
-        if watcher.watch(&tasks_dir, RecursiveMode::Recursive).is_err() {
+        let enable_poll =
+            std::env::var("LOTAR_ENABLE_POLL_WATCH").map(|v| v != "0").unwrap_or_else(|_| matches!(std::env::var("LOTAR_TEST_FAST_IO"), Ok(ref v) if v == "1"));
+        // Polling goes on where the system refuses file events, as a sandbox can.
+        if watcher.watch(&tasks_dir, RecursiveMode::Recursive).is_err() && !enable_poll {
             return;
         }
         let mut outside_watched = HashSet::new();
@@ -98,8 +101,6 @@ fn start_tasks_watcher(tasks_dir: PathBuf, settled: Arc<WatcherSettled>, hub: Op
             }
         }
 
-        let enable_poll =
-            std::env::var("LOTAR_ENABLE_POLL_WATCH").map(|v| v != "0").unwrap_or_else(|_| matches!(std::env::var("LOTAR_TEST_FAST_IO"), Ok(ref v) if v == "1"));
         let mut poll_watcher: Option<PollWatcher> = None;
         if enable_poll {
             let interval = std::env::var("LOTAR_POLL_WATCH_INTERVAL_MS").ok().and_then(|s| s.parse::<u64>().ok()).map(|ms| ms.max(50)).unwrap_or(200);

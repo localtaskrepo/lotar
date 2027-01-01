@@ -14,6 +14,7 @@ use crate::config::unknown_keys::unknown_keys;
 use crate::config::validation::errors::{ValidationError, ValidationResult};
 use crate::config::validation::sync_mapping::validate_sync_mappings;
 use crate::config::validation::{ConfigValidator, ValidationSeverity};
+use crate::services::waiting_filter;
 use crate::storage::TaskId;
 use crate::storage::identity::TaskLookupError;
 use crate::utils::project::workspace_prefixes;
@@ -160,9 +161,14 @@ fn config_findings(tasks_dir: &Path) -> Result<Vec<VerifyFinding>, String> {
         }
         _ => {}
     }
+    let mut reported_filter = None;
     let resolved = match crate::config::resolution::load_and_merge_configs(Some(tasks_dir)) {
         Ok(resolved) => {
             add(&mut findings, "global", validator.validate_resolved_config(&resolved, || default_priority_is_set(tasks_dir, None)));
+            let filter = waiting_filter::validate(&resolved, None, tasks_dir);
+            // Reported once, not again for each project that inherits it.
+            reported_filter = filter.has_errors().then(|| resolved.notifications_waiting_filter.clone()).flatten();
+            add(&mut findings, "global", filter);
             Some(resolved)
         }
         Err(e) => {
@@ -181,6 +187,9 @@ fn config_findings(tasks_dir: &Path) -> Result<Vec<VerifyFinding>, String> {
                 // Remotes of the global config sync this project too.
                 if let Some(resolved) = resolved.as_ref() {
                     add(&mut findings, &project, validate_sync_mappings(resolved));
+                    if reported_filter.is_none() {
+                        add(&mut findings, &project, waiting_filter::validate(resolved, Some(&project), tasks_dir));
+                    }
                 }
                 continue;
             }
@@ -205,6 +214,9 @@ fn config_findings(tasks_dir: &Path) -> Result<Vec<VerifyFinding>, String> {
                 Ok(project_resolved) => {
                     add(&mut findings, &project, validator.validate_resolved_config(&project_resolved, || default_priority_is_set(tasks_dir, Some(&project))));
                     add(&mut findings, &project, validate_sync_mappings(&project_resolved));
+                    if reported_filter.is_none() || project_resolved.notifications_waiting_filter != reported_filter {
+                        add(&mut findings, &project, waiting_filter::validate(&project_resolved, Some(&project), tasks_dir));
+                    }
                 }
                 Err(e) => findings.push(error(&project, "unresolvable", format!("Cannot resolve the project configuration: {e}"))),
             }

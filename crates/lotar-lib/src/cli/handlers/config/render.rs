@@ -240,6 +240,13 @@ fn render_resolved_config_yaml(
         sections.push(format!("ui:\n{}", ui_body));
     }
 
+    if let Some(filter) = &resolved.notifications_waiting_filter {
+        let mut body = String::new();
+        if write_scalar_line(&mut body, 2, "waiting_filter", &yaml_scalar(filter), sources.get("notifications.waiting_filter"), options) {
+            sections.push(format!("notifications:\n{body}"));
+        }
+    }
+
     let mut scan_body = String::new();
     let mut scan_written = false;
     scan_written |= write_sequence(&mut scan_body, 2, "signal_words", &resolved.scan_signal_words, sources.get("scan.signal_words"), options);

@@ -3083,6 +3083,7 @@
                         "done_states_mode": "inferred",
                         "task_calendar_day": "2026-10-03",
                         "custom_fields": ["*"],
+                        "notifications_waiting_filter": "tag:triaged",
                         "ui_custom_fields_from": "both",
                         "custom_fields_offered": ["source", "source_repo", "finding"],
                         "auto_set_reporter": true,
@@ -5931,6 +5932,10 @@
             "type": ["array", "null"],
             "items": { "type": "string" },
             "description": "Statuses that mean a ticket waits for its assignee (DEV-1480), a subset of the effective issue_states; empty for none. Absent/null project values inherit; unset everywhere, nothing counts as waiting."
+          },
+          "notifications_waiting_filter": {
+            "type": ["string", "null"],
+            "description": "Which waiting tickets are announced (`notifications.waiting_filter`, DEV-2571), as a query in the language of lotar list. Absent/null project values inherit; unset everywhere, every ticket that starts waiting for the server's user is announced. Notifications only: waiting counts ignore it."
           },
           "issue_blocked_states": {
             "type": ["array", "null"],

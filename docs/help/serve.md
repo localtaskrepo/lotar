@@ -233,7 +233,7 @@ The web interface can be installed, so it opens in its own window with its own i
 
 ### Notifications
 
-A browser or installed app that [turned notifications on](./preferences.md#notifications) hears from the server about what that device chose, such as a ticket that starts waiting for the server's user, on a [hub](#hub) in any folder it serves. Anyone who can open the web interface can turn them on for their own device, and gets the server's user's notifications.
+A browser or installed app that [turned notifications on](./preferences.md#notifications) hears from the server about what that device chose, such as a ticket that starts waiting for the server's user, on a [hub](#hub) in any folder it serves. [`notifications.waiting_filter`](./config.md#which-waiting-tickets-are-announced) limits which waiting tickets it announces. Anyone who can open the web interface can turn them on for their own device, and gets the server's user's notifications.
 
 - The server sends them itself over Web Push, through the push service of each browser (Google, Apple, Mozilla or Microsoft), so it needs outgoing `https`. The ticket's ID and title are encrypted for the device; the push service sees only that something was sent.
 - The first use makes a key pair for the server. It is kept with the devices, their choices, the followed tickets and what was already announced in `push.json`, readable only by you, in the `lotar` folder of your user data directory (`~/Library/Application Support` on macOS, `~/.local/share` on Linux) or in the folder [`LOTAR_PUSH_STATE_DIR`](./environment.md) names. Without the file every device has to turn notifications on again.

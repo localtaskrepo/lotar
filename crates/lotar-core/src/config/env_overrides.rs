@@ -39,6 +39,7 @@ pub const ENV_OVERRIDE_DEFINITIONS: &[EnvOverrideDefinition] = &[
     def("issue_bug_types", "issue_bug_types", &["LOTAR_ISSUE_BUG_TYPES"]),
     def("issue_priorities", "issue_priorities", &["LOTAR_ISSUE_PRIORITIES"]),
     def("issue_tags", "tags", &["LOTAR_ISSUE_TAGS"]),
+    def("notifications_waiting_filter", "notifications_waiting_filter", &["LOTAR_NOTIFICATIONS_WAITING_FILTER"]),
     def("custom_fields", "custom_fields", &["LOTAR_CUSTOM_FIELDS"]),
     def("scan_signal_words", "scan_signal_words", &["LOTAR_SCAN_SIGNAL_WORDS"]),
     def("scan_ticket_patterns", "scan_ticket_patterns", &["LOTAR_SCAN_TICKET_PATTERNS"]),

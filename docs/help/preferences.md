@@ -62,7 +62,7 @@ The same card has the attachment and link options: show attachments, show link r
 
 | Choice | Announces | New device |
 | --- | --- | --- |
-| A ticket starts waiting for you | A ticket gets a status listed in its project's [`issue.waiting_states`](./config.md#waiting-states) and is assigned to the server's user (`@me`), or was in such a status and is now assigned to you. | Sound |
+| A ticket starts waiting for you | A ticket gets a status listed in its project's [`issue.waiting_states`](./config.md#waiting-states) and is assigned to the server's user (`@me`), or was in such a status and is now assigned to you. Once for a question, and with [`notifications.waiting_filter`](./config.md#which-waiting-tickets-are-announced) only when the ticket matches it. | Sound |
 | A ticket you follow changes | A new comment, status or assignee, or a finished agent job. | Silent |
 | A ticket is assigned to you | Also a ticket that isn't waiting. | Off |
 | An agent job fails | On any ticket. | Off |

@@ -30,6 +30,7 @@ fn make_cfg(priorities: Vec<Priority>, default_priority: Priority, statuses: Vec
         tag_properties: Default::default(),
         custom_field_properties: Default::default(),
         ui_custom_fields_from: Default::default(),
+        notifications_waiting_filter: None,
         default_assignee: None,
         default_reporter: None,
         default_tags: vec![],

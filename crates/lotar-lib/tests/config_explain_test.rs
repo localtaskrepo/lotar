@@ -499,6 +499,7 @@ const SHOWN_FIELDS: &[(&str, &str, &str, &str)] = &[
     ("custom_fields", "custom.fields", "team,launch", "[team, launch]"),
     ("custom_field_properties", "custom.field_properties", "{launch: {type: version}}", "{launch: {type: version}}"),
     ("ui_custom_fields_from", "ui.custom_fields_from", "config", "config"),
+    ("notifications_waiting_filter", "notifications.waiting_filter", "tag:urgent", "tag:urgent"),
     ("issue_states", "issue.states", "Todo,InProgress,Held,Done", "[Todo, InProgress, Held, Done]"),
     ("issue_done_states", "issue.done_states", "Done", "[Done]"),
     ("issue_waiting_states", "issue.waiting_states", "Held", "[Held]"),

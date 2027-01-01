@@ -231,6 +231,16 @@ const CORE_FIELDS: &[ConfigFieldMeta] = &[
             Slot::Top(|p| &mut p.ui_custom_fields_from),
         ))
         .check(With(check_custom_fields_from)),
+    field("notifications_waiting_filter")
+        .both()
+        .aliases(&["notifications.waiting_filter"])
+        .source("notifications.waiting_filter")
+        .set(&Setter::new(optional_text).global(|g| &mut g.notifications_waiting_filter).project(
+            Unset::Blank,
+            same,
+            Slot::Top(|p| &mut p.notifications_waiting_filter),
+        ))
+        .check(Parse),
     field("issue_states")
         .both()
         .aliases(&["issue.states"])
@@ -616,6 +626,7 @@ mod tests {
         "custom_fields",
         "custom_field_properties",
         "ui_custom_fields_from",
+        "notifications_waiting_filter",
         "issue_states",
         "issue_done_states",
         "issue_waiting_states",
@@ -694,6 +705,7 @@ mod tests {
         "custom_fields",
         "custom_field_properties",
         "ui_custom_fields_from",
+        "notifications_waiting_filter",
         "auto_set_reporter",
         "auto_reciprocal_relationships",
         "auto_link_mentions",
@@ -754,6 +766,7 @@ mod tests {
         ("custom.fields", "custom_fields"),
         ("custom.field_properties", "custom_field_properties"),
         ("ui.custom_fields_from", "ui_custom_fields_from"),
+        ("notifications.waiting_filter", "notifications_waiting_filter"),
         ("scan.signal_words", "scan_signal_words"),
         ("scan.ticket_patterns", "scan_ticket_patterns"),
         ("scan.enable_ticket_words", "scan_enable_ticket_words"),
@@ -818,6 +831,7 @@ mod tests {
         ("custom.fields", "custom_fields", "custom_fields"),
         ("custom.field_properties", "custom_field_properties", "custom_field_properties"),
         ("ui.custom_fields_from", "ui_custom_fields_from", "ui_custom_fields_from"),
+        ("notifications.waiting_filter", "notifications_waiting_filter", "notifications_waiting_filter"),
         ("scan.signal_words", "scan_signal_words", "scan_signal_words"),
         ("scan.ticket_patterns", "scan_ticket_patterns", "scan_ticket_patterns"),
         ("scan.enable_ticket_words", "scan_enable_ticket_words", "scan_enable_ticket_words"),

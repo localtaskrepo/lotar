@@ -1,0 +1,65 @@
+title: Status feed doesn't say which agent hosts are only switched on when needed, so one that is off counts as a problem
+status: InProgress
+priority: Medium
+type: Feature
+reporter: claude
+assignee: '@fix'
+created: 2027-01-01T21:56:19.559567+00:00
+modified: 2027-01-01T21:57:21.250398+00:00
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A91dc3b03b81e2fcc9ce526e8bcf073246f683ff9d4288d0c750edab559cb5925
+description: |-
+  An agent host with a `wake` command is switched on only when its capacity is needed, so being off is normal. The status feed (`GET /api/status`) doesn't say which hosts those are, so nothing that reads it can tell such a host from one that is meant to stay on. Found in staff's STAF-404, which waits for this.
+
+  Owner 2027-01-01 (STAF-403, comment 2), about the staff status page: "Can we make Dyson not a 'problem' it was a decision we made to turn it off, and getting off in general is not an issue since we don't run it when the capacity isn't needed".
+
+  No agent host is configured today, so nothing shows wrongly now. It comes back once dyson is added to `agent.hosts` again.
+
+  ## Where
+
+  - `StatusAgentHost` in `crates/lotar-agent/src/api_types.rs`, filled by `hosts` in `crates/lotar-agent/src/services/status_feed.rs`: it has `hours`, `within_hours`, `reachable` and `last_seen_at`, nothing about `wake`.
+  - lotar's Agents page has the same flaw: `hostIssues` in `view/features/agents/agentIssues.ts` lists every host with `reachable === false` as an issue, and `view/features/agents/agentStatus.ts` counts it.
+
+  ## Fix
+
+  - Proposed field: `on_demand: bool`, true when the host's `wake` is set and not blank. Only the flag: the command itself stays out of the feed.
+  - A new name is fine; say it in the outcome comment, because staff reads it.
+
+  ## Done when
+
+  - [ ] The feed gives `on_demand` per host, with a test for a host with `wake`, one without and one with a blank `wake`; the feed's version, `docs/openapi.json`, `view/api/agentTypes.ts` and `docs/help/serve.md` match.
+  - [ ] The Agents page doesn't list or count an on-demand host that is off as an issue; a host without `wake` that is unreachable still is one. Tests for both.
+tags:
+- agent
+- ui
+- spare
+custom_fields:
+  provider: claudeAgent
+history:
+- at: 2027-01-01T21:56:21.038936+00:00
+  actor: claude
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2027-01-01T21:57:00.506817+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent, ui
+    new: agent, ui, spare
+- at: 2027-01-01T21:57:00.952072+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2027-01-01T21:57:18.830104+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2027-01-01T21:57:21.250398+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A91dc3b03b81e2fcc9ce526e8bcf073246f683ff9d4288d0c750edab559cb5925

@@ -1743,6 +1743,8 @@ export interface ResolvedConfigDTO {
     /** Per-tag properties such as colours (DEV-20). */
     tag_properties?: Record<string, TagProperties>
     custom_field_properties?: Record<string, CustomFieldProperties>
+    /** Which waiting tickets are announced, as a `lotar list` query (DEV-2571). */
+    notifications_waiting_filter?: string | null
     ui_custom_fields_from?: CustomFieldsFrom
     /** `config show` only: the field names the pickers offer, per `ui_custom_fields_from`. */
     custom_fields_offered?: string[]
@@ -1848,6 +1850,8 @@ export interface GlobalConfigRaw {
     /** Per-tag properties such as colours (DEV-20). */
     tag_properties?: Record<string, TagProperties>
     custom_field_properties?: Record<string, CustomFieldProperties>
+    /** Which waiting tickets are announced, as a `lotar list` query (DEV-2571). */
+    notifications_waiting_filter?: string | null
     ui_custom_fields_from?: CustomFieldsFrom
     /** Global-only external web bundle path; absent when unset. */
     web_ui_path?: string | null
@@ -1925,6 +1929,8 @@ export interface ProjectConfigRaw {
     branch_priority_aliases?: Record<string, string>
     tag_properties?: Record<string, TagProperties> | null
     custom_field_properties?: Record<string, CustomFieldProperties> | null
+    /** Which waiting tickets are announced, as a `lotar list` query (DEV-2571). */
+    notifications_waiting_filter?: string | null
     ui_custom_fields_from?: CustomFieldsFrom | null
     remotes?: Record<string, SyncRemoteConfig>
     auth_profiles?: Record<string, SyncAuthProfile>

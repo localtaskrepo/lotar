@@ -1,17 +1,17 @@
 title: 'Task panel: gantt labels and dates are only a few pixels high'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2027-01-01T21:03:05.470453+00:00
-modified: 2027-01-01T21:29:57.666944+00:00
+modified: 2027-01-01T21:51:41.577336+00:00
 effort: 2.21pt
 relationships:
   blocks:
   - DEV-2573
   related:
   - DEV-2567
+  - DEV-1523
 comments:
 - date: 2027-01-01T21:24:43.544355+00:00
   author: claude
@@ -99,6 +99,41 @@ comments:
       reason: the merge runs them
     next: 'Merge: rebase onto main, which already has DEV-2567'
   job: job-20270101T212533.916Z-13
+- date: 2027-01-01T21:49:28.133792+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2570` is in `main`.
+
+    - Left `67ba9d503ecb` out of the rebase: an old copy of a commit that `main` has amended
+    - Rebased `agent/DEV-2570` onto `main` (`389140cf1117`): `d525cc974df4`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 18 min on `d525cc974df4`: https://github.com/localtaskrepo/lotar/actions/runs/53202634452
+    - Fast-forwarded `main` to `d525cc974df4`
+    - Amended the pending `.tasks` changes into the merged commit: `f2fe0f202927`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: f2fe0f202
+      what: 'DEV-2570 Task panel: gantt labels and dates are only a few pixels high'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53202634452'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53202634452'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53202634452'
+- date: 2027-01-01T21:51:29.834134+00:00
+  author: automation
+  text: DEV-2570 is on main (`@localtaskrepo/lotar` at `f2fe0f202`, `step lotar` at `f2fe0f202`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: f2fe0f202927239693b21497b08f60ca9335aa4e
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa8921a74be37e5e89fb835eb9fc7335376e600d6b589bccbea6cb6d37e72a8b7
 - attachment: panel-ten-bars-after-dark-1440.2ba1e55957ef1dc30fed72fc2d583713.png
@@ -150,6 +185,8 @@ references:
 - attachment: panel-flowchart-before-light-1920.478e88732b386b50009d2d14281fe7e8.png
 - attachment: panel-flowchart-before-light-390.49e75f09e96ca2b13851a051d622ee6d.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2a00a4ad6deb1668f08da9150ab22d52d5ebfe17fe27e0819a115bb14acd21f2
+releases:
+- 34
 description: |-
   A gantt diagram in a task description is scaled down to the panel's width, so its bar labels and dates are tiny: a few pixels high in the panel, smaller still on a phone.
 
@@ -589,5 +626,44 @@ history:
     new: '@merge'
   - field: tags
     old: ui, spare, review-passed
+    new: ui, spare
+- at: 2027-01-01T21:49:29.435300+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, live-pending
+- at: 2027-01-01T21:51:29.347403+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2027-01-01T21:51:30.316241+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2027-01-01T21:51:31.429854+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, spare, live-pending
+    new: ui, spare, live-closing
+- at: 2027-01-01T21:51:33.164549+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2027-01-01T21:51:41.091374+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2027-01-01T21:51:41.577336+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, spare, live-closing
     new: ui, spare
 fix_provider: claude
