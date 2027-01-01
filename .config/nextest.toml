@@ -108,6 +108,7 @@ test(=agent_automation_integration_test::auto_queue_assignment_handles_cancel_ac
 + test(=services::agent_job_service::hosted::tests::a_second_wait_for_the_ticket_stops_the_first_thread)
 + test(=thread_api::tests::a_t3_call_that_hangs_is_stopped_at_its_timeout)
 + test(=thread_api::tests::a_hosted_call_that_hangs_is_stopped_at_its_timeout)
++ test(=thread_api::tests::a_handshake_that_times_out_once_is_retried)
 + test(=dev626_resumed_t3_threads_test::a_hung_t3_code_call_ends_the_end_work_with_lines_in_the_job_log)
 + test(=dev626_resumed_t3_threads_test::settling_kept_threads_as_a_job_ends_stops_at_its_budget)
 + test(=tests::a_hung_t3_thread_show_ends_at_its_limit)

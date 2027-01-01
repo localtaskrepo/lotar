@@ -53,6 +53,20 @@ fn t3_thread_notes_tell_the_agent_its_reporter() {
     assert!(!notes(Some("")).contains(REPORTER_VAR), "{}", notes(Some("")));
 }
 
+/// DEV-2518: the folder goes on commands for this ticket's repo only; on
+/// another repo's ticket it filed strays here.
+#[test]
+fn t3_thread_notes_name_the_tasks_folder_for_this_ticket() {
+    let dir = tempfile::tempdir().unwrap();
+    let config = ResolvedConfig::from_global(GlobalConfig::default());
+    let notes = t3_thread_notes(dir.path(), &config, "NONE-1", true, Some(""));
+    let folder = fs::canonicalize(dir.path()).unwrap();
+    let flag = format!("for this ticket and others in its repo, add `--tasks-dir \"{}\"` to the lotar command", folder.display());
+    assert!(notes.contains(&flag), "{notes}");
+    assert!(notes.contains("For a ticket in another repo, pass that repo's tasks folder instead"), "{notes}");
+    assert!(!notes.contains("every lotar command"), "{notes}");
+}
+
 /// DEV-1021: an agent command with arguments (`env t3`) keeps them
 /// before the subcommand when lotar reads a thread.
 #[cfg(unix)]

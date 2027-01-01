@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-31T22:53:09.696344+00:00
-modified: 2027-01-01T00:56:46.977328+00:00
+modified: 2027-01-01T01:16:48.156339+00:00
 effort: 3.28pt
 relationships:
   related:
@@ -231,6 +231,37 @@ comments:
       result: passed
     next: Merge; then STD-1806 turns the setting on and runs the live test job
   job: job-20270101T005143.041Z-54
+- date: 2027-01-01T01:16:46.139540+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2517` is in `main`.
+
+    - Rebased `agent/DEV-2517` onto `main` (`7e688017890b`): `bada39bdd865`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 19 min on `bada39bdd865`: https://github.com/localtaskrepo/lotar/actions/runs/53065686649
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2517` onto `main` (`79f02f509a4d`): `bbe5fbb0f5c3`
+    - The CI run passed on `bada39bdd865`, and the rebase onto `main` was clean: `bbe5fbb0f5c3` landed without a new run
+    - Fast-forwarded `main` to `bbe5fbb0f5c3`
+    - Amended the pending `.tasks` changes into the merged commit: `3450e3663569`
+    - Pushed 3 commits to `origin/main`
+  report:
+    commits:
+    - hash: 28fb022d4
+      what: DEV-2517 Hooks and tests of a job's code run in the sandbox or on CI, not freely on the Mac
+    - hash: a5c1d1e6e
+      what: DEV-2517 Hooks and tests of a job's code run in the sandbox or on CI, not freely on the Mac
+    - hash: 3450e3663
+      what: DEV-2517 Hooks and tests of a job's code run in the sandbox or on CI, not freely on the Mac
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53065686649, on `bada39bdd865` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53065686649, on `bada39bdd865` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53065686649, on `bada39bdd865` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2a4994472c70924cdfe5c389662fc39031837dca706975863ef66b5544dbaefe
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa5dc995eb484e444ab3fbe691c7cc87f53ad562a9a37623258a0252020b03047
@@ -262,8 +293,7 @@ tags:
 - security
 - spare
 - critical-change
-- review-returned
-- review-returned-twice
+- live-pending
 history:
 - at: 2026-12-31T22:53:11.791785+00:00
   actor: claude
@@ -425,4 +455,16 @@ history:
   - field: tags
     old: agent-jobs, security, spare, critical-change, review-returned, review-returned-twice, review-passed
     new: agent-jobs, security, spare, critical-change, review-returned, review-returned-twice
+- at: 2027-01-01T01:16:47.739792+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agent-jobs, security, spare, critical-change, review-returned, review-returned-twice
+    new: agent-jobs, security, spare, critical-change
+- at: 2027-01-01T01:16:48.156339+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agent-jobs, security, spare, critical-change
+    new: agent-jobs, security, spare, critical-change, live-pending
 fix_provider: claude

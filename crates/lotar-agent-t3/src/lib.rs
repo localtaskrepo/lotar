@@ -120,8 +120,8 @@ pub(crate) fn t3_thread_title(ticket_id: &str, task: Option<&crate::api_types::T
 pub(crate) fn t3_thread_notes(tasks_dir: &std::path::Path, config: &ResolvedConfig, ticket_id: &str, is_merge_job: bool, reporter: Option<&str>) -> String {
     let dir = fs::canonicalize(tasks_dir).unwrap_or_else(|_| tasks_dir.to_path_buf());
     let mut notes = format!(
-        "- A T3 Code thread doesn't get LoTaR's environment: add `--tasks-dir \"{}\"` to every lotar command, \
-so it changes the ticket in the main checkout, not a worktree copy.\n",
+        "- A T3 Code thread doesn't get LoTaR's environment: for this ticket and others in its repo, add `--tasks-dir \"{}\"` to the lotar command, \
+so it changes the ticket in the main checkout, not a worktree copy. For a ticket in another repo, pass that repo's tasks folder instead.\n",
         dir.display()
     );
     // Nor the job's reporter (DEV-853): the agent sets it per command.
