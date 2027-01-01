@@ -1,3 +1,4 @@
+import type { Locator } from '@playwright/test';
 import { describe, it } from 'vitest';
 import { startLotarServer } from '../helpers/server.js';
 import { withBrowser, withPage } from '../helpers/ui.js';
@@ -10,7 +11,41 @@ const FLOWCHART = [
     '  review -- pass --> merge[Merge]',
     '```',
 ].join('\n');
+const CRITICAL_GANTT = [
+    '```mermaid',
+    'gantt',
+    '  dateFormat YYYY-MM-DD',
+    '  Release :crit, b, 2027-01-06, 5d',
+    '```',
+].join('\n');
 const INVALID = ['```mermaid', 'flowchart LR', '  A -->', '```'].join('\n');
+
+/** The contrast of a gantt label with the bar drawn under its middle. Runs in the page. */
+function labelContrast(diagram: Element, label: string): number {
+    const text = [...diagram.querySelectorAll('text')].find((element) => element.textContent.trim() === label);
+    if (!text) throw new Error(`No label ${label}`);
+    const box = text.getBoundingClientRect();
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+    const bar = [...diagram.querySelectorAll('rect')]
+        .filter((rect) => {
+            const r = rect.getBoundingClientRect();
+            return r.left <= x && x <= r.right && r.top <= y && y <= r.bottom;
+        })
+        .at(-1);
+    if (!bar) throw new Error(`No bar under ${label}`);
+    const luminance = (color: string) => {
+        const channels = color.match(/^rgb\((\d+), (\d+), (\d+)\)$/)?.slice(1);
+        if (!channels) throw new Error(`Not an opaque color: ${color}`);
+        const [r, g, b] = channels.map((value) => {
+            const c = Number(value) / 255;
+            return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+        });
+        return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+    };
+    const fills = [text, bar].map((element) => luminance(getComputedStyle(element).fill));
+    return (Math.max(...fills) + 0.05) / (Math.min(...fills) + 0.05);
+}
 
 // DEV-952: ```mermaid blocks in the description and in comments render as
 // diagrams, in light and dark, at phone width; a block Mermaid can't read
@@ -48,6 +83,41 @@ describe.concurrent('UI Mermaid diagrams', () => {
                             expect(await comment.locator('pre > code.language-mermaid').textContent()).toContain(
                                 'A -->',
                             );
+                        },
+                        { context: { colorScheme } },
+                    );
+                } finally {
+                    await server.stop();
+                }
+            } finally {
+                await workspace.dispose();
+            }
+        });
+    }
+
+    for (const colorScheme of ['light', 'dark'] as const) {
+        it(`draws a critical gantt bar's label at 4.5:1 or more in the ${colorScheme} theme (DEV-2567)`, async ({
+            expect,
+        }) => {
+            const workspace = await SmokeWorkspace.create();
+            try {
+                const created = await workspace.addTask('Gantt task', { args: ['--description', CRITICAL_GANTT] });
+                await workspace.runLotar(['comment', created.id, CRITICAL_GANTT]);
+                const server = await startLotarServer(workspace);
+                try {
+                    await withPage(
+                        `${server.url}/task/${created.id}`,
+                        async (page) => {
+                            const contrast = async (root: Locator) => {
+                                const diagram = root.getByTestId('markdown-mermaid');
+                                await expect.poll(() => diagram.count()).toBe(1);
+                                return diagram.evaluate(labelContrast, 'Release');
+                            };
+                            expect(
+                                await contrast(page.getByRole('button', { name: 'Edit description' })),
+                            ).toBeGreaterThanOrEqual(4.5);
+                            await page.getByRole('tab', { name: 'Comments', exact: true }).click();
+                            expect(await contrast(page.locator('.task-panel__comment'))).toBeGreaterThanOrEqual(4.5);
                         },
                         { context: { colorScheme } },
                     );

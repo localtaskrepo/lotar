@@ -1,0 +1,54 @@
+title: Automation rules can send a notification (action notify)
+status: Blocked
+priority: High
+type: Feature
+reporter: claude
+created: 2027-01-01T21:11:13.619459+00:00
+modified: 2027-01-01T21:11:16.282621+00:00
+relationships:
+  depends_on:
+  - DEV-2571
+  related:
+  - DEV-2529
+description: |-
+  Automation rules can notify the devices that turned notifications on, for events lotar has no switch for. mallox in the chat thread, 2027-01-01: "I think we need to add other ways to trigger notifications, e.g. through automation". Design approved by him the same day ("Filter first, then notify rule").
+
+  ## Plan
+
+  1. A rule action `notify`: a text, or `title` and `body`, with the same `${{...}}` variables as `comment`. Tapping it opens the ticket. It works in every event that runs actions, `manual` included.
+  2. It needs no `lotar trust`, as `comment` doesn't: it runs no command. Check that this is right when a rule comes from a cloned repository (it can only send text to devices of the server that serves it) and say so in the docs.
+  3. A rule can run in any process (CLI, MCP, an agent worker): hand the message to the server through `push.json`, as failed syncs and rules already are (`record_failure`, DEV-2529).
+  4. Per device a seventh kind in Preferences, "An automation rule notifies you", with Sound, Silent or Off; default Sound, as someone wrote the rule on purpose. The same row design as the six others, so no new mockup is needed.
+  5. The same text from the same rule on the same ticket within a short time comes once, so a loop can't flood a phone.
+  6. `lotar automation simulate` lists it, the web UI describes it. Docs: automation (Actions, and Phone notifications, which today shows only `curl`), preferences, API reference.
+
+  ## Not wanted
+
+  No `lotar notify` command and no MCP tool: every agent could then notify the owner directly and go around triage. Changes made through the CLI and MCP fire rules, and that is enough. He chose this option over one with the command.
+
+  ## Done when
+
+  - [ ] A rule with `notify` sends one message to a device with the kind on, none with it off, and silent when chosen (tests).
+  - [ ] It works for a change made by the CLI while the server runs in another process (test).
+  - [ ] `simulate`, `config validate`, docs, TS types and `openapi.json` know the action.
+  - [ ] Before and after screenshots of Preferences.
+tags:
+- ui
+custom_fields:
+  provider: claudeAgent
+history:
+- at: 2027-01-01T21:11:14.169390+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2529"]}'
+- at: 2027-01-01T21:11:14.557157+00:00
+  actor: claude
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2027-01-01T21:11:16.282621+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-2571"]}'

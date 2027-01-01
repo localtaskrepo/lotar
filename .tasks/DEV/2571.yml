@@ -1,0 +1,75 @@
+title: 'Notifications: a filter for which waiting tickets are announced, once per question'
+status: InProgress
+priority: High
+type: Feature
+reporter: claude
+assignee: '@fix'
+created: 2027-01-01T21:11:10.636418+00:00
+modified: 2027-01-01T21:12:13.981772+00:00
+effort: 3.31pt
+relationships:
+  blocks:
+  - DEV-2572
+  related:
+  - DEV-2529
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5605cf08df58de8044e4a58f6c72d0a4abf164caec42e1e61a7e49bbf9b468b1
+description: |-
+  A notification for "a ticket starts waiting for you" comes the moment a ticket gets a waiting status, before a triage agent has looked at it. Most of them don't need the owner. mallox in the chat thread, 2027-01-01: "I'm getting notified at the wrong point in time. Triage hasn't processed the tickets I believe and I get notified for things that don't need me. [...] for us it creates too much noise". Design approved by him the same day ("Filter first, then notify rule").
+
+  ## Context
+
+  - Measured from the ticket history of the last 7 days: tickets landed on him 347 times, for 182 questions; triage took 66 of those away and 115 reached him after it.
+  - The same question can notify twice: the triage takes the assignee and gives it back, and a daily recheck does it again, all while the status stays the same.
+  - An automation rule can't decide this: at a job's end its rules run before the status and assignee the job set are applied. The filter looks at the saved ticket.
+  - Code: `services/push/` (`look`, `served.rs`, `notice.rs`), from DEV-2529.
+
+  ## Plan
+
+  1. A config setting with a list query (the language of `lotar list`, for example `tag:triaged`) that says which waiting tickets are announced. Suggested name `notifications.waiting_filter`; global, and a project can override it, as `issue.waiting_states` does. Unset: every waiting ticket, as today. `config validate` reports a query that doesn't parse.
+  2. A ticket is announced when it waits for the user **and** matches the filter, also when it waited before and starts to match later.
+  3. Once per question: a ticket already announced isn't announced again while it stays in a waiting status, also when its assignee goes to an agent profile or is cleared and comes back. It is announced again after it left the waiting status, after another person had it, or when it has a newer open question than the announced one.
+  4. Changing the setting, or upgrading, announces nothing that waits already and matches at that moment.
+  5. Only notifications use the filter: the waiting badge, `waiting_count` and `has:waiting` stay as they are.
+  6. Docs: config, preferences (Notifications) and serve. lotar is public: no names or tags of this setup as defaults.
+
+  ## Done when
+
+  - [ ] Without the setting, a ticket that starts waiting is announced as before (test).
+  - [ ] With `tag:triaged`: nothing when a ticket starts waiting; one message once it has the tag and is back with the user; none when an agent takes it and gives it back in the same status; one for a newer open question (tests).
+  - [ ] A bad query is reported, by `config validate` too, and doesn't silence notifications without a word.
+  - [ ] Help and `openapi.json`/schemas agree.
+tags:
+- urgent
+history:
+- at: 2027-01-01T21:11:11.191867+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2529"]}'
+- at: 2027-01-01T21:11:11.772242+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2027-01-01T21:11:12.169570+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 3.31pt
+- at: 2027-01-01T21:11:16.282498+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-2572"]}'
+- at: 2027-01-01T21:12:12.191844+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2027-01-01T21:12:13.981772+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5605cf08df58de8044e4a58f6c72d0a4abf164caec42e1e61a7e49bbf9b468b1

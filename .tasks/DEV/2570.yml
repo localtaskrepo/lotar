@@ -1,17 +1,119 @@
 title: 'Task panel: gantt labels and dates are only a few pixels high'
-status: InProgress
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2027-01-01T21:03:05.470453+00:00
-modified: 2027-01-01T21:05:25.579223+00:00
+modified: 2027-01-01T21:25:47.453649+00:00
 effort: 2.21pt
 relationships:
   related:
   - DEV-2567
+comments:
+- date: 2027-01-01T21:24:43.544355+00:00
+  author: claude
+  text: |-
+    Gantt labels and dates are now readable in the task panel; not live yet.
+
+    - **Before:** the text was 4-5 px high. **Now:** at least 11 px, at 1920, 1440 and 390 px, with one bar and with ten.
+    - **How:** a gantt is drawn at the width of its box instead of 1200 px shrunk to fit (`view/utils/mermaid.ts`, `mermaid.css`).
+    - **On a phone:** it keeps 560 px and scrolls sideways in its box. The page itself doesn't scroll sideways.
+    - **Dates:** Mermaid labels every grid line, so at this size they overlapped. Dates that don't fit are left out; the grid lines stay.
+    - **Flowcharts:** same size as before.
+    - **Help text:** `docs/help/comment.md` says so.
+
+    **Merge order:** the commit sits on `67ba9d503` (DEV-2567, still merging), which changes the same lines. Both changes are kept. If DEV-2567 doesn't land, don't merge its commit with this one.
+
+    **Screenshots** (48 attached): `panel-ten-bars`, `page-ten-bars`, `panel-one-bar`, `panel-flowchart`, each before/after, light/dark, 1920/1440/390. The dark `panel-flowchart` before and after images are identical, so lotar stored each pair once under the before name. The ten-bar after shots also show DEV-2567's new red.
+
+    **Checks:** `test:changed` ran before the rebase onto DEV-2567; after it I reran lint, the Mermaid and perf smoke specs and 3 unit specs. The new smoke test fails on the old UI (5 px and 4 px).
+  report:
+    commits:
+    - hash: 57908ad5e
+      what: draw gantts at the panel's width with readable text
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: 1097 unit and 9 smoke tests, before the rebase onto DEV-2567
+    - command: smoke ui.mermaid
+      result: passed
+      reason: 10 tests, after the rebase
+    - command: smoke perf.budgets
+      result: passed
+      reason: after the rebase
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge after DEV-2567
+  job: job-20270101T210448.971Z-4
+- date: 2027-01-01T21:24:49.754114+00:00
+  author: claude
+  text: |-
+    All 48 screenshots, linked. Correction: lotar kept both names of the identical dark flowchart pairs, so nothing is missing.
+
+    - `page-ten-bars`: [after dark 1440](attachment:page-ten-bars-after-dark-1440.98b3f593aaf9ed46c0fbf402551291e5.png), [after dark 1920](attachment:page-ten-bars-after-dark-1920.16ad9e18d35c8b3328fac3130a62bd27.png), [after dark 390](attachment:page-ten-bars-after-dark-390.9c4c73d09c54a64b6d898436c225394e.png), [after light 1440](attachment:page-ten-bars-after-light-1440.4c2de7cd0af196920b143bdd3b5ac460.png), [after light 1920](attachment:page-ten-bars-after-light-1920.94e27548fccfe5c1a05cdb3eda4fa782.png), [after light 390](attachment:page-ten-bars-after-light-390.d0a4c74a3a76b3610375204d1bc8742d.png), [before dark 1440](attachment:page-ten-bars-before-dark-1440.6ea7ca753841922cd885b97a0da4e041.png), [before dark 1920](attachment:page-ten-bars-before-dark-1920.4af7c4eb46decfb7db58cfa485aedb01.png), [before dark 390](attachment:page-ten-bars-before-dark-390.0367f22ea99300b0bc2b211fcd39ff0d.png), [before light 1440](attachment:page-ten-bars-before-light-1440.35f5e2fbde994dd33e76dd3e0a62d778.png), [before light 1920](attachment:page-ten-bars-before-light-1920.a19c7d4e93005e7371c15eec4b32ae38.png), [before light 390](attachment:page-ten-bars-before-light-390.064bd3c94ed09da9a73ecb3e70a49b96.png)
+    - `panel-flowchart`: [after dark 1440](attachment:panel-flowchart-after-dark-1440.0c0168bc6a0754069823834521bfdf88.png), [after dark 1920](attachment:panel-flowchart-after-dark-1920.aeff3ce4aed7bad5c5341b30983ab7ae.png), [after dark 390](attachment:panel-flowchart-after-dark-390.070121666b911b465c1f9c027e174e37.png), [after light 1440](attachment:panel-flowchart-after-light-1440.9e8016871a5f9b297ac56ff941717150.png), [after light 1920](attachment:panel-flowchart-after-light-1920.28ffefb25a3f6264cc5d60619bee9913.png), [after light 390](attachment:panel-flowchart-after-light-390.096edf86e59dc1f92bf9032ec448d69c.png), [before dark 1440](attachment:panel-flowchart-before-dark-1440.0c0168bc6a0754069823834521bfdf88.png), [before dark 1920](attachment:panel-flowchart-before-dark-1920.aeff3ce4aed7bad5c5341b30983ab7ae.png), [before dark 390](attachment:panel-flowchart-before-dark-390.070121666b911b465c1f9c027e174e37.png), [before light 1440](attachment:panel-flowchart-before-light-1440.05d09e641d1cef40b39ef4dc023e239e.png), [before light 1920](attachment:panel-flowchart-before-light-1920.478e88732b386b50009d2d14281fe7e8.png), [before light 390](attachment:panel-flowchart-before-light-390.49e75f09e96ca2b13851a051d622ee6d.png)
+    - `panel-one-bar`: [after dark 1440](attachment:panel-one-bar-after-dark-1440.c5f8b1532d6d4259c1e22096cc37c67f.png), [after dark 1920](attachment:panel-one-bar-after-dark-1920.5c7452dbf8703f4d2e6c911e31c2b7d1.png), [after dark 390](attachment:panel-one-bar-after-dark-390.d8ffd44c663ee38cf11fe8c71cb4b02d.png), [after light 1440](attachment:panel-one-bar-after-light-1440.7ce853f5b997c5455129c3cf2a767bbd.png), [after light 1920](attachment:panel-one-bar-after-light-1920.163fe11c188af0a885d0f867aad56a48.png), [after light 390](attachment:panel-one-bar-after-light-390.225802706502027011acf80244d21d1a.png), [before dark 1440](attachment:panel-one-bar-before-dark-1440.dace7ed2777ff61697a2a0b6732d6cd4.png), [before dark 1920](attachment:panel-one-bar-before-dark-1920.f481080ebb084f331de7ebc3c27ffc80.png), [before dark 390](attachment:panel-one-bar-before-dark-390.cbf8e273ac297033bd067958753ee6f2.png), [before light 1440](attachment:panel-one-bar-before-light-1440.9d0db6e30cf3316a104ff8ed6bed5e73.png), [before light 1920](attachment:panel-one-bar-before-light-1920.afdc6251ed21175824d25e1473a6bbe9.png), [before light 390](attachment:panel-one-bar-before-light-390.f2a189c1267d8a45a5ed6ca656ac9f43.png)
+    - `panel-ten-bars`: [after dark 1440](attachment:panel-ten-bars-after-dark-1440.2ba1e55957ef1dc30fed72fc2d583713.png), [after dark 1920](attachment:panel-ten-bars-after-dark-1920.9b7a7167e78f74f26a0b502d4f1468d0.png), [after dark 390](attachment:panel-ten-bars-after-dark-390.2fa60ea4fbea2371ea24dd61172f3349.png), [after light 1440](attachment:panel-ten-bars-after-light-1440.10e4105750208c48735cca5b0366b0bb.png), [after light 1920](attachment:panel-ten-bars-after-light-1920.c9fe7826c29014a81bccd844a8c974a4.png), [after light 390](attachment:panel-ten-bars-after-light-390.0d3cb674a503296b3860ffe14040431a.png), [before dark 1440](attachment:panel-ten-bars-before-dark-1440.0d5fa1638e5ed240a4946a6b1713f6e0.png), [before dark 1920](attachment:panel-ten-bars-before-dark-1920.83cf3fce17ce3977aeb3451e55304efe.png), [before dark 390](attachment:panel-ten-bars-before-dark-390.573c1896d5a241afe4e0d5d4a8795c54.png), [before light 1440](attachment:panel-ten-bars-before-light-1440.2cb39e4ad271c01393c4c2616eb330c4.png), [before light 1920](attachment:panel-ten-bars-before-light-1920.9624c9145828a468f614de73f2939b5c.png), [before light 390](attachment:panel-ten-bars-before-light-390.92f3160f84149ee9f2da3d246b54216a.png)
+  job: job-20270101T210448.971Z-4
+- date: 2027-01-01T21:25:05.567413+00:00
+  author: automation
+  text: 'Screenshot check passed: 48 shots, 4 views; the review starts (STD-1041)'
+  job: job-20270101T212500.998Z-10
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa8921a74be37e5e89fb835eb9fc7335376e600d6b589bccbea6cb6d37e72a8b7
+- attachment: panel-ten-bars-after-dark-1440.2ba1e55957ef1dc30fed72fc2d583713.png
+- attachment: panel-ten-bars-after-dark-1920.9b7a7167e78f74f26a0b502d4f1468d0.png
+- attachment: panel-ten-bars-after-dark-390.2fa60ea4fbea2371ea24dd61172f3349.png
+- attachment: panel-ten-bars-after-light-1440.10e4105750208c48735cca5b0366b0bb.png
+- attachment: panel-ten-bars-after-light-1920.c9fe7826c29014a81bccd844a8c974a4.png
+- attachment: panel-ten-bars-after-light-390.0d3cb674a503296b3860ffe14040431a.png
+- attachment: panel-ten-bars-before-dark-1440.0d5fa1638e5ed240a4946a6b1713f6e0.png
+- attachment: panel-ten-bars-before-dark-1920.83cf3fce17ce3977aeb3451e55304efe.png
+- attachment: panel-ten-bars-before-dark-390.573c1896d5a241afe4e0d5d4a8795c54.png
+- attachment: panel-ten-bars-before-light-1440.2cb39e4ad271c01393c4c2616eb330c4.png
+- attachment: panel-ten-bars-before-light-1920.9624c9145828a468f614de73f2939b5c.png
+- attachment: panel-ten-bars-before-light-390.92f3160f84149ee9f2da3d246b54216a.png
+- attachment: page-ten-bars-after-dark-1440.98b3f593aaf9ed46c0fbf402551291e5.png
+- attachment: page-ten-bars-after-dark-1920.16ad9e18d35c8b3328fac3130a62bd27.png
+- attachment: page-ten-bars-after-dark-390.9c4c73d09c54a64b6d898436c225394e.png
+- attachment: page-ten-bars-after-light-1440.4c2de7cd0af196920b143bdd3b5ac460.png
+- attachment: page-ten-bars-after-light-1920.94e27548fccfe5c1a05cdb3eda4fa782.png
+- attachment: page-ten-bars-after-light-390.d0a4c74a3a76b3610375204d1bc8742d.png
+- attachment: page-ten-bars-before-dark-1440.6ea7ca753841922cd885b97a0da4e041.png
+- attachment: page-ten-bars-before-dark-1920.4af7c4eb46decfb7db58cfa485aedb01.png
+- attachment: page-ten-bars-before-dark-390.0367f22ea99300b0bc2b211fcd39ff0d.png
+- attachment: page-ten-bars-before-light-1440.35f5e2fbde994dd33e76dd3e0a62d778.png
+- attachment: page-ten-bars-before-light-1920.a19c7d4e93005e7371c15eec4b32ae38.png
+- attachment: page-ten-bars-before-light-390.064bd3c94ed09da9a73ecb3e70a49b96.png
+- attachment: panel-one-bar-after-dark-1440.c5f8b1532d6d4259c1e22096cc37c67f.png
+- attachment: panel-one-bar-after-dark-1920.5c7452dbf8703f4d2e6c911e31c2b7d1.png
+- attachment: panel-one-bar-after-dark-390.d8ffd44c663ee38cf11fe8c71cb4b02d.png
+- attachment: panel-one-bar-after-light-1440.7ce853f5b997c5455129c3cf2a767bbd.png
+- attachment: panel-one-bar-after-light-1920.163fe11c188af0a885d0f867aad56a48.png
+- attachment: panel-one-bar-after-light-390.225802706502027011acf80244d21d1a.png
+- attachment: panel-one-bar-before-dark-1440.dace7ed2777ff61697a2a0b6732d6cd4.png
+- attachment: panel-one-bar-before-dark-1920.f481080ebb084f331de7ebc3c27ffc80.png
+- attachment: panel-one-bar-before-dark-390.cbf8e273ac297033bd067958753ee6f2.png
+- attachment: panel-one-bar-before-light-1440.9d0db6e30cf3316a104ff8ed6bed5e73.png
+- attachment: panel-one-bar-before-light-1920.afdc6251ed21175824d25e1473a6bbe9.png
+- attachment: panel-one-bar-before-light-390.f2a189c1267d8a45a5ed6ca656ac9f43.png
+- attachment: panel-flowchart-after-dark-1440.0c0168bc6a0754069823834521bfdf88.png
+- attachment: panel-flowchart-after-dark-1920.aeff3ce4aed7bad5c5341b30983ab7ae.png
+- attachment: panel-flowchart-after-dark-390.070121666b911b465c1f9c027e174e37.png
+- attachment: panel-flowchart-after-light-1440.9e8016871a5f9b297ac56ff941717150.png
+- attachment: panel-flowchart-after-light-1920.28ffefb25a3f6264cc5d60619bee9913.png
+- attachment: panel-flowchart-after-light-390.096edf86e59dc1f92bf9032ec448d69c.png
+- attachment: panel-flowchart-before-dark-1440.0c0168bc6a0754069823834521bfdf88.png
+- attachment: panel-flowchart-before-dark-1920.aeff3ce4aed7bad5c5341b30983ab7ae.png
+- attachment: panel-flowchart-before-dark-390.070121666b911b465c1f9c027e174e37.png
+- attachment: panel-flowchart-before-light-1440.05d09e641d1cef40b39ef4dc023e239e.png
+- attachment: panel-flowchart-before-light-1920.478e88732b386b50009d2d14281fe7e8.png
+- attachment: panel-flowchart-before-light-390.49e75f09e96ca2b13851a051d622ee6d.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2a00a4ad6deb1668f08da9150ab22d52d5ebfe17fe27e0819a115bb14acd21f2
 description: |-
   A gantt diagram in a task description is scaled down to the panel's width, so its bar labels and dates are tiny: a few pixels high in the panel, smaller still on a phone.
 
@@ -23,9 +125,9 @@ description: |-
 
   ## Done when
 
-  - [ ] Labels and dates of a one-bar and a ten-bar gantt are at least 10 px high in the panel at 1440 and at 390 px
-  - [ ] The page itself doesn't scroll sideways at 390 px
-  - [ ] Flowcharts look as before
+  - [x] Labels and dates of a one-bar and a ten-bar gantt are at least 10 px high in the panel at 1440 and at 390 px
+  - [x] The page itself doesn't scroll sideways at 390 px
+  - [x] Flowcharts look as before
 tags:
 - ui
 - spare
@@ -64,3 +166,369 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa8921a74be37e5e89fb835eb9fc7335376e600d6b589bccbea6cb6d37e72a8b7
+- at: 2027-01-01T21:11:38.026359+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-ten-bars-after-dark-1440.ecde91e50dbf1bebcb0d42ff3ecc0879.png
+- at: 2027-01-01T21:11:38.199233+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-ten-bars-after-dark-1920.2fd9e2dfdde21e590da25022f4e1651a.png
+- at: 2027-01-01T21:11:38.363374+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-ten-bars-after-dark-390.2fa60ea4fbea2371ea24dd61172f3349.png
+- at: 2027-01-01T21:11:38.523283+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-ten-bars-after-light-1440.424d1af55d385c381004fea4b8ab5e09.png
+- at: 2027-01-01T21:11:38.688110+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-ten-bars-after-light-1920.a2550a9c7609ffb28f373fa5e293cec9.png
+- at: 2027-01-01T21:11:38.849346+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-ten-bars-after-light-390.ab75856838c5c076a3a15e70bb2c42be.png
+- at: 2027-01-01T21:11:39.007751+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-ten-bars-before-dark-1440.0d5fa1638e5ed240a4946a6b1713f6e0.png
+- at: 2027-01-01T21:11:39.186051+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-ten-bars-before-dark-1920.83cf3fce17ce3977aeb3451e55304efe.png
+- at: 2027-01-01T21:11:39.390783+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-ten-bars-before-dark-390.573c1896d5a241afe4e0d5d4a8795c54.png
+- at: 2027-01-01T21:11:39.557566+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-ten-bars-before-light-1440.2cb39e4ad271c01393c4c2616eb330c4.png
+- at: 2027-01-01T21:11:39.717535+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-ten-bars-before-light-1920.9624c9145828a468f614de73f2939b5c.png
+- at: 2027-01-01T21:11:39.870480+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-ten-bars-before-light-390.92f3160f84149ee9f2da3d246b54216a.png
+- at: 2027-01-01T21:11:40.023074+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:page-ten-bars-after-dark-1440.30d13d0cf2c0ce4ea5ad15e05a87e6e7.png
+- at: 2027-01-01T21:11:40.187665+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:page-ten-bars-after-dark-1920.4a0e128f158361761b448eb6bd5db31e.png
+- at: 2027-01-01T21:11:40.338264+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:page-ten-bars-after-dark-390.9c4c73d09c54a64b6d898436c225394e.png
+- at: 2027-01-01T21:11:40.493618+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:page-ten-bars-after-light-1440.f14e9bb353073a18ed977ead2fa2e72d.png
+- at: 2027-01-01T21:11:40.647440+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:page-ten-bars-after-light-1920.97595a4d63103a6de32ac14fbea7a7ee.png
+- at: 2027-01-01T21:11:40.806813+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:page-ten-bars-after-light-390.d0a4c74a3a76b3610375204d1bc8742d.png
+- at: 2027-01-01T21:11:40.968082+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:page-ten-bars-before-dark-1440.6ea7ca753841922cd885b97a0da4e041.png
+- at: 2027-01-01T21:11:41.168177+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:page-ten-bars-before-dark-1920.4af7c4eb46decfb7db58cfa485aedb01.png
+- at: 2027-01-01T21:11:41.395808+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:page-ten-bars-before-dark-390.0367f22ea99300b0bc2b211fcd39ff0d.png
+- at: 2027-01-01T21:11:41.618396+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:page-ten-bars-before-light-1440.35f5e2fbde994dd33e76dd3e0a62d778.png
+- at: 2027-01-01T21:11:41.795352+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:page-ten-bars-before-light-1920.a19c7d4e93005e7371c15eec4b32ae38.png
+- at: 2027-01-01T21:11:41.962095+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:page-ten-bars-before-light-390.064bd3c94ed09da9a73ecb3e70a49b96.png
+- at: 2027-01-01T21:11:42.133793+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-one-bar-after-dark-1440.c5f8b1532d6d4259c1e22096cc37c67f.png
+- at: 2027-01-01T21:11:42.304209+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-one-bar-after-dark-1920.5c7452dbf8703f4d2e6c911e31c2b7d1.png
+- at: 2027-01-01T21:11:42.467078+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-one-bar-after-dark-390.d8ffd44c663ee38cf11fe8c71cb4b02d.png
+- at: 2027-01-01T21:11:42.637850+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-one-bar-after-light-1440.7ce853f5b997c5455129c3cf2a767bbd.png
+- at: 2027-01-01T21:11:42.816938+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-one-bar-after-light-1920.163fe11c188af0a885d0f867aad56a48.png
+- at: 2027-01-01T21:11:43.031298+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-one-bar-after-light-390.225802706502027011acf80244d21d1a.png
+- at: 2027-01-01T21:11:43.283492+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-one-bar-before-dark-1440.dace7ed2777ff61697a2a0b6732d6cd4.png
+- at: 2027-01-01T21:11:43.472367+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-one-bar-before-dark-1920.f481080ebb084f331de7ebc3c27ffc80.png
+- at: 2027-01-01T21:11:43.723924+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-one-bar-before-dark-390.cbf8e273ac297033bd067958753ee6f2.png
+- at: 2027-01-01T21:11:43.931021+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-one-bar-before-light-1440.9d0db6e30cf3316a104ff8ed6bed5e73.png
+- at: 2027-01-01T21:11:44.129015+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-one-bar-before-light-1920.afdc6251ed21175824d25e1473a6bbe9.png
+- at: 2027-01-01T21:11:44.337491+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-one-bar-before-light-390.f2a189c1267d8a45a5ed6ca656ac9f43.png
+- at: 2027-01-01T21:11:44.540859+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-flowchart-after-dark-1440.0c0168bc6a0754069823834521bfdf88.png
+- at: 2027-01-01T21:11:44.845363+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-flowchart-after-dark-1920.aeff3ce4aed7bad5c5341b30983ab7ae.png
+- at: 2027-01-01T21:11:45.060305+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-flowchart-after-dark-390.070121666b911b465c1f9c027e174e37.png
+- at: 2027-01-01T21:11:45.295406+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-flowchart-after-light-1440.9e8016871a5f9b297ac56ff941717150.png
+- at: 2027-01-01T21:11:45.535001+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-flowchart-after-light-1920.28ffefb25a3f6264cc5d60619bee9913.png
+- at: 2027-01-01T21:11:45.722198+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-flowchart-after-light-390.096edf86e59dc1f92bf9032ec448d69c.png
+- at: 2027-01-01T21:11:45.935796+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-flowchart-before-dark-1440.0c0168bc6a0754069823834521bfdf88.png
+- at: 2027-01-01T21:11:46.177598+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-flowchart-before-dark-1920.aeff3ce4aed7bad5c5341b30983ab7ae.png
+- at: 2027-01-01T21:11:46.357482+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-flowchart-before-dark-390.070121666b911b465c1f9c027e174e37.png
+- at: 2027-01-01T21:11:46.556975+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-flowchart-before-light-1440.05d09e641d1cef40b39ef4dc023e239e.png
+- at: 2027-01-01T21:11:46.755989+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-flowchart-before-light-1920.478e88732b386b50009d2d14281fe7e8.png
+- at: 2027-01-01T21:11:46.968390+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-flowchart-before-light-390.49e75f09e96ca2b13851a051d622ee6d.png
+- at: 2027-01-01T21:24:39.702738+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:page-ten-bars-after-dark-1440.98b3f593aaf9ed46c0fbf402551291e5.png
+- at: 2027-01-01T21:24:39.797830+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:page-ten-bars-after-dark-1440.30d13d0cf2c0ce4ea5ad15e05a87e6e7.png
+- at: 2027-01-01T21:24:39.959214+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:page-ten-bars-after-dark-1920.16ad9e18d35c8b3328fac3130a62bd27.png
+- at: 2027-01-01T21:24:40.053521+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:page-ten-bars-after-dark-1920.4a0e128f158361761b448eb6bd5db31e.png
+- at: 2027-01-01T21:24:40.337103+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:page-ten-bars-after-light-1440.4c2de7cd0af196920b143bdd3b5ac460.png
+- at: 2027-01-01T21:24:40.429359+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:page-ten-bars-after-light-1440.f14e9bb353073a18ed977ead2fa2e72d.png
+- at: 2027-01-01T21:24:40.584519+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:page-ten-bars-after-light-1920.94e27548fccfe5c1a05cdb3eda4fa782.png
+- at: 2027-01-01T21:24:40.674845+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:page-ten-bars-after-light-1920.97595a4d63103a6de32ac14fbea7a7ee.png
+- at: 2027-01-01T21:24:40.966653+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-ten-bars-after-dark-1440.2ba1e55957ef1dc30fed72fc2d583713.png
+- at: 2027-01-01T21:24:41.057573+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:panel-ten-bars-after-dark-1440.ecde91e50dbf1bebcb0d42ff3ecc0879.png
+- at: 2027-01-01T21:24:41.240865+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-ten-bars-after-dark-1920.9b7a7167e78f74f26a0b502d4f1468d0.png
+- at: 2027-01-01T21:24:41.388132+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:panel-ten-bars-after-dark-1920.2fd9e2dfdde21e590da25022f4e1651a.png
+- at: 2027-01-01T21:24:41.713458+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-ten-bars-after-light-1440.10e4105750208c48735cca5b0366b0bb.png
+- at: 2027-01-01T21:24:41.805530+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:panel-ten-bars-after-light-1440.424d1af55d385c381004fea4b8ab5e09.png
+- at: 2027-01-01T21:24:41.966252+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-ten-bars-after-light-1920.c9fe7826c29014a81bccd844a8c974a4.png
+- at: 2027-01-01T21:24:42.060508+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:panel-ten-bars-after-light-1920.a2550a9c7609ffb28f373fa5e293cec9.png
+- at: 2027-01-01T21:24:42.207853+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-ten-bars-after-light-390.0d3cb674a503296b3860ffe14040431a.png
+- at: 2027-01-01T21:24:42.297249+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:panel-ten-bars-after-light-390.ab75856838c5c076a3a15e70bb2c42be.png
+- at: 2027-01-01T21:24:42.596858+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2027-01-01T21:24:42.937709+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2027-01-01T21:24:43.232029+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2027-01-01T21:24:59.139743+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2027-01-01T21:25:09.648933+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2027-01-01T21:25:47.453649+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2a00a4ad6deb1668f08da9150ab22d52d5ebfe17fe27e0819a115bb14acd21f2
+fix_provider: claude

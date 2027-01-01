@@ -16,6 +16,14 @@ const MERMAID_BLOCK_SELECTOR = 'pre > code.language-mermaid'
 const DIAGRAM_CLASS = 'markdown-mermaid'
 const ERROR_CLASS = 'markdown-mermaid__error'
 
+// A critical gantt bar: on Mermaid's pure red the label stays under 4.5:1 in both
+// modes (DEV-2567). Bar and label together, as a diagram that picks its own theme
+// keeps these.
+const CRITICAL_BAR: Record<ColorMode, { critBkgColor: string; critTextColor: string }> = {
+    light: { critBkgColor: '#ff4d4d', critTextColor: '#000000' },
+    dark: { critBkgColor: '#cc0000', critTextColor: '#ffffff' },
+}
+
 // Mermaid is large: load it only when a page shows a diagram. A failed
 // download shows with a retry (MarkdownContent.vue), so the stale-chunk reload
 // leaves it alone (DEV-992).
@@ -57,7 +65,12 @@ export async function renderMermaidBlocks(
         throw error
     }
     // Strict: labels are text, no scripts or click handlers.
-    mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', theme: mode === 'dark' ? 'dark' : 'default' })
+    mermaid.initialize({
+        startOnLoad: false,
+        securityLevel: 'strict',
+        theme: mode === 'dark' ? 'dark' : 'default',
+        themeVariables: CRITICAL_BAR[mode],
+    })
 
     let downloadFailure: Error | null = null
     for (const element of elements) {
