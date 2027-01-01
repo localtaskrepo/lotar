@@ -3,8 +3,8 @@
 
 use crate::api_types::PushKeys;
 use crate::{LoTaRError, LoTaRResult};
-use aes_gcm::aead::{Aead, KeyInit};
-use aes_gcm::{Aes128Gcm, Nonce};
+use aes_gcm::aead::{Aead, KeyInit, Nonce};
+use aes_gcm::{Aes128Gcm, Key};
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use hkdf::Hkdf;
@@ -99,23 +99,20 @@ impl Browser {
         let (key, nonce) = content_key(sender, &self.key, &self.auth, [&uncompressed(&self.key), &sender_public], &salt)?;
         // The delimiter 2 ends the last record, here the only one.
         let record = [plaintext, &[2]].concat();
-        let sealed = Aes128Gcm::new_from_slice(&key)
-            .map_err(|err| failed("Encrypting the push message", err))?
-            .encrypt(&Nonce::from(nonce), record.as_slice())
-            .map_err(|err| failed("Encrypting the push message", err))?;
+        let sealed = Aes128Gcm::new(&key).encrypt(&nonce, record.as_slice()).map_err(|err| failed("Encrypting the push message", err))?;
         Ok([&salt[..], &RECORD_SIZE.to_be_bytes(), &[65], &sender_public, &sealed].concat())
     }
 }
 
 /// The message's key and nonce, which both sides derive from their own secret and the other's public key.
 /// `public_keys` are the browser's and the sender's.
-fn content_key(own: &SecretKey, other: &PublicKey, auth: &[u8], public_keys: [&[u8]; 2], salt: &[u8; 16]) -> LoTaRResult<([u8; 16], [u8; 12])> {
+fn content_key(own: &SecretKey, other: &PublicKey, auth: &[u8], public_keys: [&[u8]; 2], salt: &[u8; 16]) -> LoTaRResult<(Key<Aes128Gcm>, Nonce<Aes128Gcm>)> {
     let expand = |hkdf: &Hkdf<Sha256>, info: &[u8], out: &mut [u8]| hkdf.expand(info, out).map_err(|err| failed("Deriving the push message's key", err));
     let shared = p256::ecdh::diffie_hellman(own.to_nonzero_scalar(), other.as_affine());
     let mut input = [0; 32];
     expand(&Hkdf::new(Some(auth), shared.raw_secret_bytes()), &[b"WebPush: info\0", public_keys[0], public_keys[1]].concat(), &mut input)?;
     let hkdf = Hkdf::new(Some(salt), &input);
-    let (mut key, mut nonce) = ([0; 16], [0; 12]);
+    let (mut key, mut nonce) = (Key::<Aes128Gcm>::default(), Nonce::<Aes128Gcm>::default());
     expand(&hkdf, b"Content-Encoding: aes128gcm\0", &mut key)?;
     expand(&hkdf, b"Content-Encoding: nonce\0", &mut nonce)?;
     Ok((key, nonce))

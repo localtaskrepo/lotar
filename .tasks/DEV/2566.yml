@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2027-01-01T16:59:50.262670+00:00
-modified: 2027-01-01T19:16:48.006304+00:00
+modified: 2027-01-01T19:39:06.325008+00:00
 effort: 2.19pt
 relationships:
   blocks:
@@ -184,6 +184,39 @@ comments:
       result: failed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53178469209'
     next: The merge agent takes over in a new session
+- date: 2027-01-01T19:38:57.325601+00:00
+  author: claude
+  text: |-
+    **Merged and pushed: the faster job lists are on `main`. Not live until the next install.**
+
+    - **Why CI failed before:** the branch lacked the test fix from [DEV-2568](https://lotar.pyxzl.net/task/DEV-2568). That fix is on `main` now. I rebased onto it without conflicts and changed nothing else.
+    - **Checks:** the new full CI run passed on `a57d34d28`: https://github.com/localtaskrepo/lotar/actions/runs/53186571478
+    - **Commit:** `57753a495` is that commit plus pending ticket files (`DEV-1523`, `DEV-2561`, `DEV-2562`, `DEV-2564`, `DEV-2566`).
+    - **Trust:** not needed, no rules or agent profiles changed.
+    - **Repo health check:** lists nothing about this ticket. It still lists three other items: one code scanning alert, overdue `DEV-1471` and `DEV-1473`, and an untracked step of `DEV-1439`.
+    - **Still open:** whether both lists answer in under 300 ms at load 40 or more. The finished code was timed at load 21-22 only; [DEV-1620](https://lotar.pyxzl.net/task/DEV-1620) checks it live.
+  report:
+    commits:
+    - hash: 57753a495
+      what: one look at the machine per request, only the shown page is built
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53186571478'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53186571478'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53186571478'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+      reason: exit 1 for three other findings, none about this ticket
+    - command: both lists under 300 ms on the live server at load 40 or more
+      result: not_run
+      reason: needs the fix installed, DEV-1620
+    next: 'After install: time both requests on the standards server at load 40 or more (DEV-1620)'
+  job: job-20270101T181044.036Z-75
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abbe9499795fa838b396c22a056d6f7e94c05bbcd0b9f3616d3865198b9182839
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac5f352e56fd1f407a5b2bcc8d834948edb3afe01e1369a87bd3040078ba2d65b
@@ -223,14 +256,15 @@ description: |-
 
   ## Done when
 
-  - [ ] A comment confirms which build the server ran, and names where the time goes in a live slow round, from a profile: work, a lock, a child process or waiting for a CPU.
-  - [ ] The cause is fixed, with a test that shows the blamed work no longer happens per request.
-  - [ ] Counts, names and new, changed or deleted logs in the lists stay correct.
-  - [ ] Before and after times of both requests under the same load are in a comment.
+  - [x] A comment confirms which build the server ran, and names where the time goes in a live slow round, from a profile: work, a lock, a child process or waiting for a CPU.
+  - [x] The cause is fixed, with a test that shows the blamed work no longer happens per request.
+  - [x] Counts, names and new, changed or deleted logs in the lists stay correct.
+  - [x] Before and after times of both requests under the same load are in a comment.
 
   The live check on the standards server at load about 40 stays in DEV-1620.
 tags:
 - health
+- live-pending
 custom_fields:
   finding: perf:api-jobs-live-slow-round
   provider: claudeAgent
@@ -375,4 +409,30 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8aae4393cd0f92472c1d6a6ebd2739952bc186b8d49c25bbedb90550cb9a04bf
+- at: 2027-01-01T19:38:56.346942+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2027-01-01T19:38:56.586968+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2027-01-01T19:38:56.866190+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2027-01-01T19:38:57.146403+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2027-01-01T19:39:06.325008+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health
+    new: health, live-pending
 fix_provider: claude
