@@ -4,7 +4,7 @@ priority: High
 type: Bug
 reporter: claude
 created: 2027-01-01T17:42:48.664845+00:00
-modified: 2027-01-01T18:16:30.340275+00:00
+modified: 2027-01-01T18:35:00.936930+00:00
 effort: 2.19pt
 relationships:
   blocks:
@@ -16,6 +16,7 @@ relationships:
   - DEV-2558
   - DEV-2566
   - DEV-1523
+  - DEV-2560
 comments:
 - date: 2027-01-01T17:52:26.106616+00:00
   author: claude
@@ -255,4 +256,9 @@ history:
   - field: tags
     old: health, small-diff, live-closing
     new: health, small-diff
+- at: 2027-01-01T18:35:00.936930+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2560"]}'
 fix_provider: claude

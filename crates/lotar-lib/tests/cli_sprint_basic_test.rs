@@ -774,6 +774,43 @@ issue.priorities: [Medium]
 }
 
 #[test]
+fn sprint_review_lists_remaining_tasks_by_status_then_ticket_id() {
+    let fixtures = common::TestFixtures::new();
+    std::fs::write(
+        paths::global_config_path(&fixtures.tasks_root),
+        "default.project: TEST\nissue.states: [Todo, InProgress, Done]\nissue.types: [Feature]\nissue.priorities: [Medium]\n",
+    )
+    .expect("write config");
+    let mut storage = Storage::new(&fixtures.tasks_root.clone());
+    SprintService::create(&mut storage, Sprint::default(), None).expect("create sprint");
+
+    let task_ids: Vec<String> = (1..=12)
+        .map(|number| {
+            let mut task = task_from_the_sprint(&fixtures, &format!("Task {number}"));
+            task.status = TaskStatus::from(if number == 11 { "InProgress" } else { "Todo" });
+            storage.add(&task, "TEST", None).expect("add task")
+        })
+        .collect();
+    append_sprint_tasks(&mut storage, 1, &task_ids);
+    common::cargo_bin_in(&fixtures).args(["sprint", "start", "1"]).assert().success();
+
+    let review = |format: &str| {
+        let output = common::cargo_bin_in(&fixtures).args(["--format", format, "sprint", "review", "1"]).output().expect("run review");
+        assert!(output.status.success(), "{output:?}");
+        String::from_utf8(output.stdout).expect("utf8")
+    };
+    let expected = [11, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12].map(|number| format!("TEST-{number}"));
+
+    let json: Value = serde_json::from_str(&review("json")).expect("json");
+    let ids: Vec<&str> = json["remaining_tasks"].as_array().expect("remaining_tasks").iter().filter_map(|task| task["id"].as_str()).collect();
+    assert_eq!(ids, expected);
+
+    let text = review("text");
+    let ids: Vec<&str> = text.lines().filter_map(|line| line.strip_prefix("  - TEST-")?.split(':').next()).collect();
+    assert_eq!(ids, expected.each_ref().map(|id| &id["TEST-".len()..]), "{text}");
+}
+
+#[test]
 fn sprint_stats_reports_capacity_and_timeline() {
     let fixtures = common::TestFixtures::new();
 

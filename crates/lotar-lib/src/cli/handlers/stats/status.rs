@@ -145,7 +145,7 @@ pub(crate) fn run_time_in_status(
 
     // For each task file, list commits in window and build status timeline
     // Then compute durations per status on [since, until]
-    let mut results: Vec<serde_json::Value> = Vec::new();
+    let mut results: Vec<(String, i64, Vec<serde_json::Value>)> = Vec::new();
     for (id, file_rel) in task_files.into_iter() {
         let Some(durations) = status_durations(&repo_root, &base, &file_rel, since_dt, until_dt)? else {
             continue;
@@ -155,20 +155,23 @@ pub(crate) fn run_time_in_status(
             continue;
         }
         let (total_seconds, items) = duration_items(durations);
-        results.push(serde_json::json!({
-            "id": id,
-            "total_seconds": total_seconds,
-            "total_hours": (total_seconds as f64)/3600.0,
-            "items": items,
-        }));
+        results.push((id, total_seconds, items));
     }
 
-    // Sort by total seconds desc and limit
-    results.sort_by(|a, b| {
-        let sum = |v: &serde_json::Value| -> i64 { v["items"].as_array().unwrap_or(&Vec::new()).iter().map(|x| x["seconds"].as_i64().unwrap_or(0)).sum() };
-        sum(b).cmp(&sum(a))
-    });
-    let limited: Vec<_> = results.into_iter().take(limit).collect();
+    // Longest total first, equal totals by ticket ID, settled before the limit
+    results.sort_by(|(a_id, a_total, _), (b_id, b_total, _)| b_total.cmp(a_total).then_with(|| crate::storage::compare_task_ids(a_id, b_id)));
+    let limited: Vec<_> = results
+        .into_iter()
+        .take(limit)
+        .map(|(id, total_seconds, items)| {
+            serde_json::json!({
+                "id": id,
+                "total_seconds": total_seconds,
+                "total_hours": (total_seconds as f64)/3600.0,
+                "items": items,
+            })
+        })
+        .collect();
 
     // Render
     match renderer.format {

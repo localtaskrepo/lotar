@@ -593,7 +593,8 @@ mod git_required {
             json["items"].as_array().unwrap().iter().map(|row| fields.iter().map(|field| row[field].as_str().unwrap()).collect::<Vec<_>>().join(" ")).collect();
         assert_eq!(rows, expected, "{args:?}");
         let text = run("text");
-        let lines: Vec<&str> = text.lines().collect();
+        // `time-in-status` indents the statuses under each ticket.
+        let lines: Vec<&str> = text.lines().filter(|line| args[0] != "time-in-status" || !line.starts_with(' ')).collect();
         assert_eq!(lines.len(), expected.len(), "{args:?}: {text}");
         for (line, row) in lines.iter().zip(expected) {
             assert!(row.split(' ').all(|part| line.contains(part)), "{args:?}: {row} in {line}");
@@ -618,6 +619,20 @@ mod git_required {
     #[test]
     fn stats_churn_orders_ties_by_ticket_id_before_the_limit() {
         assert_ticket_ties("churn");
+    }
+
+    #[test]
+    fn stats_time_in_status_orders_ties_by_ticket_id_before_the_limit() {
+        let temp = workspace_with_ties();
+        // Half a day older than the tied tickets, so its total is the longest.
+        write_file(temp.path(), ".tasks/AL/13.yml", "title: Older\nstatus: Todo\npriority: Medium\n");
+        add_and_commit(temp.path(), ".tasks", ("Zoe", "zoe@example.com"), "2025-07-31T22:00:00Z", "add 13");
+        let first = ["AL-13", "AL-1", "AL-2", "AL-3", "AL-4", "AL-5", "AL-6", "AL-7", "AL-8", "AL-9", "AL-10"];
+        for scope in [&["--global"][..], &["--project", "AL"]] {
+            assert_stats_rows(temp.path(), &[&["time-in-status"], scope].concat(), &["id"], &first);
+        }
+        let across = [&first[..], &["AL-11", "AL-12", "BE-1", "CD-1"]].concat();
+        assert_stats_rows(temp.path(), &["time-in-status", "--global"], &["id"], &across);
     }
 
     #[test]

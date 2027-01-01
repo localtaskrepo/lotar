@@ -208,7 +208,7 @@ Notes:
 - Uses commit timestamps and YAML snapshots at each commit to infer status durations. Time still to come is not counted, so `--until today` counts up to now.
 - A ticket changed on two branches that were merged: a status counts from the commit that set it, on either branch, and a commit that changed something else doesn't bring back its branch's old status. From the merge on, the merged version's status counts. `lotar stats status` counts the same way.
 - Tolerates individual snapshot parse failures; durations are accumulated only when status is known.
-- Results are sorted by total seconds descending and limited by `--limit`.
+- The longest total comes first, equal totals by ticket ID (`AL-2` before `AL-10`). The order is settled before `--limit` cuts.
 
 Example JSON output (excerpt):
 ```json

@@ -1,15 +1,17 @@
 title: 'Task panel: switching tickets while an input method is composing puts the old ticket''s description into the new one'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2027-01-01T15:18:09.416556+00:00
-modified: 2027-01-01T18:18:47.214960+00:00
+modified: 2027-01-01T18:35:56.717881+00:00
 effort: 2.21pt
 relationships:
   related:
   - DEV-2556
+  - DEV-2568
+  - DEV-2562
+  - DEV-1523
 comments:
 - date: 2027-01-01T15:31:02.434911+00:00
   author: claude
@@ -81,10 +83,49 @@ comments:
       result: failed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53175675823'
     next: The merge agent takes over in a new session
+- date: 2027-01-01T18:35:00.674503+00:00
+  author: claude
+  text: |-
+    Merged into `main` and pushed: switching tickets in the middle of a word no longer carries the old description over.
+
+    - **Why CI failed before:** not this branch. `main`'s rules copy `a27a23792` broke `dev892_release_merge_done_test`; DEV-2568 (`a4093ab51`) had already fixed it on `main`.
+    - **Done here:** clean rebase onto `a4093ab51`, then a new full CI run, which passed. `main` had not moved since, so it was fast-forwarded.
+    - **Commit:** `55617787f` is the checked `30363fb9b` plus pending ticket files of six tickets, added after the run.
+    - **Trust:** not needed, no rules or agent profiles changed.
+    - **Cleanup:** the temporary branch `merge/DEV-2560` is deleted.
+    - **No follow-up tickets:** the fix and review left no work open.
+  report:
+    commits:
+    - hash: 55617787f
+      what: the fix, its specs and pending ticket files
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53179482240, on 30363fb9b'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53179482240, on 30363fb9b'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53179482240, on 30363fb9b'
+    next: None beyond the usual delivery
+  job: job-20270101T174707.807Z-61
+- date: 2027-01-01T18:35:53.074289+00:00
+  author: automation
+  text: DEV-2560 is on main (`@localtaskrepo/lotar` at `55617787f`, `step lotar` at `55617787f`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 55617787f037356bde0de0ae14debca598abe0b9
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1b998e642cd44bd0d4b6d40bee0552a275b65897ac0634fe59026e71d7f45999
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2fd5d64a5cd0bcb25210d13ccd8c658980cff1c6aecd050ca3f9ba9a099006ea
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6f3dd894758414e2b4851f468af6b52feb6229ecb191c1664f0a3e55e18ffd5e
+releases:
+- 34
 description: |-
   Open a ticket's description for editing, start composing a word with an input method, and have the panel switch to another ticket before the word ends. The form then holds the old ticket's text for the new ticket, and the next save could write it there.
 
@@ -99,6 +140,8 @@ description: |-
 tags:
 - web-ui
 - spare
+custom_fields:
+  provider: claudeAgent
 history:
 - at: 2027-01-01T15:18:17.697260+00:00
   actor: claude
@@ -169,4 +212,58 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6f3dd894758414e2b4851f468af6b52feb6229ecb191c1664f0a3e55e18ffd5e
+- at: 2027-01-01T18:35:00.936521+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2568"]}'
+- at: 2027-01-01T18:35:08.973337+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: web-ui, spare
+    new: web-ui, spare, live-pending
+- at: 2027-01-01T18:35:09.503962+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2562"]}'
+- at: 2027-01-01T18:35:52.593008+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2027-01-01T18:35:52.794464+00:00
+  actor: automation
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2027-01-01T18:35:53.356249+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2027-01-01T18:35:53.857464+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: web-ui, spare, live-pending
+    new: web-ui, spare, live-closing
+- at: 2027-01-01T18:35:54.749565+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2027-01-01T18:35:56.433776+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2027-01-01T18:35:56.717881+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: web-ui, spare, live-closing
+    new: web-ui, spare
 fix_provider: claude

@@ -629,7 +629,8 @@ pub fn summarize_sprint_tasks(
         }
     }
 
-    remaining_tasks.sort_by(|a, b| a.status.to_ascii_lowercase().cmp(&b.status.to_ascii_lowercase()).then(a.id.cmp(&b.id)));
+    remaining_tasks
+        .sort_by(|a, b| a.status.to_ascii_lowercase().cmp(&b.status.to_ascii_lowercase()).then_with(|| crate::storage::compare_task_ids(&a.id, &b.id)));
 
     blocked_tasks.sort_by(|a, b| crate::storage::compare_task_ids(&a.id, &b.id));
 
