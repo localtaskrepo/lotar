@@ -44,7 +44,7 @@ pub fn validate(config: &ResolvedConfig, project: Option<&str>, tasks_root: &Pat
     if let Err(problem) = resolve(text, config, project, tasks_root)
         && !(project.is_none() && works_in_a_project(text, config, tasks_root))
     {
-        let message = format!("'{text}' can't be used, so every waiting ticket is announced: {problem}");
+        let message = format!("'{text}' can't be used, so every ticket that starts waiting is announced: {problem}");
         result.add_error(ValidationError::error(Some(FIELD.to_string()), message));
     }
     result

@@ -15,6 +15,17 @@ pub(super) enum Holder {
     Other,
 }
 
+/// What the `notifications.waiting_filter` in effect says of a ticket.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) enum Verdict {
+    /// There is no filter.
+    Unfiltered,
+    /// The filter can't be used.
+    Unusable,
+    Matches(String),
+    Misses(String),
+}
+
 /// A ticket in a waiting status, as it is now.
 #[derive(Clone, Debug)]
 pub(super) struct Waiting {
@@ -22,9 +33,8 @@ pub(super) struct Waiting {
     pub holder: Holder,
     /// When its newest open question was asked, in microseconds since 1970; 0 without one.
     pub question: i64,
-    /// The `notifications.waiting_filter` in effect, and whether the ticket matches it.
-    pub filter: Option<String>,
-    pub matches: bool,
+    /// `None` when the filter wasn't asked.
+    pub verdict: Option<Verdict>,
 }
 
 /// What was announced of a ticket since it started waiting for the user.
@@ -74,7 +84,7 @@ impl Turns {
     pub(super) fn look<'a>(&mut self, now: &'a [Waiting]) -> Vec<&'a StatusWaitingTicket> {
         let mut turns = BTreeMap::new();
         let mut announce = Vec::new();
-        for Waiting { ticket, holder, question, filter, matches } in now {
+        for Waiting { ticket, holder, question, verdict } in now {
             let id = &ticket.ticket_id;
             let before = self.turn(id, *question);
             let turn = match holder {
@@ -83,15 +93,22 @@ impl Turns {
                 Holder::Me => {
                     let pending = self.is_pending(id, *question);
                     let mut turn = before.unwrap_or_default();
-                    if pending && *matches {
-                        // A new setting announces nothing that waited before it.
-                        let waited = self.waiting.contains(id) && *question <= turn.seen;
-                        if !(waited && turn.filter != *filter) {
-                            announce.push(ticket);
+                    let waited = self.waiting.contains(id) && *question <= turn.seen;
+                    let kept_quiet_by = turn.filter.take();
+                    match verdict.as_ref().filter(|_| pending) {
+                        None => {}
+                        Some(Verdict::Misses(filter)) => turn.filter = Some(filter.clone()),
+                        // Until the filter is repaired, what it kept quiet stays so.
+                        Some(Verdict::Unusable) if waited && kept_quiet_by.is_some() => turn.filter = kept_quiet_by,
+                        Some(verdict) => {
+                            let filter = if let Verdict::Matches(filter) = verdict { Some(filter) } else { None };
+                            // A new setting announces nothing that waited before it.
+                            if !waited || kept_quiet_by.as_ref() == filter {
+                                announce.push(ticket);
+                            }
+                            turn.announced = Some(*question);
                         }
-                        turn.announced = Some(*question);
                     }
-                    turn.filter = filter.clone().filter(|_| pending && !matches);
                     turn.seen = *question;
                     Some(turn)
                 }
@@ -114,7 +131,14 @@ mod tests {
     fn now(holder: Holder, question: i64, filter: Option<&str>, matches: bool) -> Vec<Waiting> {
         let [ticket_id, title, status, since, ticket_url] = ["DEMO-1", "Which?", "NeedsAnswer", "", "/task/DEMO-1"].map(str::to_string);
         let ticket = StatusWaitingTicket { ticket_id, title, status, assignee: None, since, ticket_url };
-        vec![Waiting { ticket, holder, question, filter: filter.map(str::to_string), matches }]
+        let verdict =
+            filter.map_or(Verdict::Unfiltered, |filter| if matches { Verdict::Matches(filter.to_string()) } else { Verdict::Misses(filter.to_string()) });
+        vec![Waiting { ticket, holder, question, verdict: Some(verdict) }]
+    }
+
+    /// While the filter can't be used.
+    fn unusable(holder: Holder, question: i64) -> Vec<Waiting> {
+        now(holder, question, None, true).into_iter().map(|waiting| Waiting { verdict: Some(Verdict::Unusable), ..waiting }).collect()
     }
 
     /// Whether each look in turn announces the ticket, stored and read again in between.
@@ -165,6 +189,29 @@ mod tests {
         // One that doesn't match the new filter yet is announced when it does.
         let other = Some("tag:other");
         assert_eq!(announced(Turns::default(), &[quiet(), now(Me, 5, other, false), now(Me, 5, other, true)]), [false, false, true]);
+    }
+
+    #[test]
+    fn a_quiet_ticket_stays_so_while_the_filter_cannot_be_used() {
+        let quiet = || now(Me, 5, FILTER, false);
+        let matching = || now(Me, 5, FILTER, true);
+        // It matches some time after the repair, or already then; either way once.
+        let looks = [quiet(), unusable(Me, 5), unusable(Me, 5), quiet(), matching(), matching()];
+        assert_eq!(announced(Turns::default(), &looks), [false, false, false, false, true, false]);
+        assert_eq!(announced(Turns::default(), &[quiet(), unusable(Me, 5), matching(), matching()]), [false, false, true, false]);
+        // Repaired to another filter, or removed: a new setting.
+        for filter in [None, Some("tag:other")] {
+            assert_eq!(announced(Turns::default(), &[quiet(), unusable(Me, 5), now(Me, 5, filter, true)]), [false, false, false], "{filter:?}");
+        }
+    }
+
+    #[test]
+    fn what_starts_waiting_while_the_filter_cannot_be_used_is_announced_once() {
+        let looks = [vec![], unusable(Me, 5), unusable(Me, 5), now(Me, 5, FILTER, false), now(Me, 5, FILTER, true)];
+        assert_eq!(announced(Turns::default(), &looks), [false, true, false, false, false]);
+        // A newer question on a quiet ticket.
+        let looks = [now(Me, 5, FILTER, false), unusable(Me, 6), now(Me, 6, FILTER, false), now(Me, 6, FILTER, true)];
+        assert_eq!(announced(Turns::default(), &looks), [false, true, false, false]);
     }
 
     #[test]

@@ -1,0 +1,192 @@
+title: 'Automations page at 390px: a long word in a rule''s text (a URL, a path) makes the page scroll sideways'
+status: InProgress
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2027-01-01T22:30:15.839486+00:00
+modified: 2027-01-01T22:37:51.824695+00:00
+effort: 2.21pt
+relationships:
+  related:
+  - DEV-2572
+comments:
+- date: 2027-01-01T22:36:04.079847+00:00
+  author: claude
+  text: |-
+    Long words in a rule's text should now break on the Automations page. Not live yet, and not yet seen in a browser.
+
+    - **Changed:** `overflow-wrap: anywhere` on the rule's name and sentence and the "Run now" dialog (`AutomationRulesEditor.vue`), the rule dialog's summary line (`AutomationRuleDialog.vue`) and the simulator's results (`AutomationView.vue`). The last three show the same text, so I included them.
+    - **Smoke test:** new in `smoke/tests/ui.phone-layout.smoke.spec.ts`, covering all four places at 390 px. It has never run past the browser launch, so neither its failure before the fix nor its pass after it is shown.
+    - **What is refused:** `npm run test:smoke:quick -- smoke/tests/ui.phone-layout.smoke.spec.ts -t "long word"` stops with `sandbox-exec: sandbox_apply: Operation not permitted`. The smoke test and the screenshots need this.
+    - **Overlap with main:** none; `git merge-tree` is clean. DEV-2572 doesn't touch these files.
+    - The work is uncommitted in the worktree; lotar commits it when this job ends.
+  report:
+    checks:
+    - command: npm run lint
+      result: failed
+      reason: only zizmor in lint:workflows, the sandbox refuses uv's cache (~/.cache/uv); every other lint step passed
+    - command: npm run test:ui -- AutomationRulesEditor.spec.ts AutomationView.spec.ts
+      result: passed
+    - command: npm run test:smoke:quick -- smoke/tests/ui.phone-layout.smoke.spec.ts -t 'long word'
+      result: not_run
+      reason: no browser starts in the sandbox
+    - command: npm run test:changed
+      result: not_run
+      reason: its smoke specs need a browser
+    next: 'On the normal instance: run the new smoke test without and with the fix, npm run test:changed, and attach the before/after screenshots (rules, run preview, rule dialog, simulator; light and dark; 1920, 1440, 390)'
+  job: job-20270101T223116.053Z-10
+- date: 2027-01-01T22:36:04.079848+00:00
+  author: claude
+  text: |-
+    DEV-2576: the fix is written, but its smoke test and screenshots need a browser, which this sandbox refuses. Run the rest on the normal instance?
+
+    Options:
+    - normal-instance: Run it on the normal instance (recommended)
+    - stop: Leave it for now
+  question:
+    options:
+    - key: normal-instance
+      label: Run it on the normal instance
+    - key: stop
+      label: Leave it for now
+    recommended: normal-instance
+  job: job-20270101T223116.053Z-10
+- date: 2027-01-01T22:37:14.260656+00:00
+  author: triage
+  text: |-
+    Answer: normal-instance (Run it on the normal instance)
+
+    Yes, run it on the normal instance. Refused: `npm run test:smoke:quick -- smoke/tests/ui.phone-layout.smoke.spec.ts -t "long word"` (`sandbox-exec: sandbox_apply: Operation not permitted`). The Done when needs it: the smoke test that fails before the fix, and the before/after screenshots. The fix is in `7f1efaa9d`, not on main. Kind sandbox, owner 2026-12-30, STD-1667 (`docs/decisions/2026-12-30-triage-normal-instance.md` in standards). To undo: revert this ticket's commit.
+  answer:
+    to: 2027-01-01T22:36:04.079848+00:00
+    choice:
+    - normal-instance
+    note: 'Yes, run it on the normal instance. Refused: `npm run test:smoke:quick -- smoke/tests/ui.phone-layout.smoke.spec.ts -t "long word"` (`sandbox-exec: sandbox_apply: Operation not permitted`). The Done when needs it: the smoke test that fails before the fix, and the before/after screenshots. The fix is in `7f1efaa9d`, not on main. Kind sandbox, owner 2026-12-30, STD-1667 (`docs/decisions/2026-12-30-triage-normal-instance.md` in standards). To undo: revert this ticket''s commit.'
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae9db3244f759e45a0ff89ecaa5fb0614e67814329352339c61abffd166068215
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A88bfb9a8a9f91fe6850a6d0ec3a439fe106509c1fb8db899d1b75e510a8bc058
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7fe0f27511417251242197473ac39457517913dbbce082f7cfa70f2733fea864
+description: |-
+  Found in the review of DEV-2572; not caused by it.
+
+  A rule whose text holds a long run without spaces, such as a URL in `comment` or a path in `run`, runs past its card on a phone. The whole page then scrolls sideways.
+
+  - Measured at 390 px with an 87-character word in `comment`: `document.scrollingElement.scrollWidth` is 520. The same with `notify`.
+  - The sentence is drawn in `view/components/AutomationRulesEditor.vue`; it needs to break long words (`overflow-wrap: anywhere`, `min-width: 0` on its column).
+
+  ## Done when
+
+  - [ ] At 390 px the page is 390 px wide with such a rule (smoke test that fails before the fix).
+  - [ ] Before and after screenshots.
+
+  - [ ] The same long word stays inside the "Run now" preview, the rule dialog's summary line and the simulator's result at 390 px (same smoke test).
+tags:
+- automations-page
+- spare
+- ui
+custom_fields:
+  provider: claudeAgent
+history:
+- at: 2027-01-01T22:30:19.538104+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.21pt
+- at: 2027-01-01T22:31:14.494348+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: automations-page
+    new: automations-page, spare
+- at: 2027-01-01T22:31:15.182990+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2027-01-01T22:31:35.338265+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2027-01-01T22:31:36.979832+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae9db3244f759e45a0ff89ecaa5fb0614e67814329352339c61abffd166068215
+- at: 2027-01-01T22:36:03.239731+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +2 -0 lines
+  - field: tags
+    old: automations-page, spare
+    new: automations-page, spare, ui
+- at: 2027-01-01T22:36:03.741314+00:00
+  actor: claude
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2027-01-01T22:36:34.967824+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2027-01-01T22:36:36.299283+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: automations-page, spare, ui
+    new: automations-page, spare, ui, triage-start
+- at: 2027-01-01T22:36:37.186831+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@triage'
+  - field: tags
+    old: automations-page, spare, ui, triage-start
+    new: automations-page, spare, ui
+- at: 2027-01-01T22:36:55.606754+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: automations-page, spare, ui
+    new: automations-page, spare, ui, triaged
+- at: 2027-01-01T22:37:00.028062+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A88bfb9a8a9f91fe6850a6d0ec3a439fe106509c1fb8db899d1b75e510a8bc058
+- at: 2027-01-01T22:37:27.215177+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Todo
+  - field: assignee
+    old: '@triage'
+    new: '@fix'
+- at: 2027-01-01T22:37:30.447368+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: automations-page, spare, ui, triaged
+    new: automations-page, spare, ui
+- at: 2027-01-01T22:37:49.380900+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2027-01-01T22:37:51.824695+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7fe0f27511417251242197473ac39457517913dbbce082f7cfa70f2733fea864
+fix_provider: claude

@@ -344,7 +344,7 @@ fn a_waiting_ticket_is_announced_when_it_matches_the_filter_once_per_question() 
     assert!(serve.stop().success());
 }
 
-/// DEV-2571: a filter that can't be used keeps nothing quiet, and the server's log says so.
+/// DEV-2571: a filter that can't be used keeps nothing new quiet, and the server's log says so.
 #[test]
 fn a_filter_that_cannot_be_used_announces_every_waiting_ticket_and_is_logged() {
     let fixture = Fixture::new();
@@ -361,6 +361,38 @@ fn a_filter_that_cannot_be_used_announces_every_waiting_ticket_and_is_logged() {
     assert!(serve.stop().success());
     let log = serve.stderr_snapshot();
     assert_eq!(log.matches("notifications.waiting_filter 'tagg:triaged' can't be used in DEMO").count(), 1, "{log}");
+}
+
+/// DEV-2574: a ticket the filter kept quiet is still announced once it matches, after a typo in the filter was fixed.
+#[test]
+fn a_ticket_kept_quiet_outlasts_a_filter_that_cannot_be_used() {
+    let fixture = Fixture::new();
+    let config =
+        |filter: &str| std::fs::write(fixture.repo.join(".tasks/config.yml"), format!("{CONFIG}notifications:\n  waiting_filter: '{filter}'\n")).unwrap();
+    config("tag:triaged");
+    fixture.write(1, "Which colour?", "Todo", "ada");
+    let mut serve = fixture.serve();
+    subscribe(&serve, &fixture.service.device("phone"));
+    let write = |number: u32, tag: &str| write_question(&fixture.repo.join(format!(".tasks/DEMO/{number}.yml")), "Which colour?", "ada", tag, "");
+    let announces = |number: u32| assert_eq!(fixture.service.next().message["url"], format!("/task/DEMO-{number}"));
+
+    write(1, "");
+    write(2, "triaged");
+    announces(2);
+    // What starts waiting while the filter can't be used is announced, what was quiet is not.
+    config("tagg:triaged");
+    write(3, "");
+    announces(3);
+    config("tag:triaged");
+    write(4, "triaged");
+    announces(4);
+    write(1, "triaged");
+    announces(1);
+    // Once: the tag on the ticket announced meanwhile sends nothing before the next one.
+    write(3, "triaged");
+    write(5, "triaged");
+    announces(5);
+    assert!(serve.stop().success());
 }
 
 /// DEV-2571: `config validate` and `verify` report it, in the configuration that holds it.

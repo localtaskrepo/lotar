@@ -1,7 +1,7 @@
 //! The tasks folders a server serves, and what the notifications read from them.
 
 use super::notice::{Seen, Ticket};
-use super::turns::{Holder, Waiting};
+use super::turns::{Holder, Verdict, Waiting};
 use crate::config::resolution::config_for_project;
 use crate::routes::hub::Hub;
 use crate::services::status_feed::{TicketInWaiting, tickets_in_waiting};
@@ -59,13 +59,12 @@ impl Served {
         let waiting = tickets.into_iter().map(|found| {
             let question = found.asked.map_or(0, jiff::Timestamp::as_microsecond);
             let holder = holder(&found);
-            let (filter, matches) = if holder == Holder::Me && pending(&found.ticket.ticket_id, question) {
+            let asked = holder == Holder::Me && pending(&found.ticket.ticket_id, question);
+            let verdict = asked.then(|| {
                 let filter = filters.entry((found.folder.clone(), found.project.clone())).or_insert_with(|| Filter::read(&found));
-                (filter.as_ref().map(|filter| filter.text.clone()), filter.as_ref().is_none_or(|filter| filter.ids.contains(&found.ticket.ticket_id)))
-            } else {
-                (None, false)
-            };
-            Waiting { ticket: found.ticket, holder, question, filter, matches }
+                filter.verdict(&found.ticket.ticket_id)
+            });
+            Waiting { ticket: found.ticket, holder, question, verdict }
         });
         Some(waiting.collect())
     }
@@ -109,30 +108,47 @@ fn holder(found: &TicketInWaiting) -> Holder {
     }
 }
 
-/// A project's `notifications.waiting_filter` and the tickets that match it.
-struct Filter {
-    text: String,
-    ids: BTreeSet<String>,
+/// A project's `notifications.waiting_filter`.
+enum Filter {
+    Unset,
+    /// The server says why.
+    Unusable,
+    /// With the tickets that match it.
+    Query {
+        text: String,
+        ids: BTreeSet<String>,
+    },
 }
 
 impl Filter {
-    /// `None` without a filter, and for one that can't be used: then every waiting ticket is announced, and the server
-    /// says why.
-    fn read(found: &TicketInWaiting) -> Option<Self> {
-        let config = config_for_project(&found.project_root, Some(&found.project)).ok()?;
-        let text = waiting_filter::configured(&config)?;
+    fn read(found: &TicketInWaiting) -> Self {
+        let Ok(config) = config_for_project(&found.project_root, Some(&found.project)) else {
+            return Self::Unusable;
+        };
+        let Some(text) = waiting_filter::configured(&config) else {
+            return Self::Unset;
+        };
         match waiting_filter::resolve(text, &config, Some(&found.project), &found.project_root) {
             Ok(query) => {
                 let tasks = task_list::run_shared(&Storage::open_read_only(&found.folder), &query, jiff::Timestamp::now());
-                Some(Self { text: text.to_string(), ids: tasks.into_iter().map(|(id, _)| id).collect() })
+                Self::Query { text: text.to_string(), ids: tasks.into_iter().map(|(id, _)| id).collect() }
             }
             Err(problem) => {
                 warn_once(&format!(
-                    "notifications.waiting_filter '{text}' can't be used in {}, so every waiting ticket there is announced: {problem}",
+                    "notifications.waiting_filter '{text}' can't be used in {}, so every ticket that starts waiting there is announced: {problem}",
                     found.project
                 ));
-                None
+                Self::Unusable
             }
+        }
+    }
+
+    fn verdict(&self, id: &str) -> Verdict {
+        match self {
+            Self::Unset => Verdict::Unfiltered,
+            Self::Unusable => Verdict::Unusable,
+            Self::Query { text, ids } if ids.contains(id) => Verdict::Matches(text.clone()),
+            Self::Query { text, .. } => Verdict::Misses(text.clone()),
         }
     }
 }

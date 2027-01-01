@@ -418,7 +418,7 @@ lotar config set notifications.waiting_filter '' --project=ENG
 - A project's filter replaces the global one; clearing it inherits the global one again. To announce every waiting ticket of a project despite a global filter, use `has:waiting`, which they all match.
 - A ticket is announced once for a question. It is announced again when it left the waiting status or went to another person and then waits for you again, or when a newer [question](./comment.md#questions-and-answers) is open. Handing it to an agent profile, or clearing the assignee, and giving it back in a waiting status isn't a new question.
 - A changed filter announces nothing that waits and matches at that moment; a ticket that matches it later is announced.
-- A filter that can't be used (an unknown `key:`, a filter without a value, a status the project doesn't have) keeps nothing quiet: every waiting ticket is announced, the server's log says why, and `lotar config validate` and `lotar verify` report it as an error.
+- A filter that can't be used (an unknown `key:`, a filter without a value, a status the project doesn't have) keeps nothing new quiet: every ticket that starts waiting for you, or gets a newer question, is announced, the server's log says why, and `lotar config validate` and `lotar verify` report it as an error. A ticket that the filter kept quiet before stays quiet, and is announced once it matches the repaired filter. If you repair it to another query than before, that is a changed filter, as above.
 - `project:` in the filter takes a project of the same tasks folder. On a [hub](./serve.md#hub) each folder uses its own configuration.
 
 ## Status Roles

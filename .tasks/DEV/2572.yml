@@ -1,17 +1,18 @@
 title: Automation rules can send a notification (action notify)
-status: Reviewing
+status: Merging
 priority: High
 type: Feature
 reporter: claude
-assignee: '@review-critical'
+assignee: '@merge'
 created: 2027-01-01T21:11:13.619459+00:00
-modified: 2027-01-01T22:25:33.838390+00:00
+modified: 2027-01-01T22:30:34.766533+00:00
 relationships:
   depends_on:
   - DEV-2571
   related:
   - DEV-2529
   - DEV-2574
+  - DEV-2576
 comments:
 - date: 2027-01-01T22:16:18.984214+00:00
   author: claude
@@ -70,6 +71,40 @@ comments:
   author: automation
   text: 'Screenshot check passed: 32 shots, 4 views; the review starts (STD-1041)'
   job: job-20270101T222514.756Z-20
+- date: 2027-01-01T22:30:25.978514+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    Rules can send a notification as the ticket asks; nothing stops the merge.
+
+    - **Read:** the whole diff of `981d65f9c`, the ticket, DEV-2571 and DEV-2574, and the code around it (`push/mod.rs`, `notice.rs`, the rule actions).
+    - **Done when:** all four points hold. Tests cover sound, silent and off, a change by the CLI while the server runs, and the five-minute limit. No `lotar notify` command and no MCP tool were added.
+    - **Trust:** correct without `lotar trust`. The action only writes to the state of a server that serves that folder.
+    - **In the app:** new row at 1920, 1440 and 390 px, light and dark. It starts on Sound, and Silent is still set after a reload. `config validate` and `automation simulate` know the action.
+    - **Screenshots on the ticket:** complete, no visible problem.
+    - **Merging:** no conflict with `main` or with `agent/DEV-2574`.
+    - **No test, as the fix comment says:** the server now looks for messages of other processes by the clock. I read that loop and found no fault.
+
+    **Filed:** [DEV-2576](https://lotar.pyxzl.net/task/DEV-2576) (Low): on a phone, a long word in a rule's text makes the Automations page scroll sideways. A `comment` action does it too, so this branch didn't cause it.
+  report:
+    checks:
+    - command: npm run lint (its parts run separately)
+      result: passed
+    - command: cargo nextest run (push, dev2382, dev2515, automation_validation; 181 tests)
+      result: passed
+    - command: npm run test:ui -- NotificationsCard automationRules
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    - command: push to a real phone
+      result: not_run
+      reason: the tests use a local stand-in
+    next: merge
+  job: job-20270101T222527.911Z-21
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad57456b022cd6d7c2dc15f1250483eb50adba4b3c2ecd062b308ba6889a68e03
 - attachment: automation-after-dark-1440.2df396f7ef7808329ac725831713f97e.png
@@ -245,4 +280,27 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aefb00cf726b2292a1e1e91dc30d6636f586a346cc0426698fa2a8c206a4f57e4
+- at: 2027-01-01T22:30:16.955798+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2576"]}'
+- at: 2027-01-01T22:30:33.892272+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, review-passed
+- at: 2027-01-01T22:30:34.766533+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-critical'
+    new: '@merge'
+  - field: tags
+    old: ui, spare, review-passed
+    new: ui, spare
 fix_provider: claude

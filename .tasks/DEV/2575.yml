@@ -1,14 +1,15 @@
 title: Status feed doesn't say which agent hosts are only switched on when needed, so one that is off counts as a problem
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2027-01-01T21:56:19.559567+00:00
-modified: 2027-01-01T22:29:55.767045+00:00
+modified: 2027-01-01T22:31:36.027727+00:00
 relationships:
   related:
   - DEV-2571
+  - DEV-2573
+  - DEV-1523
 comments:
 - date: 2027-01-01T22:03:46.756071+00:00
   author: claude
@@ -96,6 +97,16 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53206913859'
+- date: 2027-01-01T22:31:30.296299+00:00
+  author: automation
+  text: DEV-2575 is on main (`@localtaskrepo/lotar` at `649421d3d`, `step lotar` at `b51dca22f`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 649421d3d26269fdbedd8c575af793ef76576cea
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A91dc3b03b81e2fcc9ce526e8bcf073246f683ff9d4288d0c750edab559cb5925
 - attachment: agents-after-dark-1440.ab6cfe35752dd2fc14a9f97ab3405689.png
@@ -111,6 +122,8 @@ references:
 - attachment: agents-before-light-1920.2dc90c0fe8d9162b194a815f1da8550e.png
 - attachment: agents-before-light-390.3e27d510006e9f1151f3786279f262f0.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad75a054479a2c2617e6e4c163d16ae8b51c5db832d0f87a7834a55bf8ac984be
+releases:
+- 34
 description: |-
   An agent host with a `wake` command is switched on only when its capacity is needed, so being off is normal. The status feed (`GET /api/status`) doesn't say which hosts those are, so nothing that reads it can tell such a host from one that is meant to stay on. Found in staff's STAF-404, which waits for this.
 
@@ -136,7 +149,6 @@ tags:
 - agent
 - ui
 - spare
-- live-pending
 custom_fields:
   provider: claudeAgent
 history:
@@ -226,4 +238,42 @@ history:
   - field: tags
     old: agent, ui, spare
     new: agent, ui, spare, live-pending
+- at: 2027-01-01T22:31:15.053947+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2573"]}'
+- at: 2027-01-01T22:31:29.920455+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2027-01-01T22:31:30.666329+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2027-01-01T22:31:31.226668+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agent, ui, spare, live-pending
+    new: agent, ui, spare, live-closing
+- at: 2027-01-01T22:31:32.091920+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2027-01-01T22:31:35.696293+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2027-01-01T22:31:36.027727+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agent, ui, spare, live-closing
+    new: agent, ui, spare
 fix_provider: claude
