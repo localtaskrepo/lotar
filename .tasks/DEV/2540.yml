@@ -1,0 +1,57 @@
+title: 'lotar task edit --untag übung leaves the tag Übung: letter case is ignored only for A to Z'
+status: InProgress
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2027-01-01T09:04:58.036871+00:00
+modified: 2027-01-01T09:05:48.203494+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2534
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5bbc6aa2df1c9db274704c22e184e30deeeb44bae0bfc4087c7c94faaf75aa32
+description: |-
+  `lotar task edit <ID> --untag übung` leaves the tag `Übung` and says "Nothing changed", while `--untag PLAIN` removes `plain`.
+
+  Reproduced in a scratch project with `0.18.0-next.134`, a ticket with tags `Übung` and `plain` (review of DEV-2534).
+
+  Cause: `eq_ignore_ascii_case` in `edit_tags` and `change_tags` (`crates/lotar-tasks/src/services/task_edit.rs`). Automation rules use `eq_letters` from DEV-2534 on; reuse it here.
+
+  By reading, not reproduced: the same comparison of tags in `task_service.rs` (the tag from the path on a new ticket) and `config/validation/validator.rs` (`tags.values`).
+
+  ## Done when
+  - [ ] A failing test first, then `--untag übung` removes `Übung`, and `--untag ubung` doesn't.
+  - [ ] The two places found by reading are checked, and changed if they have the same bug.
+tags:
+- cli
+- spare
+history:
+- at: 2027-01-01T09:04:59.572300+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2027-01-01T09:05:21.953604+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli
+    new: cli, spare
+- at: 2027-01-01T09:05:22.210439+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2027-01-01T09:05:46.855595+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2027-01-01T09:05:48.203494+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5bbc6aa2df1c9db274704c22e184e30deeeb44bae0bfc4087c7c94faaf75aa32

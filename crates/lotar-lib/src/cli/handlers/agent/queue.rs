@@ -87,7 +87,17 @@ impl AgentHandler {
 
     /// `lotar agent usage` (DEV-1293): the usage history summed like `GET /api/agent-usage`.
     pub(super) fn usage(args: AgentUsageArgs, project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> LoTaRResult<()> {
-        use crate::services::agent_usage_history::{UsageQuery, ticket_and_earlier_ids, usage_report};
+        use crate::services::agent_usage_history::{UsageQuery, records_in, ticket_and_earlier_ids, usage_report};
+        // A project whose folder is gone still has its jobs in the history (DEV-2535).
+        let in_history = |name: &str| records_in(&resolver.path).iter().any(|job| job.project.as_deref().is_some_and(|own| own.eq_ignore_ascii_case(name)));
+        let project = project
+            .map(|name| {
+                let name = name.trim();
+                crate::utils::project::existing_project(name, &resolver.path)
+                    .or_else(|unknown| if in_history(name) { Ok(name.to_string()) } else { Err(unknown) })
+            })
+            .transpose()?;
+        let project = project.as_deref();
         let mut query = UsageQuery::parse(Some(&args.by), args.split.as_deref(), project, args.since.as_deref(), args.until.as_deref())?;
         if let Some(ticket) = args.ticket {
             query.tickets = ticket_and_earlier_ids(&resolver.path, &resolve_number(ticket, project, resolver)?);

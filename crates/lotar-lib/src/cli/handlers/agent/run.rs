@@ -351,15 +351,20 @@ impl AgentHandler {
     }
 
     pub(super) fn list_jobs(args: &AgentListJobsArgs, project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> LoTaRResult<()> {
+        // A full ticket ID names its project itself: `--project` only completes a number (DEV-2535).
+        let project = project.filter(|_| args.ticket.as_deref().is_none_or(|raw| crate::storage::identity::is_bare_number(raw.trim())));
+        let project = project.map(|name| crate::utils::project::existing_project(name, &resolver.path)).transpose()?;
         // A ticket of another registered repo: everything below reads that repo's folder (DEV-1729).
         let target = args.ticket.as_deref().map(|raw| ReadTarget::find_unambiguous(raw.trim(), resolver)).transpose()?;
         let resolver = target.as_ref().map_or(resolver, |target| &target.resolver);
-        let ticket = target.as_ref().map(|target| resolve_ticket(&target.id, project, resolver)).transpose()?;
+        let ticket = target.as_ref().map(|target| resolve_ticket(&target.id, project.as_deref(), resolver)).transpose()?;
         if let Some(target) = &target {
             target.announce(renderer);
         }
         // The ticket's current and earlier IDs (DEV-183).
         let ticket_ids = ticket.as_deref().map(|id| crate::services::agent_usage_history::ticket_and_earlier_ids(&resolver.path, id));
+        // The project limits the list only without a ticket, whose jobs may be under an earlier ID in another project.
+        let only_project = project.as_deref().filter(|_| ticket.is_none());
         // New jobs that wait for memory (DEV-623) or disk space (DEV-837) have no log yet.
         let memory_hold = crate::services::memory_gate::status(&resolver.path).hold;
         let hold_json = memory_hold.as_ref().map(crate::services::memory_gate::MemoryHold::to_json);
@@ -409,13 +414,16 @@ impl AgentHandler {
         // Every job that matches, those over the limit too.
         let mut matching = 0;
         for (job_id, logs_dir) in job_ids.iter().rev() {
-            // Without a ticket to match, a job over the limit counts unread.
-            if ticket_ids.is_none() && jobs.len() >= args.limit {
+            // Without a ticket or project to match, a job over the limit counts unread.
+            if ticket_ids.is_none() && only_project.is_none() && jobs.len() >= args.limit {
                 matching += 1;
                 continue;
             }
             let Ok(Some(header)) = AgentLogService::load_header(workspace_root, logs_dir, job_id) else { continue };
             if ticket_ids.as_ref().is_some_and(|ids| !ids.iter().any(|id| crate::storage::identity::aliases_match(id, &header.ticket_id))) {
+                continue;
+            }
+            if only_project.is_some_and(|prefix| !crate::storage::TaskId::parse(&header.ticket_id).is_ok_and(|id| id.project.eq_ignore_ascii_case(prefix))) {
                 continue;
             }
             matching += 1;
@@ -453,6 +461,11 @@ impl AgentHandler {
             return Ok(());
         }
 
+        if let Some(prefix) = only_project.filter(|_| matching == 0) {
+            renderer.emit_notice(format_args!("No job logs found for project {prefix}."));
+            return Ok(());
+        }
+
         renderer.emit_raw_stdout(format_args!("job_id\tticket\tstatus\trunner"));
         for job in &jobs {
             renderer.emit_raw_stdout(format_args!(
@@ -469,9 +482,10 @@ impl AgentHandler {
         // On stderr, so it also shows when the list is piped into `grep` (DEV-1544).
         if matching > jobs.len() {
             let shown = jobs.len();
-            renderer.emit_raw_stderr(match &ticket {
-                Some(ticket) => format!("Showing the newest {shown} of {matching} jobs (--ticket {ticket}). -n <LIMIT> lists more."),
-                None => format!("Showing the newest {shown} of {matching} jobs. -n <LIMIT> lists more, --ticket <ID> one ticket's jobs."),
+            renderer.emit_raw_stderr(match (&ticket, only_project) {
+                (Some(ticket), _) => format!("Showing the newest {shown} of {matching} jobs (--ticket {ticket}). -n <LIMIT> lists more."),
+                (None, Some(prefix)) => format!("Showing the newest {shown} of {matching} jobs (--project {prefix}). -n <LIMIT> lists more."),
+                (None, None) => format!("Showing the newest {shown} of {matching} jobs. -n <LIMIT> lists more, --ticket <ID> one ticket's jobs."),
             });
         }
         Ok(())

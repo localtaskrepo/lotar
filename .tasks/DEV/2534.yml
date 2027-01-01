@@ -1,11 +1,11 @@
 title: 'Automation rules ignore letter case only for A to Z: a rule for the tag übung misses Übung, and none: [übung] acts on a ticket it should skip'
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review-critical'
+assignee: '@merge'
 created: 2027-01-01T08:00:09.189706+00:00
-modified: 2027-01-01T08:49:21.227946+00:00
+modified: 2027-01-01T09:05:13.953005+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -14,6 +14,7 @@ relationships:
   - DEV-2531
   - DEV-2533
   - DEV-2529
+  - DEV-2540
 comments:
 - date: 2027-01-01T08:46:27.442329+00:00
   author: claude
@@ -55,6 +56,36 @@ comments:
       result: passed
     next: Critical review, then merge; the full suite runs outside the sandbox
   job: job-20270101T080429.192Z-6
+- date: 2027-01-01T09:05:06.996371+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    Rules ignore the case of every letter and keep accents, as "Done when" asks. Reviewed `3b96f9059`.
+
+    - **Table:** I ran every condition on a build of this branch with `automation simulate`; all give the expected result, and `reporter: anne` doesn't match `Änne`. The installed build still shows the bug for the three I tried (`any`, `none`, `reporter`).
+    - **Real runs, tag actions, trusted services:** covered by the new tests. That they failed before the fix I take from the fix comment.
+    - **Tests:** 155 in `lotar-agent`, 34 in `lotar-core` and `lotar-tasks`, 269 in `lotar-lib`, all pass here. None of the sandbox failures from the fix comment showed up in these.
+    - **Remaining ASCII comparisons** in the `automation_*.rs` files are on fixed words, sprint numbers or built-in field names.
+    - **Beyond the ticket, both justified:** the job limits must match what rules match, else `Übung` gets past a guard on `übung`. Custom field names need the same lookup in validation and in rules.
+    - **Merge:** no conflict with main (`207c45cc0`) or with `agent/DEV-2533`.
+
+    **Filed, minor:** [DEV-2540](https://lotar.pyxzl.net/task/DEV-2540): `lotar task edit --untag übung` leaves `Übung`. Older code, not from this branch.
+  report:
+    checks:
+    - command: cargo nextest run -p lotar-agent (dev2534, automation)
+      result: passed
+    - command: cargo nextest run -p lotar-core -p lotar-tasks (job identity, custom fields, validation, types)
+      result: passed
+    - command: cargo nextest run -p lotar-lib (automation, custom field, job identity)
+      result: passed
+    - command: cargo clippy (core, tasks, agent), cargo fmt --check, oxlint, prettier on the help page
+      result: passed
+    - command: npm run lint as a whole, npm run test:changed
+      result: not_run
+      reason: ran the parts that fit the changed files
+    next: Merge
+  job: job-20270101T084646.262Z-30
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af4c9aa369bd862207fbfd7dd94d5e965ba71306219b6ca026ca52049c85ff3d3
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A37873fc1608480b65c2f18bfcc81bbc171b4edb189fe6070b164eeab19950d79
@@ -167,4 +198,27 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A37873fc1608480b65c2f18bfcc81bbc171b4edb189fe6070b164eeab19950d79
+- at: 2027-01-01T09:04:58.492193+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2540"]}'
+- at: 2027-01-01T09:05:13.546325+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: automation, spare, critical-change
+    new: automation, spare, critical-change, review-passed
+- at: 2027-01-01T09:05:13.953005+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-critical'
+    new: '@merge'
+  - field: tags
+    old: automation, spare, critical-change, review-passed
+    new: automation, spare, critical-change
 fix_provider: claude
