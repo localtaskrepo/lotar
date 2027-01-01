@@ -31,14 +31,11 @@ export function useTaskDescriptionEditor(options: {
     const descriptionFocusoutTick = ref(0)
 
     const pastePositions = trackPastePositions()
+    // Typing is followed edit by edit in onDescriptionInput. What code changes counts only as the
+    // tick's result: a save response resets the form and puts unsaved text back.
     watch(
         () => form.description || '',
-        (text, before) => {
-            const textarea = descriptionTextarea.value
-            pastePositions.textChanged(before, text, textarea?.value === text ? textarea.selectionEnd : null)
-        },
-        // Each edit on its own, while the text cursor still shows where it was.
-        { flush: 'sync' },
+        (text) => pastePositions.textChanged(text, null),
     )
 
     /** New text in the field moves the cursor to its end: put it back where the user has it. */
@@ -97,9 +94,8 @@ export function useTaskDescriptionEditor(options: {
         const snippet = stored
             .map((path) => `${isImage(path) ? '!' : ''}[${attachmentDisplayName(path)}](attachment:${path})`)
             .join('\n')
-        const replaced = pastePositions.insert(form.description || '', position, snippet, (text) => {
-            form.description = text
-        })
+        const replaced = pastePositions.insert(form.description || '', position, snippet)
+        form.description = replaced.text
         keepCursor(replaced, snippet.length)
         onDescriptionInput()
         // The editor may have closed while the upload ran; save in that case. The panel ignores
@@ -140,6 +136,10 @@ export function useTaskDescriptionEditor(options: {
     }
 
     function onDescriptionInput() {
+        const textarea = descriptionTextarea.value
+        const text = form.description || ''
+        // Each edit on its own, while the text cursor still shows where it was.
+        if (textarea?.value === text) pastePositions.textChanged(text, textarea.selectionEnd)
         void nextTick(() => autosizeDescriptionTextarea())
     }
 

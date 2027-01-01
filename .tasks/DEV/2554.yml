@@ -1,0 +1,316 @@
+title: 'Task panel: text typed while a pasted screenshot uploads is lost or split by its link'
+status: Merging
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2027-01-01T13:54:12.949529+00:00
+modified: 2027-01-01T14:32:12.270482+00:00
+effort: 2.19pt
+relationships:
+  blocks:
+  - DEV-2556
+  related:
+  - DEV-995
+  - DEV-2553
+  - DEV-2556
+comments:
+- date: 2027-01-01T14:20:06.085470+00:00
+  author: claude
+  text: |-
+    Text typed while a pasted screenshot uploads now stays, and the link lands where you pasted.
+
+    - **Place:** the paste position moves with each edit made during the upload (`view/composables/task-panel/pastePositions.ts`, used by `useTaskDescriptionEditor.ts`).
+    - **Selection at the paste:** the link replaces it, as before. If you changed the selected text meanwhile, your text stays and the link goes in front of it.
+    - **Word finished meanwhile:** `scr` pasted, then `een` typed gives `screen[link]`, not a split word.
+    - **Two pastes at one place:** the links keep the paste order, whichever upload ends first.
+    - **Cursor:** it stays where you are typing; before, it jumped to the end when the link arrived.
+    - **Second bug fixed:** when the editor had closed during the upload, the link could show but not be saved. The panel ignores saves until the tick after it takes in the upload's answer; the link's save now waits for that.
+    - **Evidence:** 12 new specs in `TaskPanel.attachFiles.spec.ts` hold the upload open, with both rows of the table. Against the old code 9 fail; now all pass.
+    - **Not checked in a real browser:** the specs run in jsdom. Not covered: a link that arrives while an input method (Japanese, Chinese, accents) is still composing a character.
+    - No `ui` tag or screenshots: no component or style changed. No overlap with `main`. LoTaR makes the commit when this job ends.
+  report:
+    checks:
+    - command: npm run lint:frontend, lint:js, fmt:js:check, lint:backend, lint:fmt, lint:gates, actionlint
+      result: passed
+    - command: zizmor (lint:workflows)
+      result: not_run
+      reason: sandbox refuses the uv cache; no workflow changed
+    - command: test:changed UI specs (31 files, 332 tests)
+      result: passed
+    - command: perf.budgets.smoke.spec.ts
+      result: not_run
+      reason: no browser starts in the sandbox
+    next: Review
+  job: job-20270101T135531.487Z-3
+- date: 2027-01-01T14:25:57.370795+00:00
+  author: claude
+  text: |-
+    Review: blocking
+
+    When another field's save is answered during the upload, the link now lands in the wrong place. On `main` it lands right.
+
+    **Finding: paste position lost on a save response**
+    - **Where:** the `flush: 'sync'` watcher in `view/composables/task-panel/useTaskDescriptionEditor.ts:34-42`, with `textChanged` in `pastePositions.ts`.
+    - **Steps:** change the title, go to the description `foo`, type ` bar baz`, paste. The title's save is answered, then the upload ends. Nothing is typed after the paste.
+
+    | At the paste | `main` | This branch |
+    | --- | --- | --- |
+    | Cursor at the end | `foo bar baz[link]` | `foo[link] bar baz` |
+    | `bar` selected | `foo [link] baz` | `foo[link] bar baz` |
+
+    - **Cause:** `applyServerTask` (`useTaskPanelPersistence.ts:346`) sets the form to the server's text, then puts the unsaved text back. The watcher takes both steps for edits by the user: the first pulls the position back to the end of `foo`, the second leaves it there.
+    - **Why it blocks:** it breaks "the link lands where the paste happened" and "without typing, the result is as today". A slow server makes it likelier, as with the original bug.
+    - **Fix:** don't count that reset and restore as edits. For example, leave unsaved fields out of the reset, or keep the positions when the text ends up the same. Add a spec that holds a title save and the upload open, for both rows.
+
+    **What holds**
+    - Both rows of the ticket's table are fixed. The 12 new specs pass; 9 of them fail with the old `useTaskDescriptionEditor.ts`, as claimed.
+    - Ticket switch (DEV-995), failed uploads, saving after the editor closed: covered by specs. The code for staged files is unchanged.
+    - `perf.budgets`, which the fix agent couldn't run, passes here.
+    - The steps above ran in jsdom with a throwaway spec, not in a real browser.
+
+    **Minor, filed:** [DEV-2556](https://lotar.pyxzl.net/task/DEV-2556): a link that arrives while an input method is composing is lost. `main` does the same.
+  report:
+    checks:
+    - command: vitest TaskPanel.attachFiles.spec.ts
+      result: passed
+    - command: npm run test:changed (332 UI specs, perf.budgets smoke)
+      result: passed
+    - command: lint:js, lint:frontend, fmt:js:check, lint:gates
+      result: passed
+    - command: lint:backend, lint:fmt, lint:workflows
+      result: not_run
+      reason: no Rust or workflow file changed
+    - command: 'probe: title save answered during the upload'
+      result: failed
+      reason: passes with main's code
+    next: Keep the paste position when a save response rewrites the form, with a spec
+  job: job-20270101T142030.812Z-8
+- date: 2027-01-01T14:29:20.228199+00:00
+  author: claude
+  text: |-
+    Fixed the review's finding: a title save answered during the upload no longer moves the link.
+
+    - **Both rows now give what `main` gives:** `foo bar baz[link]` with the cursor at the end, `foo [link] baz` with `bar` selected.
+    - **How:** typing is still followed edit by edit, now from the field's input event. Changes made by code count only as the result at the end of the tick, so a save response that resets the description and puts your text back moves nothing.
+    - **Where:** `useTaskDescriptionEditor.ts` (the watcher is no longer `flush: 'sync'`) and `pastePositions.ts`.
+    - **Spec:** one new case per row in `TaskPanel.attachFiles.spec.ts` holds the title save and the upload open. Both fail on `7271666d5` and pass now.
+    - **Commit:** the sandbox refuses signing, so I couldn't amend `7271666d5`. LoTaR commits the staged rework when this job ends.
+    - No overlap with `main`. Checked in jsdom, not in a real browser.
+  report:
+    commits:
+    - hash: 7271666d5
+      what: first version, the one reviewed; the rework is staged on top
+    checks:
+    - command: TaskPanel.attachFiles.spec.ts (25 tests)
+      result: passed
+    - command: test:changed UI specs (31 files, 334 tests)
+      result: passed
+    - command: lint:frontend, lint:js, fmt:js:check, lint:gates
+      result: passed
+    - command: perf.budgets.smoke.spec.ts
+      result: not_run
+      reason: no browser starts in the sandbox
+    - command: lint:backend, lint:fmt, lint:workflows
+      result: not_run
+      reason: no Rust or workflow file changed
+    next: Review again
+  job: job-20270101T142609.083Z-20
+- date: 2027-01-01T14:32:00.942517+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    The link now stays where you pasted, also when a title save is answered during the upload. Reviewed at `48ee565ef`.
+
+    - **Last review's finding is fixed:** typing is followed from the field's input event, and a save response counts only as its end result. Both new specs pass here and fail with the code from `7271666d5`.
+    - **The bug itself:** both rows of the ticket's table pass and fail with `main`'s code.
+    - **Extra cases tried in a throwaway copy, all pass:** typing before and after the save response during one upload, the preview open when the upload ends, all text deleted and retyped.
+    - **Done when:** every point holds. The code for files pasted while creating a ticket is unchanged.
+    - **Screenshots:** none needed; no component or style changed.
+    - **Limit:** the paste behaviour ran in jsdom, not in a real browser.
+    - **Still open, filed earlier:** [DEV-2556](https://lotar.pyxzl.net/task/DEV-2556), a link that arrives while an input method is composing is lost. `main` does the same. No new findings.
+  report:
+    checks:
+    - command: vitest --config view/vitest.config.ts TaskPanel.attachFiles.spec.ts (25 tests)
+      result: passed
+    - command: npm run test:changed (UI specs, perf.budgets smoke)
+      result: passed
+    - command: lint:js, lint:frontend, fmt:js:check, lint:gates
+      result: passed
+    - command: lint:backend, lint:fmt, lint:workflows
+      result: not_run
+      reason: no Rust or workflow file changed
+    next: Merge
+  job: job-20270101T142933.624Z-31
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8a038a42d9d920fa82fdcded4f8872dbfd0537760ced8ea41fb00642851e44b4
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abdbf5372c4071a21effd8383132eb65bd3ae3eceed485cda16f8fd3974b5c2e1
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae174c08f2390b703ad8fa8b56d5b0d1dcbd5c2c0d0429b4c906c974e61ba0d84
+description: |-
+  Pasting a screenshot into the description of a saved ticket uploads it and then puts a link at the cursor. The field stays editable during the upload, but the link is placed by the cursor positions from before it. Text typed meanwhile is lost or split.
+
+  Found by spare pass DEV-2553, in `onDescriptionPaste` (`view/composables/task-panel/useTaskDescriptionEditor.ts`): `start` and `end` are read before `await referenceMutations.uploadFiles(files)`, then used to slice the new `form.description`.
+
+  Reproduced with a throwaway spec built on `view/__tests__/TaskPanel.attachFiles.spec.ts`, holding the upload open (not by hand in a browser):
+
+  | Before the paste | Typed during the upload | Result |
+  | --- | --- | --- |
+  | `replace me`, all selected | `my new words` | `[early.bin](…)ds`: the typed text is gone except `ds` |
+  | `end`, cursor at the end | `Start of text. ` in front | `Sta[early.bin](…)rt of text. end` |
+
+  The slower the upload, the likelier this is. The changed description is then saved like any other edit.
+
+  ## Done when
+
+  - [x] Every character typed or deleted by the user during the upload stays as they left it, with a cursor or a selection at the paste.
+  - [x] The link lands where the paste happened, moved along with text added or removed before it, and never inside a word typed meanwhile.
+  - [x] Without typing, the result is as today: the link replaces the selection or goes in at the cursor.
+  - [x] An upload that fails leaves the description as the user has it, with no leftover placeholder; of several pasted files, only the stored ones are linked.
+  - [x] Still true: the link goes only to the ticket it was pasted into (DEV-995), and it is saved when the editor closed during the upload.
+  - [x] Pasting while creating a ticket (staged files) works as before.
+  - [x] A spec in `view/__tests__/TaskPanel.attachFiles.spec.ts` holds the upload open and covers both rows of the table; it fails before the fix.
+tags:
+- spare
+- review-returned
+history:
+- at: 2027-01-01T13:54:14.758531+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.19pt
+- at: 2027-01-01T13:55:30.679120+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2027-01-01T13:55:30.986509+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2027-01-01T13:57:19.150625+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2027-01-01T13:58:06.488009+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8a038a42d9d920fa82fdcded4f8872dbfd0537760ced8ea41fb00642851e44b4
+- at: 2027-01-01T14:20:02.006392+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2027-01-01T14:20:02.506585+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2027-01-01T14:20:03.012222+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2027-01-01T14:20:03.522979+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2027-01-01T14:20:04.113187+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2027-01-01T14:20:04.620115+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2027-01-01T14:20:05.219093+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2027-01-01T14:20:25.235573+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2027-01-01T14:20:38.337394+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abdbf5372c4071a21effd8383132eb65bd3ae3eceed485cda16f8fd3974b5c2e1
+- at: 2027-01-01T14:25:35.702225+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2556"]}'
+- at: 2027-01-01T14:25:55.661983+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-2556"]}'
+- at: 2027-01-01T14:25:58.447272+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-blocked
+- at: 2027-01-01T14:26:07.255226+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@fix'
+  - field: tags
+    old: spare, review-blocked
+    new: spare, review-returned
+- at: 2027-01-01T14:26:15.695292+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2027-01-01T14:29:32.112194+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2027-01-01T14:29:39.779601+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae174c08f2390b703ad8fa8b56d5b0d1dcbd5c2c0d0429b4c906c974e61ba0d84
+- at: 2027-01-01T14:32:10.433218+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare, review-returned
+    new: spare, review-returned, review-passed
+- at: 2027-01-01T14:32:12.270482+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-returned, review-passed
+    new: spare, review-returned
+fix_provider: claude

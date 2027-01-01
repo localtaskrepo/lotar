@@ -596,6 +596,32 @@ describe('working with attached files', () => {
             expect(last(apiFixtures.updateTaskMock.mock.calls)[1]).toEqual({ description: `The end${LINK}` })
         })
 
+        it.each([
+            ['the cursor at the end', 11, 11, `foo bar baz${LINK}`],
+            ['a selected word', 4, 7, `foo ${LINK} baz`],
+        ])('keeps the place when a title save is answered meanwhile, with %s', async (_case, start, end, expected) => {
+            const { wrapper, field } = await openDescription('foo', 3)
+            let answer!: () => void
+            const held = new Promise<void>((resolve) => (answer = resolve))
+            apiFixtures.updateTaskMock.mockImplementationOnce(async (id: string, patch: any) => {
+                await held
+                Object.assign(apiFixtures.state.tasks[id], { title: patch.title })
+                return structuredClone(apiFixtures.state.tasks[id])
+            })
+            const vm = wrapper.vm as any
+            vm.form.title = 'New title'
+            void vm.onFieldBlur('title')
+            type(field, ' bar baz')
+            field.setSelectionRange(start, end)
+            const finish = await pasteHeld(field)
+            expect(apiFixtures.updateTaskMock).toHaveBeenCalledTimes(1)
+            answer()
+            await drains()
+            expect(vm.task.title).toBe('New title')
+            await finish()
+            expect(field.value).toBe(expected)
+        })
+
         it('does not link into another ticket opened during the upload', async () => {
             const { wrapper, field } = await openDescription('end', 3)
             apiFixtures.state.tasks['TP-2']!.description = 'other'

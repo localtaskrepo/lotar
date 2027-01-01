@@ -1,0 +1,309 @@
+title: GitHub references open on github.com although the project syncs with GitHub Enterprise
+status: Merging
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2027-01-01T13:54:35.951862+00:00
+modified: 2027-01-01T14:32:19.855080+00:00
+effort: 2.19pt
+relationships:
+  related:
+  - DEV-2553
+comments:
+- date: 2027-01-01T14:22:02.546459+00:00
+  author: claude
+  text: |-
+    GitHub references now open on the server the remote syncs with, such as your GitHub Enterprise host.
+
+    - **Link**: `https://git.example.com/api/v3` opens `https://git.example.com/...`, `https://api.<name>.ghe.com` opens `https://<name>.ghe.com/...` (form checked in GitHub's data residency docs), `https://api.github.com` or no `api_url` stays on `github.com`. Any other `api_url` shows the reference as plain text.
+    - **Profile**: only the one the remote names, as in the sync. If this machine has no profile of that name, the link goes to `github.com`, as before.
+    - **Repository without a remote**: opens on the server your GitHub remotes share. If they use different servers it has no link; before, it always went to `github.com`.
+    - **While the project's settings load, or if they fail to load**: no GitHub link yet, like Jira.
+    - **Also fixed**: `/api/config/inspect` let a project's auth profile replace the home one of the same name, but the sync reads only the home config. Home now wins (`config_service.rs`). The Jira link code is unchanged, but in that one case a Jira link follows the home profile too.
+    - **Before the fix**: 12 of the 22 new specs failed, including the other host; the Jira specs passed before and after. The new Rust test failed too.
+    - **Real server and browser**: with four remotes the links were `git.example.com`, `github.com`, none (proxy address) and Jira, in both themes and all widths.
+    - **Overlap**: none with `main`; it merges cleanly.
+
+    Screenshots (third reference loses its wrong link; the other hosts are only in the link address):
+
+    - references, light: before [1920](attachment:references-before-light-1920.d9a7b4aff8f31512adc88862a695c994.png) / [1440](attachment:references-before-light-1440.271e748d71a4e8960ca33ca551213680.png) / [390](attachment:references-before-light-390.8772ee323fc95438cc63dbeec95ea313.png), after [1920](attachment:references-after-light-1920.376eb3add1b6e564cfa2021b5041ea0c.png) / [1440](attachment:references-after-light-1440.bb4af8523d853909b1c70ce435d760a0.png) / [390](attachment:references-after-light-390.9899f3af4f24bf83e91d4d69d150a278.png)
+    - references, dark: before [1920](attachment:references-before-dark-1920.74437dcab1d423b07792187123e1e1e2.png) / [1440](attachment:references-before-dark-1440.28881745a7b2793892ceb23344a5aeef.png) / [390](attachment:references-before-dark-390.1c52af0983223528cd2d6a0c719faba9.png), after [1920](attachment:references-after-dark-1920.5c33ea56bae6a35f1bf196d6c63df539.png) / [1440](attachment:references-after-dark-1440.b89ffca9ac7a6eb661833ea45667f649.png) / [390](attachment:references-after-dark-390.4028cb07874f9b930104f25519cc893d.png)
+    - viewport-references, light: before [390](attachment:viewport-references-before-light-390.8772ee323fc95438cc63dbeec95ea313.png), after [390](attachment:viewport-references-after-light-390.9899f3af4f24bf83e91d4d69d150a278.png)
+    - viewport-references, dark: before [390](attachment:viewport-references-before-dark-390.1c52af0983223528cd2d6a0c719faba9.png), after [390](attachment:viewport-references-after-dark-390.4028cb07874f9b930104f25519cc893d.png)
+    - At 390 the `viewport-references` shots equal the `references` ones: the panel fills the screen.
+  report:
+    commits:
+    - hash: 9c3a37199
+      what: GitHub links follow the remote's auth profile, home profile wins in inspect, specs, sync.md
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: cargo nextest run (config_service, inspect, dev2034)
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: full suites run at the merge
+    - command: npm run smoke
+      result: not_run
+      reason: full suites run at the merge
+    next: Review
+  job: job-20270101T135533.764Z-4
+- date: 2027-01-01T14:22:24.820551+00:00
+  author: automation
+  text: 'Screenshot check passed: 16 shots, 2 views; the review starts (STD-1041)'
+  job: job-20270101T142217.791Z-16
+- date: 2027-01-01T14:32:11.096450+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    GitHub references open on the server the remote syncs with; no findings, no tickets filed.
+
+    - **Read**: `9c3a37199` against every "Done when" item, the sync's own profile lookup (`sync_service/mod.rs`, `client.rs`) and `docs/help/sync.md`. The sync reads profiles from the home config only, so letting home win in `config_service.rs` is right and matches `config-reference.md`.
+    - **Tests**: the 22 link specs pass; with the old component 12 fail, including the other host, and the Jira ones pass. The new Rust test passes, and fails with the old `config_service.rs`.
+    - **Real server and browser**: `https://git.example.com/api/v3` opens `git.example.com` (also with a project profile of the same name pointing elsewhere), `https://api.octocorp.ghe.com` opens `octocorp.ghe.com`, no `api_url` opens `github.com`. A proxy address, and a repository without a remote when the servers differ, show plain text. Jira is right.
+    - **Address forms**: GitHub's docs give `https://api.SUBDOMAIN.ghe.com` and `http(s)://HOSTNAME/api/v3`, as the code expects.
+    - **Screenshots**: the fix agent's set is complete; it and my own (light and dark, 1920, 1440, 390) show no visible problem, and nothing scrolls sideways.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: cargo nextest run (config_service, inspect, dev2034)
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs it
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+  job: job-20270101T142505.590Z-17
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa61cadd693c4edd15c7adbf984b7e8f5a4c652b3dc4c06a2dbf2197eed38eaaa
+- attachment: references-after-dark-1440.b89ffca9ac7a6eb661833ea45667f649.png
+- attachment: references-after-dark-1920.5c33ea56bae6a35f1bf196d6c63df539.png
+- attachment: references-after-dark-390.4028cb07874f9b930104f25519cc893d.png
+- attachment: references-after-light-1440.bb4af8523d853909b1c70ce435d760a0.png
+- attachment: references-after-light-1920.376eb3add1b6e564cfa2021b5041ea0c.png
+- attachment: references-after-light-390.9899f3af4f24bf83e91d4d69d150a278.png
+- attachment: references-before-dark-1440.28881745a7b2793892ceb23344a5aeef.png
+- attachment: references-before-dark-1920.74437dcab1d423b07792187123e1e1e2.png
+- attachment: references-before-dark-390.1c52af0983223528cd2d6a0c719faba9.png
+- attachment: references-before-light-1440.271e748d71a4e8960ca33ca551213680.png
+- attachment: references-before-light-1920.d9a7b4aff8f31512adc88862a695c994.png
+- attachment: references-before-light-390.8772ee323fc95438cc63dbeec95ea313.png
+- attachment: viewport-references-after-dark-390.4028cb07874f9b930104f25519cc893d.png
+- attachment: viewport-references-after-light-390.9899f3af4f24bf83e91d4d69d150a278.png
+- attachment: viewport-references-before-dark-390.1c52af0983223528cd2d6a0c719faba9.png
+- attachment: viewport-references-before-light-390.8772ee323fc95438cc63dbeec95ea313.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7d45857bfb903807f130be92c9377f9b7502f94b547191f9e5d243d2fef4ce53
+description: |-
+  A GitHub reference on a ticket is always linked to `https://github.com/<repo>/issues/<n>` in the web UI, also when the project syncs with GitHub Enterprise. `docs/help/sync.md` documents that setup (`api_url`: "Use another API address, such as GitHub Enterprise"), and the sync itself uses the address. The link opens a page that doesn't exist, or another project with the same name on github.com.
+
+  Found by spare pass DEV-2553 by reading the code (not run): `buildGithubReferenceLink` in `view/components/task-panel/TaskPanelReferencesTab.vue` has the host fixed and never reads the auth profile. `buildJiraReferenceLink` beside it does, from `base_url` or `api_url`. CI's UI coverage shows the Jira path and both auth profile lookups without a unit test.
+
+  ## Done when
+
+  - [x] A GitHub reference whose remote's auth profile sets `api_url` to another host links to that host: `https://git.example.com/api/v3` gives `https://git.example.com/<repo>/issues/<n>`.
+  - [x] An `api_url` of `https://api.github.com`, or none, still links to `https://github.com/<repo>/issues/<n>`.
+  - [x] GitHub Enterprise Cloud with its own domain (`https://api.<name>.ghe.com`) links to `https://<name>.ghe.com/...`; check GitHub's docs for the address form.
+  - [x] The profile is the one the sync would use for that remote. When an `api_url` gives no usable web address, the reference shows without a link instead of a wrong one.
+  - [x] Jira links are unchanged, and specs cover them: `base_url`, `api_url` with and without `/rest/api`, and no matching profile (no link).
+  - [x] The GitHub spec for another host fails before the fix.
+  - [x] `docs/help/sync.md` says where reference links point.
+tags:
+- ui
+- spare
+custom_fields:
+  provider: claudeAgent
+history:
+- at: 2027-01-01T13:54:37.161768+00:00
+  actor: claude
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2027-01-01T13:54:38.121187+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.19pt
+- at: 2027-01-01T13:55:32.892347+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, spare
+- at: 2027-01-01T13:55:33.182287+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2027-01-01T13:57:54.500682+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2027-01-01T13:58:06.610358+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa61cadd693c4edd15c7adbf984b7e8f5a4c652b3dc4c06a2dbf2197eed38eaaa
+- at: 2027-01-01T14:21:41.155826+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:references-after-dark-1440.b89ffca9ac7a6eb661833ea45667f649.png
+- at: 2027-01-01T14:21:41.437950+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:references-after-dark-1920.5c33ea56bae6a35f1bf196d6c63df539.png
+- at: 2027-01-01T14:21:41.721336+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:references-after-dark-390.4028cb07874f9b930104f25519cc893d.png
+- at: 2027-01-01T14:21:41.947543+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:references-after-light-1440.bb4af8523d853909b1c70ce435d760a0.png
+- at: 2027-01-01T14:21:42.206896+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:references-after-light-1920.376eb3add1b6e564cfa2021b5041ea0c.png
+- at: 2027-01-01T14:21:42.450501+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:references-after-light-390.9899f3af4f24bf83e91d4d69d150a278.png
+- at: 2027-01-01T14:21:42.710628+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:references-before-dark-1440.28881745a7b2793892ceb23344a5aeef.png
+- at: 2027-01-01T14:21:42.990568+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:references-before-dark-1920.74437dcab1d423b07792187123e1e1e2.png
+- at: 2027-01-01T14:21:43.238684+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:references-before-dark-390.1c52af0983223528cd2d6a0c719faba9.png
+- at: 2027-01-01T14:21:43.517794+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:references-before-light-1440.271e748d71a4e8960ca33ca551213680.png
+- at: 2027-01-01T14:21:43.807396+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:references-before-light-1920.d9a7b4aff8f31512adc88862a695c994.png
+- at: 2027-01-01T14:21:44.066310+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:references-before-light-390.8772ee323fc95438cc63dbeec95ea313.png
+- at: 2027-01-01T14:21:44.305080+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-references-after-dark-390.4028cb07874f9b930104f25519cc893d.png
+- at: 2027-01-01T14:21:44.535157+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-references-after-light-390.9899f3af4f24bf83e91d4d69d150a278.png
+- at: 2027-01-01T14:21:44.783563+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-references-before-dark-390.1c52af0983223528cd2d6a0c719faba9.png
+- at: 2027-01-01T14:21:45.139077+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-references-before-light-390.8772ee323fc95438cc63dbeec95ea313.png
+- at: 2027-01-01T14:21:45.893549+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2027-01-01T14:21:46.401411+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2027-01-01T14:21:46.910740+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2027-01-01T14:21:47.538522+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2027-01-01T14:21:48.150217+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2027-01-01T14:21:48.741368+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2027-01-01T14:21:49.338966+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2027-01-01T14:22:16.892939+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2027-01-01T14:22:29.899594+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2027-01-01T14:25:15.308898+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7d45857bfb903807f130be92c9377f9b7502f94b547191f9e5d243d2fef4ce53
+- at: 2027-01-01T14:32:19.232836+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, review-passed
+- at: 2027-01-01T14:32:19.855080+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: ui, spare, review-passed
+    new: ui, spare
+fix_provider: claude

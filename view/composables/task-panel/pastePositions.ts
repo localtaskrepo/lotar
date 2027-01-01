@@ -27,23 +27,10 @@ function findEdit(before: string, after: string, cursor: number | null) {
 /** Keeps the places where pasted files will be linked while the text around them changes. */
 export function trackPastePositions() {
     const pending: PastePosition[] = []
-    let insertedEnd: number | null = null
+    /** The text the pending positions refer to. */
+    let known = ''
 
-    function add(text: string, start: number, end: number): PastePosition {
-        const position = { start, end, insideWord: isInsideWord(text, start, end) }
-        pending.push(position)
-        return position
-    }
-
-    function remove(position: PastePosition) {
-        const index = pending.indexOf(position)
-        if (index >= 0) pending.splice(index, 1)
-    }
-
-    /** `cursor` is where the edit left the text cursor, null when something else changed the text. */
-    function textChanged(before: string, after: string, cursor: number | null) {
-        if (!pending.length || before === after) return
-        const { from, to, length } = findEdit(before, after, insertedEnd ?? cursor)
+    function move({ from, to, length }: ReturnType<typeof findEdit>) {
         for (const position of pending) {
             const { start, end } = position
             // At the cursor itself, text typed after the paste stays behind it.
@@ -58,8 +45,27 @@ export function trackPastePositions() {
         }
     }
 
-    /** Puts `snippet` at a position, which is done then. Returns the range of `text` it replaced. */
-    function insert(text: string, position: PastePosition, snippet: string, setText: (text: string) => void) {
+    /** `cursor` is where typing left the text cursor, null when something else changed the text. */
+    function textChanged(text: string, cursor: number | null) {
+        if (pending.length && text !== known) move(findEdit(known, text, cursor))
+        known = text
+    }
+
+    function add(text: string, start: number, end: number): PastePosition {
+        textChanged(text, null)
+        const position = { start, end, insideWord: isInsideWord(text, start, end) }
+        pending.push(position)
+        return position
+    }
+
+    function remove(position: PastePosition) {
+        const index = pending.indexOf(position)
+        if (index >= 0) pending.splice(index, 1)
+    }
+
+    /** Puts `snippet` at a position, which is done then. Returns the new text and the range of `text` it replaced. */
+    function insert(text: string, position: PastePosition, snippet: string) {
+        textChanged(text, null)
         const later = pending.slice(pending.indexOf(position) + 1).filter(({ start }) => start === position.start)
         remove(position)
         let { start, end } = position
@@ -68,15 +74,13 @@ export function trackPastePositions() {
             while (WORD_CHARACTER.test(text.charAt(end))) end += 1
             start = end
         }
-        const after = text.slice(0, start) + snippet + text.slice(end)
-        insertedEnd = start + snippet.length
-        setText(after)
-        insertedEnd = null
+        move({ from: start, to: end, length: snippet.length })
         for (const other of later) {
             // Pasted at the same place, but after this one.
             if (other.start === other.end) other.start = other.end = start + snippet.length
         }
-        return { start, end }
+        known = text.slice(0, start) + snippet + text.slice(end)
+        return { text: known, start, end }
     }
 
     return { add, remove, textChanged, insert }

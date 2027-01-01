@@ -1,0 +1,137 @@
+title: 'Spare pass (2026-12-29, round 44): repo health and quality for @localtaskrepo/lotar'
+status: Done
+priority: Low
+type: Chore
+reporter: claude
+created: 2027-01-01T13:48:09.391114+00:00
+modified: 2027-01-01T13:55:04.840506+00:00
+effort: 1.67pt
+relationships:
+  related:
+  - DEV-2554
+  - DEV-2555
+  - DEV-123
+  - DEV-1439
+  - DEV-1471
+  - DEV-1473
+comments:
+- date: 2027-01-01T13:54:48.391163+00:00
+  author: claude
+  text: |-
+    Two web UI bugs filed. Nothing to commit: this pass changes no code.
+
+    - **DEV-2554** (Bug, Medium): paste a screenshot into a ticket's description and keep typing while it uploads, and the typed text can be lost or split by the link. Reproduced with a throwaway spec (removed), not by hand in a browser.
+    - **DEV-2555** (Bug, Low): GitHub references always open on `github.com`, also when the project syncs with GitHub Enterprise. Found by reading the code, not run. The ticket also asks for the missing tests of Jira links.
+
+    **Docs against the code:** no mismatch to file.
+    - The 1,446 `lotar` commands in the docs: subcommands and flags compared with the CLI's own help.
+    - Also compared by name: REST routes, MCP tools and `LOTAR_*` variables. `LOTAR_AGY_BIN` is read by the code but not documented; not filed.
+
+    **UI test coverage (CI):** 88.8 % of lines. Both bugs are in code it shows as thinly tested.
+
+    **Security**
+    - 4 open code scanning alerts (37, 38, 40, 41), the same as in earlier rounds, which judged them false positives. I didn't read that code again and dismissed none.
+    - `npm audit` and `cargo deny` report no advisories; no open Dependabot alerts.
+
+    **For the monthly dependency pass:** `jscpd`, `jsdom`, `knip`, `oxlint`, `typescript-eslint`, `vue-router`, `vue-tsc`, and `mermaid` 13 (major). TypeScript 7 waits in DEV-123. Newer cargo versions were not checked.
+
+    **Left alone**, from `repos.ts`: merged branches `agent/DEV-1423` and `agent/DEV-2441`, `target` at 15 GB, `.tasks/DEV/automation.yml` 9 commits behind standards, DEV-1471 and DEV-1473 past their due dates, and a step named in DEV-1439 that no ticket tracks.
+
+    **Also tried:** about 45 CLI calls in a scratch project, mostly umlauts in statuses, types and release labels: no bug.
+
+    **Not covered:** the UI in a browser, real Jira or GitHub sync, agent jobs. `scorecard.ts` and the skills `security`, `major-upgrades`, `doc-drift` and `deslop` were not run; I ran single checks directly.
+
+    Filed: DEV-2554, DEV-2555
+  report:
+    checks:
+    - command: node scripts/repos.ts @localtaskrepo/lotar
+      result: failed
+      reason: 7 findings, listed in the comment
+    - command: npm audit
+      result: passed
+    - command: cargo deny check advisories
+      result: passed
+    - command: cargo machete
+      result: passed
+    - command: npx knip
+      result: failed
+      reason: 8 unused exported types, known from earlier rounds
+    - command: npm run lint, npm test, npm run smoke
+      result: not_run
+      reason: no code changed
+    next: None here; the planner picks up the two tickets
+  job: job-20270101T134939.168Z-4
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A42c175a63e5362ba1b3d3bffa51b86cddd7933733ba8e62d1cba1c9078e98194
+description: |-
+  Spare-work pass (repo) for `~/Development/@localtaskrepo/lotar` (STD-1255).
+
+  - Reuse existing checks and skills first: `scripts/repos.ts`, `scripts/scorecard.ts`, skills `security`, `major-upgrades`, `doc-drift` and `deslop`.
+  - Look for test gaps, simplify/deslop targets, doc drift, security alerts and dependency freshness.
+  - File up to 3 normal agent tickets (unassigned Todo, clear `## Done when`, no `spare` or `urgent` tag) so they feed the planner.
+  - Do not change code, deploy, publish or send external messages in this pass.
+  - Skip anything already covered by an open ticket.
+  - End your closing comment with `Filed: <ID>, <ID>` (or `Filed: none`), then close this ticket with `lotar status <ID> Done` and `lotar assignee <ID> --clear`.
+tags:
+- spare-pass
+- spare
+custom_fields:
+  finding: spare-pass:2026-12-29:repo:@localtaskrepo_lotar:44
+  provider: claudeAgent
+history:
+- at: 2027-01-01T13:48:10.152529+00:00
+  actor: claude
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2027-01-01T13:48:10.612130+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare-pass
+    new: spare-pass, spare
+- at: 2027-01-01T13:48:10.827878+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2027-01-01T13:48:10.894268+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 1.67pt
+- at: 2027-01-01T13:49:55.092599+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2027-01-01T13:50:00.791950+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A42c175a63e5362ba1b3d3bffa51b86cddd7933733ba8e62d1cba1c9078e98194
+- at: 2027-01-01T13:54:13.571483+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2554"]}'
+- at: 2027-01-01T13:54:36.479505+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2555"]}'
+- at: 2027-01-01T13:54:48.933727+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-123","DEV-1439","DEV-1471","DEV-1473"]}'
+- at: 2027-01-01T13:55:04.840506+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

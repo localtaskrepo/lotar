@@ -1,0 +1,37 @@
+title: 'Task panel: a pasted screenshot''s link is lost when it arrives while an input method is composing'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2027-01-01T14:25:34.183520+00:00
+modified: 2027-01-01T14:25:55.665616+00:00
+effort: 2.19pt
+relationships:
+  depends_on:
+  - DEV-2554
+  related:
+  - DEV-2554
+description: |-
+  Paste a screenshot into the description of a saved ticket, then type with an input method (Japanese, Chinese, a dead-key accent; probably also phone keyboards that compose each word). If the upload ends while a word is being composed, its link disappears. The file stays attached and the typed text stays.
+
+  Found reviewing DEV-2554, in `onDescriptionPaste` (`view/composables/task-panel/useTaskDescriptionEditor.ts`). Vue's `v-model` doesn't update a field that is composing, so the link goes only into `form.description`. `compositionend` then writes the field's text, without the link, back over it. `main` did the same before DEV-2554.
+
+  Reproduced in jsdom with a throwaway spec in `view/__tests__/TaskPanel.attachFiles.spec.ts`: `foo`, paste with the upload held open, `compositionstart`, type `e`, finish the upload, `compositionend`. The result is `fooe`, without the link. Not tried in a real browser or on a phone.
+
+  ## Done when
+
+  - [ ] A link that arrives during composition is in the description once the composition ends, and the composed text is kept.
+  - [ ] A spec covers it and fails before the fix.
+tags:
+- web-ui
+history:
+- at: 2027-01-01T14:25:42.940708+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.19pt
+- at: 2027-01-01T14:25:55.665616+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-2554"]}'
