@@ -998,7 +998,8 @@ The program must:
 
 - run its arguments with the same folder, environment, standard input and output, and exit with their exit code;
 - lie outside the repository, as must what it reads to decide. When it is missing, the commit, push or check fails;
-- refuse writes to the git directory's `config` and `hooks`, and to LoTaR's state folder (`LOTAR_AGENT_QUEUE_DIR`, else `$XDG_RUNTIME_DIR/lotar`, else `lotar` in your cache folder), which holds the scripts git starts as hooks. Code that can write there can have git run it outside. A hook may need to write the index and the commit message in the git directory;
+- refuse writes to what tells git which programs to run: in the git directory `config`, `config.worktree`, `hooks`, `modules` and, under `worktrees/`, each worktree's folder itself and its `commondir`, `gitdir` and `config.worktree`; the worktree's `.git` file; and any other `.git`, as git also reads the config of a repository inside the worktree. That includes moving a folder into their place and hard links to them;
+- refuse writes to LoTaR's state folder (`LOTAR_AGENT_QUEUE_DIR`, else `$XDG_RUNTIME_DIR/lotar`, else `lotar` in your cache folder), which holds the scripts git starts as hooks. Code that can write there can have git run it outside. A hook may need to write the index and the commit message in the git directory;
 - drop logins from the environment itself. LoTaR passes its own on.
 
 On macOS a script around `sandbox-exec` does it:
@@ -1011,11 +1012,17 @@ exec env -u GH_TOKEN -u SSH_AUTH_SOCK /usr/bin/sandbox-exec -D WORK="$(pwd -P)" 
 (allow default)
 (deny file-write*)
 (allow file-write* (subpath (param "WORK")) (subpath (param "GIT")) (subpath "/private/tmp") (subpath "/private/var/folders") (subpath "/dev"))
-(deny file-write* (literal (string-append (param "GIT") "/config")) (subpath (string-append (param "GIT") "/hooks")))
+(deny file-write* file-link (regex #"/\.[gG][iI][tT](/|$)"))
+(allow file-write* file-link (subpath (param "GIT")))
+(deny file-write* file-link (literal (param "GIT")) (require-all (subpath (param "GIT")) (require-any
+  (regex #"/\.[gG][iI][tT]/(.*/)?\.[gG][iI][tT](/|$)")
+  (regex #"/(config|config\.worktree)$")
+  (regex #"/(hooks|modules)(/|$)")
+  (regex #"/worktrees(/[^/]+(/(commondir|gitdir))?)?$"))))
 (deny file-read* (subpath (string-append (param "HOME") "/.ssh")) (subpath (string-append (param "HOME") "/.config/gh")))' "$@"
 ```
 
-Add the folders your build writes to (`~/.npm`, `~/.cargo`), what else it must not read, and `(deny network*)` if the checks run without a network. On Linux, `bwrap` does the same. The hooks need a POSIX shell, so on Windows a profile with the setting fails its commits and merges.
+Add the folders your build writes to (`~/.npm`, `~/.cargo`), what else it must not read, and `(deny network*)` if the checks run without a network. The script also refuses to make a git repository anywhere, in a temporary folder too, as a check could move it into the worktree. Tests that need one can get a folder on another volume than the worktree, where a move is a copy and so refused: `(allow file-write* (subpath "/Volumes/Scratch"))` as the last rule, with `TMPDIR` set to it. On Linux, `bwrap` does the same. The hooks need a POSIX shell, so on Windows a profile with the setting fails its commits and merges.
 
 ### Managing worktrees
 

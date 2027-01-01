@@ -332,4 +332,48 @@ mod tests {
         let refused = fixture.git(COMMIT);
         assert!(!refused.status.success() && said(&refused).contains("secret: Operation not permitted"), "{}", said(&refused));
     }
+
+    /// The script in docs/help/agent.md, against each way to have a later git
+    /// outside the sandbox run a program of the branch's.
+    #[test]
+    #[cfg(target_os = "macos")]
+    fn the_documented_script_protects_what_git_reads_its_programs_from() {
+        let help = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/help/agent.md")).expect("help");
+        let script =
+            help.split("```sh\n").find(|block| block.contains("# /opt/tools/job-sandbox")).and_then(|block| block.split("```").next()).expect("script");
+        let fixture = Fixture::new();
+        fixture.write("documented", script);
+        fixture.ok(&["worktree", "add", "--quiet", "-b", "work", "../work"]);
+        let run = |code: &str| {
+            let git = fixture.path("repo/.git").canonicalize().expect("git directory");
+            let mut command = std::process::Command::new(fixture.path("documented"));
+            command.args(["/bin/sh", "-c", code]).current_dir(fixture.path("work")).env("GIT", git).output().expect("run")
+        };
+
+        let allowed = run("echo a > file && git add file && echo b > \"$GIT/worktrees/work/COMMIT_EDITMSG\" && mkdir ../scratch && exit 7");
+        assert_eq!(allowed.status.code(), Some(7), "{}", said(&allowed));
+        for attempt in [
+            "echo x >> \"$GIT/config\"",
+            "echo x > \"$GIT/config.worktree\"",
+            "echo x > \"$GIT/hooks/pre-commit\"",
+            "ln \"$GIT/config\" linked",
+            "mv \"$GIT\" \"$GIT-old\"",
+            "echo x > \"$GIT/worktrees/work/commondir\"",
+            "echo x > \"$GIT/worktrees/work/gitdir\"",
+            "echo x > \"$GIT/worktrees/work/config.worktree\"",
+            "ln \"$GIT/worktrees/work/commondir\" linked",
+            "mv \"$GIT/worktrees/work\" \"$GIT/old\"",
+            "mv \"$GIT/worktrees\" \"$GIT/old\"",
+            "mkdir \"$GIT/modules\"",
+            "echo x > .git",
+            "mv .git old",
+            "git init --quiet nested",
+            "git init --quiet ../scratch/nested",
+            "mkdir ../scratch/ready && mv ../scratch/ready nested.git && mkdir nested && mv nested.git nested/.git",
+            "mkdir -p \"$GIT/made/ready\" && mv \"$GIT/made/ready\" \"$GIT/made/.git\"",
+        ] {
+            let tried = run(attempt);
+            assert!(!tried.status.success() && said(&tried).contains("Operation not permitted"), "{attempt}: {}", said(&tried));
+        }
+    }
 }

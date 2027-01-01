@@ -560,7 +560,7 @@ pub(super) fn run_job(
                 &job_id,
                 &host_name,
                 host,
-                &hosted::Checkout { repo_root: &root, worktree, branch },
+                &hosted::Checkout { repo_root: &root, worktree, branch, check_sandbox: sandbox.as_ref() },
                 &host_thread_settings(&profile),
                 Some(host_mcp_server(
                     &tasks_dir,
@@ -573,8 +573,7 @@ pub(super) fn run_job(
             _ => Err("the job has no worktree to push there".into()),
         };
         match set_up {
-            Ok((mut hosted, notes)) => {
-                hosted.check_sandbox = sandbox;
+            Ok((hosted, notes)) => {
                 for note in notes {
                     update_job(&job_id, |state| {
                         record_and_emit(state, "agent_job_progress", Some(note.clone()));

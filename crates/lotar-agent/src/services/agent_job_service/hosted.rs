@@ -171,6 +171,7 @@ pub(super) struct Checkout<'a> {
     pub repo_root: &'a Path,
     pub worktree: &'a Path,
     pub branch: &'a str,
+    pub check_sandbox: Option<&'a AgentCheckSandbox>,
 }
 
 impl Hosted {
@@ -190,7 +191,7 @@ impl Hosted {
         check: AgentResult<Check>,
         cancelled: &dyn Fn() -> bool,
     ) -> AgentResult<(Self, Vec<String>)> {
-        let Checkout { repo_root, worktree, branch } = *checkout;
+        let Checkout { repo_root, worktree, branch, check_sandbox } = *checkout;
         let check = check?;
         let thread = matches!(check, Check::Thread(_));
         let go_on = || if cancelled() { Err("the job was cancelled".to_string()) } else { Ok(()) };
@@ -200,6 +201,7 @@ impl Hosted {
             Probe::Unknown => return Err("it didn't answer".into()),
         }
         go_on()?;
+        let _hooks = super::check_sandbox::hooks(check_sandbox, worktree)?;
         let ssh = Ssh::new(&host.ssh);
         let head_before = git(worktree, &["rev-parse", "HEAD"])?;
         let mut hosted = Self {
@@ -212,7 +214,7 @@ impl Hosted {
             branch: branch.to_string(),
             head_before,
             bridge: None,
-            check_sandbox: None,
+            check_sandbox: check_sandbox.cloned(),
         };
         let mut notes = Vec::new();
         let (repo, tree) = (hosted.remote(repo_root), hosted.remote(worktree));
@@ -436,7 +438,7 @@ impl Hosted {
     /// the host in a worktree an earlier job set up, taken over after lotar
     /// restarted: no MCP connection, and its commits come back when it ends.
     pub(super) fn attach(name: &str, host: &AgentHostConfig, checkout: &Checkout<'_>, thread: bool) -> AgentResult<Self> {
-        let Checkout { repo_root, worktree, branch } = *checkout;
+        let Checkout { repo_root, worktree, branch, check_sandbox } = *checkout;
         Ok(Self {
             name: name.to_string(),
             host: host.clone(),
@@ -447,7 +449,7 @@ impl Hosted {
             branch: branch.to_string(),
             head_before: git(worktree, &["rev-parse", "HEAD"])?,
             bridge: None,
-            check_sandbox: None,
+            check_sandbox: check_sandbox.cloned(),
         })
     }
 
@@ -458,6 +460,7 @@ impl Hosted {
     /// why.
     pub fn bring_back(&mut self, leftovers: Option<&str>) -> AgentResult<Vec<String>> {
         self.close();
+        let _hooks = super::check_sandbox::hooks(self.check_sandbox.as_ref(), &self.worktree)?;
         let mut notes = self.collect(leftovers)?;
         let tree = self.remote(&self.worktree);
         if self.ssh.run(&format!("git -C {tree} status --porcelain")).is_ok_and(|status| status.trim().is_empty()) {
@@ -477,6 +480,7 @@ impl Hosted {
     /// the answered thread goes on from them. Its worktree, uncommitted
     /// changes and MCP connection stay there.
     pub fn bring_back_so_far(&mut self) -> AgentResult<Vec<String>> {
+        let _hooks = super::check_sandbox::hooks(self.check_sandbox.as_ref(), &self.worktree)?;
         let before = self.head_before.clone();
         let notes = self.collect(None)?;
         if self.head_before != before {
@@ -493,8 +497,8 @@ impl Hosted {
 
     /// Commit the leftovers (when given a message), fetch the host's branch,
     /// fast-forward this machine's worktree to it and sign its new commits here.
+    /// The caller holds the sandbox for its hooks.
     fn collect(&mut self, leftovers: Option<&str>) -> AgentResult<Vec<String>> {
-        let _hooks = super::check_sandbox::hooks(self.check_sandbox.as_ref(), &self.worktree)?;
         let mut notes = Vec::new();
         let tree = self.remote(&self.worktree);
         let status = self.ssh.run(&format!("git -C {tree} status --porcelain"))?;
