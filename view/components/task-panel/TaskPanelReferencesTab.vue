@@ -442,6 +442,8 @@ type ReferenceEntry = {
   github?: string | null
 }
 
+const GITHUB_WEB_BASE = 'https://github.com'
+
 type ReferenceIconName = 'file' | 'download' | 'github' | 'jira' | 'send' | 'list'
 
 const props = defineProps<{
@@ -913,16 +915,52 @@ function buildJiraReferenceLink(reference: string): string | undefined {
 }
 
 function buildGithubReferenceLink(reference: string): string | undefined {
+  if (!props.projectConfig) return undefined
   const remotes = currentRemotes()
   const parsed = parseGithubReference(reference)
   if (!parsed) return undefined
 
-  const remote = findGithubRemote(remotes, parsed.repo)
-  const repo = parsed.repo || remote?.repo
+  const repo = parsed.repo || findGithubRemote(remotes)?.repo
   if (!repo) return undefined
 
   const normalizedRepo = normalizeRepo(repo)
-  return `https://github.com/${normalizedRepo}/issues/${parsed.number}`
+  const webBase = githubWebBase(remotes, normalizedRepo)
+  return webBase ? `${webBase}/${normalizedRepo}/issues/${parsed.number}` : undefined
+}
+
+/**
+ * The web address of the GitHub server with `repo`: that of the remotes that sync it, else of all
+ * GitHub remotes. Null when it is unknown or the remotes are on different servers.
+ */
+function githubWebBase(remotes: Record<string, SyncRemoteConfig>, repo: string): string | null {
+  const candidates = Object.values(remotes).filter((remote) => remote?.provider === 'github')
+  const matching = candidates.filter((remote) => normalizeRepo(remote.repo || '') === repo)
+  const bases = new Set((matching.length ? matching : candidates).map(githubRemoteWebBase))
+  if (!bases.size) return GITHUB_WEB_BASE
+  const [base] = bases
+  return bases.size === 1 && base ? base : null
+}
+
+/** Like the sync, only the profile the remote names counts. */
+function githubRemoteWebBase(remote: SyncRemoteConfig): string | null {
+  const profile = currentAuthProfiles()[(remote.auth_profile || '').trim()]
+  if (profile?.provider && profile.provider !== 'github') return null
+  const api = profile?.api_url
+  return api === undefined || api === null ? GITHUB_WEB_BASE : githubWebBaseFromApi(api)
+}
+
+/**
+ * GitHub's API addresses: `https://api.github.com`, `https://api.<name>.ghe.com` (Enterprise Cloud
+ * with its own domain) and `https://<host>/api/v3` (Enterprise Server). Null for any other.
+ */
+function githubWebBaseFromApi(apiUrl: string): string | null {
+  if (!URL.canParse(apiUrl)) return null
+  const url = new URL(apiUrl)
+  if (url.protocol !== 'https:' && url.protocol !== 'http:') return null
+  if (url.hostname === 'api.github.com') return GITHUB_WEB_BASE
+  const cloud = /^api\.([^.]+\.ghe\.com)$/.exec(url.hostname)
+  if (cloud) return `https://${cloud[1]}`
+  return stripTrailingSlash(url.pathname) === '/api/v3' ? url.origin : null
 }
 
 function currentRemotes(): Record<string, SyncRemoteConfig> {
@@ -933,15 +971,10 @@ function currentAuthProfiles(): Record<string, SyncAuthProfile> {
   return props.projectConfig?.auth_profiles ?? {}
 }
 
-function findGithubRemote(remotes: Record<string, SyncRemoteConfig>, repo: string | null): SyncRemoteConfig | null {
+/** The only GitHub remote, whose repository a reference without one (`#7`) means. */
+function findGithubRemote(remotes: Record<string, SyncRemoteConfig>): SyncRemoteConfig | null {
   const candidates = Object.values(remotes).filter((remote) => remote?.provider === 'github')
-  if (repo) {
-    const normalized = normalizeRepo(repo)
-    const match = candidates.find((remote) => normalizeRepo(remote.repo || '') === normalized)
-    if (match) return match
-  }
-  if (candidates.length === 1) return candidates[0] ?? null
-  return null
+  return candidates.length === 1 ? (candidates[0] ?? null) : null
 }
 
 function findJiraRemote(remotes: Record<string, SyncRemoteConfig>, project: string | null): SyncRemoteConfig | null {

@@ -128,3 +128,29 @@ fn inspect_reports_project_overrides_with_shared_helpers() {
     assert_eq!(sources["default_priority"].as_str(), Some("project"));
     assert_eq!(sources["default_project"].as_str(), Some("global"));
 }
+
+/// DEV-2555: sync reads auth profiles from the home config only, so the web UI's
+/// links must not follow a project's profile of the same name.
+#[test]
+fn inspect_shows_the_home_auth_profile_over_a_project_one() {
+    use crate::common::env_mutex::EnvVarGuard;
+    let tmp = TempDir::new().unwrap();
+    let tasks_dir = ensure_tasks_dir(tmp.path());
+    std::fs::create_dir_all(tasks_dir.join("EX")).unwrap();
+    let profile = |host: &str| format!("auth_profiles:\n  work:\n    provider: github\n    api_url: https://{host}/api/v3\n");
+    std::fs::write(tasks_dir.join("config.yml"), profile("global.example.com")).unwrap();
+    std::fs::write(tasks_dir.join("EX/config.yml"), profile("project.example.com")).unwrap();
+    let home = tmp.path().join("home");
+    std::fs::create_dir_all(&home).unwrap();
+    std::fs::write(home.join(".lotar"), profile("home.example.com")).unwrap();
+    #[cfg(unix)]
+    std::fs::set_permissions(home.join(".lotar"), std::os::unix::fs::PermissionsExt::from_mode(0o600)).unwrap();
+    let _env = [
+        EnvVarGuard::set("HOME", home.to_str().unwrap()),
+        EnvVarGuard::set("USERPROFILE", home.to_str().unwrap()),
+        EnvVarGuard::set("LOTAR_IGNORE_HOME_CONFIG", "0"),
+        EnvVarGuard::clear("LOTAR_TEST_MODE"),
+    ];
+    let inspect = ConfigService::inspect(&resolver_for(&tasks_dir), Some("EX")).unwrap();
+    assert_eq!(inspect["auth_profiles"]["work"]["api_url"], "https://home.example.com/api/v3");
+}

@@ -135,13 +135,14 @@ impl ConfigService {
         }
 
         let mut auth_profiles = global_raw.auth_profiles.clone();
-        if let Some(home) = home_cfg.as_ref() {
-            for (key, profile) in &home.auth_profiles {
+        if let Some(cfg) = project_cfg.as_ref() {
+            for (key, profile) in &cfg.auth_profiles {
                 auth_profiles.insert(key.clone(), profile.clone());
             }
         }
-        if let Some(cfg) = project_cfg.as_ref() {
-            for (key, profile) in &cfg.auth_profiles {
+        // Last, so it wins: sync reads auth profiles from the home config only.
+        if let Some(home) = home_cfg.as_ref() {
+            for (key, profile) in &home.auth_profiles {
                 auth_profiles.insert(key.clone(), profile.clone());
             }
         }

@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2027-01-01T13:54:12.949529+00:00
-modified: 2027-01-01T14:32:12.270482+00:00
+modified: 2027-01-01T14:49:27.956772+00:00
 effort: 2.19pt
 relationships:
   blocks:
@@ -143,6 +143,32 @@ comments:
       reason: no Rust or workflow file changed
     next: Merge
   job: job-20270101T142933.624Z-31
+- date: 2027-01-01T14:49:26.534655+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2554` is in `main`.
+
+    - Rebase onto `main` changed nothing (`48ee565efdb6`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 17 min on `48ee565efdb6`: https://github.com/localtaskrepo/lotar/actions/runs/53152351484
+    - Fast-forwarded `main` to `48ee565efdb6`
+    - Amended the pending `.tasks` changes into the merged commit: `330f4090c9d9`
+    - Pushed 2 commits to `origin/main`
+  report:
+    commits:
+    - hash: 7271666d5
+      what: 'DEV-2554 Task panel: text typed while a pasted screenshot uploads is lost or split by its link'
+    - hash: 330f4090c
+      what: 'DEV-2554 Task panel: text typed while a pasted screenshot uploads is lost or split by its link'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53152351484'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53152351484'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53152351484'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8a038a42d9d920fa82fdcded4f8872dbfd0537760ced8ea41fb00642851e44b4
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abdbf5372c4071a21effd8383132eb65bd3ae3eceed485cda16f8fd3974b5c2e1
@@ -172,7 +198,7 @@ description: |-
   - [x] A spec in `view/__tests__/TaskPanel.attachFiles.spec.ts` holds the upload open and covers both rows of the table; it fails before the fix.
 tags:
 - spare
-- review-returned
+- live-pending
 history:
 - at: 2027-01-01T13:54:14.758531+00:00
   actor: claude
@@ -313,4 +339,16 @@ history:
   - field: tags
     old: spare, review-returned, review-passed
     new: spare, review-returned
+- at: 2027-01-01T14:49:27.785985+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare, review-returned
+    new: spare
+- at: 2027-01-01T14:49:27.956772+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
 fix_provider: claude

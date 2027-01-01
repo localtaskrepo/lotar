@@ -32,6 +32,11 @@ references:
 - jira: ENG-12          # or: github: your-org/your-repo#12
 ```
 
+In the web UI, a reference opens its issue on the server the remote syncs with:
+
+- **GitHub**: `https://github.com`, unless the remote's auth profile sets another `api_url`. `https://git.example.com/api/v3` (Enterprise Server) opens `https://git.example.com`, and `https://api.your-company.ghe.com` (Enterprise Cloud with data residency) opens `https://your-company.ghe.com`. Any other form of `api_url` gives no link. A repository without a remote opens on the server of your GitHub remotes, and has no link when they use different servers.
+- **Jira**: the profile's `base_url`, else its `api_url` without `/rest/api`. Without either there is no link.
+
 If you remove the reference after a sync, the next push creates a new issue. A pull skips issues linked to a task that was deleted, archived or moved to another project, so they are not imported again. A push without `--task` skips a task that is deleted, archived or moved to another project while the push runs: it creates no issue for it, sends the others, and the report gives the reason. With `--task`, a deleted or archived task without an issue is an error, and a moved one is pushed under its new ID. If another task that is neither deleted nor archived is linked to the same issue, the pull updates that task.
 
 For a moved task, a pull of the old project skips the issues linked before the move and those linked to the task since.
