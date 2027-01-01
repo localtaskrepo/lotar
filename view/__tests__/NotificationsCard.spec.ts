@@ -173,6 +173,7 @@ describe('NotificationsCard (DEV-2515)', () => {
         job_failed: 'off',
         queue_stalled: 'off',
         failure: 'off',
+        automation: 'sound',
         keep_on_screen: false,
     }
 
@@ -207,7 +208,7 @@ describe('NotificationsCard (DEV-2515)', () => {
 
         await card.click('Turn on notifications')
 
-        expect(card.wrapper.findAll('select')).toHaveLength(6)
+        expect(card.wrapper.findAll('select')).toHaveLength(7)
         expect(card.wrapper.find('input[type="checkbox"]').exists()).toBe(false)
     })
 })

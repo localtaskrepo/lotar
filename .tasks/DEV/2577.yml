@@ -1,0 +1,43 @@
+title: 'Rule dialog at 390px: a long word in the "Try it" result or the manual-run hint makes the dialog scroll sideways'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2027-01-01T22:48:43.522252+00:00
+modified: 2027-01-01T22:48:45.342832+00:00
+effort: 2.22pt
+relationships:
+  depends_on:
+  - DEV-2576
+  related:
+  - DEV-2576
+description: |-
+  Found in the review of DEV-2576, which fixed the rule list, the "Run now" preview, the dialog's summary line and the simulator. Two other places in the rule dialog still overflow; both were so before that change.
+
+  At 390 px, with a 92-character URL without hyphens, the dialog's body (`.rule-dialog__body`, 332 px wide) scrolls sideways:
+
+  - Rule with that URL in `comment`, "Try on this task": `.rule-dialog__try-result` is 700 px wide in a 292 px column (body 720).
+  - Manual rule with that URL as its name: the hint under "When" (`lotar automation run "<name>"`, `.rule-dialog__hint`) is 624 px wide in 292 px (body 644).
+
+  Likely fix: `overflow-wrap: anywhere` on both, as DEV-2576 did for `.rule-dialog__sentence` in `view/components/automation/AutomationRuleDialog.vue`. The YAML preview scrolls in its own box on purpose.
+
+  ## Done when
+
+  - [ ] At 390 px the dialog's body doesn't scroll sideways in either case (extend the long-word test in `smoke/tests/ui.phone-layout.smoke.spec.ts`; it fails before the fix).
+  - [ ] Before and after screenshots.
+tags:
+- ui
+- automations-page
+custom_fields:
+  provider: claudeAgent
+history:
+- at: 2027-01-01T22:48:44.520176+00:00
+  actor: claude
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2027-01-01T22:48:45.342832+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt

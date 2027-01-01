@@ -33,6 +33,10 @@ const SEND_TIMEOUT: Duration = Duration::from_secs(15);
 const KEEP_SECONDS: &str = "86400";
 /// Failures a server keeps while it is down.
 const MAX_KEPT_FAILURES: usize = 20;
+/// Notifications of rules a server keeps, sent or not.
+const MAX_KEPT_FROM_RULES: usize = 100;
+/// The same words of the same rule about the same ticket come once in this time, so a loop can't flood a phone.
+const REPEAT_SECONDS: i64 = 300;
 
 #[derive(Clone, Default, PartialEq, Serialize, Deserialize)]
 struct State {
@@ -60,11 +64,57 @@ struct Server {
     /// Failed syncs and rules of any process, not yet sent.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     failures: Vec<Notice>,
+    /// What rules of any process say (DEV-2572): not yet sent, or sent within [`REPEAT_SECONDS`].
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    from_rules: Vec<FromRule>,
+}
+
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
+struct FromRule {
+    rule: String,
+    notice: Notice,
+    /// When the rule ran, in seconds.
+    at: i64,
+    sent: bool,
 }
 
 impl Server {
     fn is_empty(&self) -> bool {
         self.devices.is_empty() && self.followed.is_empty()
+    }
+
+    /// Keeps what a rule says, unless it just said the same.
+    fn keep_from_rule(&mut self, rule: &str, notice: &Notice, now: i64) {
+        self.forget_sent(now);
+        if self.from_rules.iter().any(|kept| kept.rule == rule && kept.notice == *notice) {
+            return;
+        }
+        self.from_rules.push(FromRule { rule: rule.to_string(), notice: notice.clone(), at: now, sent: false });
+        let over = self.from_rules.len().saturating_sub(MAX_KEPT_FROM_RULES);
+        self.from_rules.drain(..over);
+    }
+
+    /// What rules said since the last look.
+    fn take_from_rules(&mut self, now: i64) -> Vec<Notice> {
+        let unsent = self.from_rules.iter_mut().filter(|kept| !kept.sent);
+        let notices = unsent
+            .map(|kept| {
+                kept.sent = true;
+                kept.notice.clone()
+            })
+            .collect();
+        self.forget_sent(now);
+        notices
+    }
+
+    fn forget_sent(&mut self, now: i64) {
+        // Also one from the future, after the clock was set back.
+        self.from_rules.retain(|kept| !kept.sent || (0..REPEAT_SECONDS).contains(&(now - kept.at)));
+    }
+
+    /// Whether another process left something to send.
+    fn has_unsent(&self) -> bool {
+        !self.failures.is_empty() || self.from_rules.iter().any(|kept| !kept.sent)
     }
 
     fn asks(&self, level: impl Fn(&PushOptions) -> crate::api_types::PushLevel) -> bool {
@@ -183,6 +233,7 @@ pub fn subscribe(served: &Served, subscription: PushSubscribeRequest) -> LoTaRRe
             }
             server.assigned = None;
             server.failures.clear();
+            server.from_rules.clear();
             for (id, seen) in &mut server.followed {
                 if let Some(ticket) = tickets.as_ref().and_then(|tickets| tickets.get(id)) {
                     *seen = ticket.seen.clone();
@@ -282,28 +333,42 @@ fn remove_device(server: &str, endpoint: &str) -> LoTaRResult<bool> {
     })
 }
 
-/// Keeps a failed sync or rule of any process for the server that serves its folder, which sends it.
-pub fn record_failure(tasks_dir: &Path, event: &crate::api_events::ApiEvent) {
-    if let Err(err) = keep_failure(tasks_dir, event) {
+/// Keeps a failed sync or rule, or what a rule says, of any process for the server that serves its folder, which sends
+/// it.
+pub fn record(tasks_dir: &Path, event: &crate::api_events::ApiEvent) {
+    if let Err(err) = keep(tasks_dir, event) {
         warn(format_args!("{err}"));
     }
 }
 
-fn keep_failure(tasks_dir: &Path, event: &crate::api_events::ApiEvent) -> LoTaRResult<()> {
+fn keep(tasks_dir: &Path, event: &crate::api_events::ApiEvent) -> LoTaRResult<()> {
+    if let Some((rule, notice)) = Notice::from_rule(event) {
+        let now = jiff::Timestamp::now().as_second();
+        return keep_for_servers(tasks_dir, |options| options.automation, |server| server.keep_from_rule(&rule, &notice, now));
+    }
     let Some(notice) = Notice::failure(event) else {
         return Ok(());
     };
+    keep_for_servers(
+        tasks_dir,
+        |options| options.failure,
+        |server| {
+            server.failures.push(notice.clone());
+            let over = server.failures.len().saturating_sub(MAX_KEPT_FAILURES);
+            server.failures.drain(..over);
+        },
+    )
+}
+
+/// Changes the servers of a tasks folder that have a device with `level` on.
+fn keep_for_servers(tasks_dir: &Path, level: fn(&PushOptions) -> crate::api_types::PushLevel, keep: impl Fn(&mut Server)) -> LoTaRResult<()> {
     let folder = server_key(tasks_dir);
-    let listens = |server: &Server| server.folders.contains(&folder) && server.asks(|options| options.failure);
+    let listens = |server: &Server| server.folders.contains(&folder) && server.asks(level);
     if !state_dir::push().is_some_and(|dir| dir.join("push.json").exists()) || !state()?.servers.values().any(listens) {
         return Ok(());
     }
     change(|state| {
-        for server in state.servers.values_mut().filter(|server| listens(server)) {
-            server.failures.push(notice.clone());
-            let over = server.failures.len().saturating_sub(MAX_KEPT_FAILURES);
-            server.failures.drain(..over);
-        }
+        state.servers.values_mut().filter(|server| listens(server)).for_each(&keep);
         Ok(())
     })
 }
@@ -486,6 +551,7 @@ fn look(server: &str, served: &Served, events: Vec<Notice>) -> LoTaRResult<()> {
             notices.push(notice);
         }
         notices.append(&mut entry.failures);
+        notices.extend(entry.take_from_rules(jiff::Timestamp::now().as_second()));
         Ok(Some((vapid.clone(), entry.devices.clone(), notices)))
     })?;
     if let Some((vapid, devices, notices)) = announced
@@ -496,8 +562,8 @@ fn look(server: &str, served: &Served, events: Vec<Notice>) -> LoTaRResult<()> {
     Ok(())
 }
 
-fn has_failures(server: &str) -> bool {
-    state().is_ok_and(|state| state.servers.get(server).is_some_and(|server| !server.failures.is_empty()))
+fn has_unsent(server: &str) -> bool {
+    state().is_ok_and(|state| state.servers.get(server).is_some_and(Server::has_unsent))
 }
 
 /// Watches what happens on `served` for as long as the server runs.
@@ -506,7 +572,7 @@ pub fn start(served: Served) {
     let events = crate::api_events::subscribe();
     // One change often comes as several events.
     let settle = if is_fast_test() { Duration::from_millis(100) } else { Duration::from_secs(1) };
-    // Failures of other processes come through the state file only.
+    // What other processes and rules leave comes through the state file only.
     let poll = if is_fast_test() { Duration::from_millis(100) } else { Duration::from_secs(5) };
     let spawned = std::thread::Builder::new().name("lotar-push-watch".into()).spawn(move || {
         let mut happened = Vec::new();
@@ -514,8 +580,16 @@ pub fn start(served: Served) {
             if let Err(err) = look(&server, &served, std::mem::take(&mut happened)) {
                 warn(format_args!("{err}"));
             }
+            // By the clock: with an agent's output, events can come all the time.
+            let mut next_poll = Instant::now() + poll;
             loop {
-                match events.recv_timeout(poll) {
+                if Instant::now() >= next_poll {
+                    if has_unsent(&server) {
+                        break;
+                    }
+                    next_poll = Instant::now() + poll;
+                }
+                match events.recv_timeout(next_poll.saturating_duration_since(Instant::now())) {
                     Ok(event) => {
                         let notice = Notice::event(&event);
                         let wakes = !notice.is_empty()
@@ -528,7 +602,6 @@ pub fn start(served: Served) {
                             break;
                         }
                     }
-                    Err(RecvTimeoutError::Timeout) if has_failures(&server) => break,
                     Err(RecvTimeoutError::Timeout) => {}
                     Err(RecvTimeoutError::Disconnected) => return,
                 }
@@ -574,6 +647,34 @@ mod tests {
         ] {
             assert!(push_origin(endpoint).is_err(), "{endpoint}");
         }
+    }
+
+    #[test]
+    fn what_a_rule_repeats_within_the_time_comes_once() {
+        let said = |id: &str, body: &str| {
+            let data = serde_json::json!({ "id": id, "rule": "Loop", "title": "T", "body": body });
+            Notice::from_rule(&crate::api_events::ApiEvent { kind: "automation_notify".into(), data }).unwrap().1
+        };
+        let mut server = Server::default();
+        let mut say = |rule: &str, id: &str, body: &str, now: i64| {
+            server.keep_from_rule(rule, &said(id, body), now);
+            server.take_from_rules(now).len()
+        };
+        assert_eq!(say("Loop", "DEMO-1", "again", 1000), 1);
+        assert_eq!(say("Loop", "DEMO-1", "again", 1000 + REPEAT_SECONDS - 1), 0);
+        // Another rule, ticket or text is something else.
+        assert_eq!([say("Other", "DEMO-1", "again", 1001), say("Loop", "DEMO-2", "again", 1001), say("Loop", "DEMO-1", "new", 1001)], [1, 1, 1]);
+        // The time runs from the one that came, also when the rule repeats it all the time.
+        assert_eq!(say("Loop", "DEMO-1", "again", 1000 + REPEAT_SECONDS), 1);
+        assert_eq!(say("Loop", "DEMO-1", "again", 500), 1, "the clock was set back");
+
+        // While the server is down.
+        for now in [2000, 2000 + 2 * REPEAT_SECONDS] {
+            server.keep_from_rule("Loop", &said("DEMO-1", "waits"), now);
+        }
+        assert!(server.has_unsent());
+        assert_eq!(server.take_from_rules(3000).len(), 1);
+        assert!(!server.has_unsent());
     }
 
     #[test]

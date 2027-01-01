@@ -2,7 +2,7 @@
 //! (DEV-2382). It becomes empty text, which in `set: { description: ... }`
 //! deletes the ticket's description.
 use crate::automation::template::{ListKey, TASK_PREFIXES, list_names, variable_names, variables_in, variables_in_shell};
-use crate::automation::types::{AutomationAction, AutomationFile, AutomationRunAction};
+use crate::automation::types::{AutomationAction, AutomationFile, AutomationNotify, AutomationRunAction};
 use crate::config::types::ResolvedConfig;
 use crate::config::validation::errors::{ValidationError, ValidationResult};
 use crate::services::automation_condition_names::{Scope, nearest};
@@ -46,6 +46,10 @@ fn action_variables(action: &AutomationAction, config: &ResolvedConfig) -> BTree
     }
     if let Some(comment) = action.comment.as_ref() {
         expand_comment(comment, &mut read);
+    }
+    if let Some((title, body)) = action.notify.as_ref().map(AutomationNotify::parts) {
+        read(title);
+        read(body);
     }
     let agent = action.agent.iter().flat_map(|agent| [&agent.model, &agent.effort, &agent.provider, &agent.prompt, &agent.thread_name]);
     let texts = [&action.note, &action.refuse].into_iter().chain(agent).flatten().chain(action.tell_agent.iter().map(|tell| &tell.message));

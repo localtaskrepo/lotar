@@ -96,20 +96,26 @@ pub fn emit_config_updated(triggered_by: Option<&str>) {
     emit(&ApiEvent { kind: "config_updated".into(), data: payload });
 }
 
-type FailureObserver = fn(&std::path::Path, &ApiEvent);
-static FAILURE_OBSERVER: std::sync::OnceLock<FailureObserver> = std::sync::OnceLock::new();
+type PushObserver = fn(&std::path::Path, &ApiEvent);
+static PUSH_OBSERVER: std::sync::OnceLock<PushObserver> = std::sync::OnceLock::new();
 
-/// Hears of every failed sync and rule of this process, with the tasks folder it happened in (DEV-2529).
-pub fn set_failure_observer(observer: FailureObserver) {
+/// Hears of every failed sync and rule of this process (DEV-2529) and of what its rules notify (DEV-2572), with the
+/// tasks folder it happened in.
+pub fn set_push_observer(observer: PushObserver) {
     // Every entry point installs the same one.
-    let _ = FAILURE_OBSERVER.set(observer);
+    let _ = PUSH_OBSERVER.set(observer);
 }
 
 /// [`emit`] for a `sync_failed` or `automation_failed` event. The folder goes to the observer only, never into the
 /// event, which browsers read.
 pub fn emit_failure(tasks_dir: &std::path::Path, event: &ApiEvent) {
     emit(event);
-    if let Some(observer) = FAILURE_OBSERVER.get() {
+    notify_devices(tasks_dir, event);
+}
+
+/// Hands an event to the notifications only: nothing that reads the event stream sees it.
+pub fn notify_devices(tasks_dir: &std::path::Path, event: &ApiEvent) {
+    if let Some(observer) = PUSH_OBSERVER.get() {
         observer(tasks_dir, event);
     }
 }

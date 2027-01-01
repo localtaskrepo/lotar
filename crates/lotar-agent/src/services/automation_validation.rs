@@ -1,4 +1,6 @@
-use crate::automation::types::{AutomationAction, AutomationComment, AutomationConditionGroup, AutomationFieldCondition, AutomationFile, AutomationRunAction};
+use crate::automation::types::{
+    AutomationAction, AutomationComment, AutomationConditionGroup, AutomationFieldCondition, AutomationFile, AutomationNotify, AutomationRunAction,
+};
 use crate::config::AgentConfigExt;
 use crate::config::types::ResolvedConfig;
 use crate::config::validation::errors::{ValidationError, ValidationResult};
@@ -299,6 +301,13 @@ fn validate_action(action: &AutomationAction, (rule, event): (&str, &str), known
         result.add_error(ValidationError::warning(Some("automation".to_string()), format!("Rule '{rule}' ({event}): the note is empty.")));
     }
 
+    if let Some((title, body)) = action.notify.as_ref().map(AutomationNotify::parts)
+        && title.trim().is_empty()
+        && body.trim().is_empty()
+    {
+        result.add_error(ValidationError::error(Some("automation".to_string()), format!("Rule '{rule}' ({event}): notify needs a text, a title or a body.")));
+    }
+
     if let Some(tell) = action.tell_agent.as_ref() {
         if tell.message.trim().is_empty() {
             result.add_error(ValidationError::error(Some("automation".to_string()), "tell_agent needs a message.".to_string()));
@@ -404,6 +413,21 @@ mod tests {
         assert!(warnings("tell_agent: { message: hi, agent: base }").contains("unknown agent profile 'base'"));
         assert!(!warnings("set: { assignee: '@fix' }").contains("unknown agent profile"));
         assert!(!warnings("set: { assignee: '${{task.reporter}}' }").contains("unknown agent profile"));
+    }
+
+    #[test]
+    fn checks_notify() {
+        let problems = |notify: &str| {
+            let result = validate(&format!("automation:\n  rules:\n    - name: Tell\n      on:\n        updated:\n          notify: {notify}\n"));
+            let texts = |errors: &[ValidationError]| errors.iter().map(ToString::to_string).collect::<String>();
+            (texts(&result.errors), texts(&result.warnings))
+        };
+        for good in ["'${{ticket.title}}'", "{ title: Done }", "{ body: Done }", "{ title: '${{ticket.id}}', body: Done }"] {
+            assert_eq!(problems(good), (String::new(), String::new()), "{good}");
+        }
+        for empty in ["' '", "{}", "{ title: '', body: ' ' }"] {
+            assert!(problems(empty).0.contains("Rule 'Tell' (updated): notify needs a text, a title or a body"), "{empty}");
+        }
     }
 
     /// DEV-852: a comment's question is checked as `lotar comment

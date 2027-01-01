@@ -230,3 +230,16 @@ fn a_custom_field_warns_only_when_no_project_of_the_rule_can_have_it() {
     std::fs::write(tf.tasks_root.join("ABC/config.yml"), "custom_fields: ['*']\n").unwrap();
     assert!(warnings_in(&tf.tasks_root, None).is_empty());
 }
+
+#[test]
+fn a_notification_is_checked_and_simulated() {
+    for notify in ["'${{ticket.titel}}'", "{ title: '${{ticket.titel}}', body: x }", "{ body: '${{ticket.titel}}' }"] {
+        let found = warnings("updated", &format!("{{ notify: {notify} }}"));
+        assert!(found.len() == 1 && found[0].contains("did you mean '${{ticket.title}}'?"), "{notify}: {found:?}");
+    }
+    let tf = workspace(AREA, &rule("updated", "{ notify: 'Now ${{ticket.status}}' }"));
+    let dir = tf.get_temp_path();
+    lotar_in(dir).stdout_ok(&["add", "Ship it", "-p", "ABC"]);
+    let simulated = lotar_in(dir).stdout_ok(&["automation", "simulate", "--ticket", "ABC-1", "--event", "updated"]);
+    assert!(simulated.contains("Notify the devices with notifications on: ABC-1: Ship it: Now Todo"), "{simulated}");
+}

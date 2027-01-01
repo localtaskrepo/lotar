@@ -30,6 +30,8 @@ pub(super) struct Seen {
 /// A kind of event a device chooses Sound, Silent or Off for; the first in this order names the message.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub(super) enum Topic {
+    /// What a rule says was written for the occasion, so it comes before lotar's own words.
+    Automation,
     Waiting,
     Assigned,
     JobFailed,
@@ -41,6 +43,7 @@ pub(super) enum Topic {
 impl Topic {
     fn level(self, options: &PushOptions) -> PushLevel {
         match self {
+            Self::Automation => options.automation,
             Self::Waiting => options.waiting,
             Self::Assigned => options.assigned,
             Self::JobFailed => options.job_failed,
@@ -122,6 +125,19 @@ impl Notice {
         }
     }
 
+    /// An `automation_notify` event: the rule's name and what it says.
+    pub(super) fn from_rule(event: &ApiEvent) -> Option<(String, Self)> {
+        let text = |key| event.data.get(key).and_then(|value| value.as_str()).unwrap_or_default();
+        let title = text("title").chars().take(MAX_TEXT_CHARS).collect();
+        (event.kind == "automation_notify").then(|| (text("rule").to_string(), Self::new(Topic::Automation, text("id"), title, text("body"))))
+    }
+
+    /// Adds what another rule says about the same ticket.
+    fn append(&mut self, other: &Self) {
+        let text = if other.title == self.title { other.body.clone() } else { format!("{}: {}", other.title, other.body) };
+        self.body = format!("{}\n{text}", self.body).chars().take(MAX_TEXT_CHARS).collect();
+    }
+
     /// Gives a job's notice the ticket's title.
     pub(super) fn describe(&mut self, tickets: Option<&BTreeMap<String, Ticket>>, followed: &BTreeMap<String, Seen>) {
         if self.body.is_empty()
@@ -150,6 +166,7 @@ pub(super) fn mine(tickets: &BTreeMap<String, Ticket>) -> BTreeSet<String> {
 }
 
 /// The messages a device gets: one per ticket, named by the first kind it has on, with sound when any of them has it.
+/// What several rules say about a ticket is all in it.
 pub(super) fn messages(notices: &[Notice], options: &PushOptions) -> Vec<Message> {
     let mut wanted: Vec<(&Notice, PushLevel)> = notices
         .iter()
@@ -158,11 +175,16 @@ pub(super) fn messages(notices: &[Notice], options: &PushOptions) -> Vec<Message
         .filter(|(_, level)| *level != PushLevel::Off)
         .collect();
     wanted.sort_by_key(|(notice, _)| notice.topic);
-    let mut merged: Vec<(&Notice, PushLevel)> = Vec::new();
+    let mut merged: Vec<(Notice, PushLevel)> = Vec::new();
     for (notice, level) in wanted {
         match merged.iter_mut().find(|(first, _)| !notice.id.is_empty() && first.id == notice.id) {
-            Some((_, loudest)) => *loudest = (*loudest).max(level),
-            None => merged.push((notice, level)),
+            Some((first, loudest)) => {
+                *loudest = (*loudest).max(level);
+                if notice.topic == Topic::Automation && first != notice {
+                    first.append(notice);
+                }
+            }
+            None => merged.push((notice.clone(), level)),
         }
     }
     let message = |title: String, body: String, url: String, level: PushLevel| Message {
@@ -214,6 +236,19 @@ mod tests {
         let many = messages(&notices, &PushOptions::default());
         assert_eq!(many.len(), 1);
         assert_eq!((many[0].title.as_str(), many[0].body.as_str()), ("4 tickets are waiting for you", "DEMO-1, DEMO-2, DEMO-3, DEMO-4"));
+    }
+
+    #[test]
+    fn what_rules_say_names_the_message_and_is_all_in_it() {
+        let rule = |title: &str, body: &str| Notice::new(Topic::Automation, "DEMO-1", title.into(), body);
+        let notices = [waiting("DEMO-1"), rule("Deploy", "Failed"), rule("Deploy", "Twice"), rule("Cost", "Too high")];
+        let mut options = PushOptions { automation: PushLevel::Silent, ..PushOptions::default() };
+        let all = messages(&notices, &options);
+        assert_eq!((all.len(), all[0].title.as_str(), all[0].body.as_str(), all[0].silent), (1, "Deploy", "Failed\nTwice\nCost: Too high", false));
+        options.waiting = PushLevel::Off;
+        assert!(messages(&notices, &options)[0].silent);
+        options.automation = PushLevel::Off;
+        assert!(messages(&notices, &options).is_empty());
     }
 
     #[test]

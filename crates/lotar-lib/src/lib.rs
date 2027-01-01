@@ -27,8 +27,8 @@ pub use lotar_agent::{api_events, api_types, automation, config, hooks, job_env,
 /// DEV-1516). Every entry point calls it once at start.
 pub fn install_hooks() {
     lotar_agent::install_hooks();
-    // Every process's failed syncs and rules reach the notifications (DEV-2529).
-    api_events::set_failure_observer(services::push::record_failure);
+    // Every process's failed syncs and rules (DEV-2529) and its rules' notifications (DEV-2572) reach the devices.
+    api_events::set_push_observer(services::push::record);
     #[cfg(feature = "t3")]
     lotar_agent_t3::register();
 }

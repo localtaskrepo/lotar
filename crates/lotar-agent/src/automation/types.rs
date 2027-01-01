@@ -564,6 +564,9 @@ pub struct AutomationAction {
     /// Takes `${{...}}` templates like `comment`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub note: Option<String>,
+    /// Notifies the devices that turned notifications on (DEV-2572).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub notify: Option<AutomationNotify>,
     /// Settings for the agent job this action starts by assigning the
     /// ticket to an agent profile.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -739,6 +742,41 @@ impl AutomationComment {
         match self {
             Self::Text(_) => None,
             Self::Map(map) => map.question.as_ref(),
+        }
+    }
+}
+
+/// A `notify` action: the text alone, or a map with a title, a body or both. All take `${{...}}` templates.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(untagged)]
+pub enum AutomationNotify {
+    Text(String),
+    Map(AutomationNotifyMap),
+}
+
+impl<'de> Deserialize<'de> for AutomationNotify {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        text_or_map(deserializer, Self::Text, Self::Map)
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
+#[serde(deny_unknown_fields)]
+pub struct AutomationNotifyMap {
+    /// Left out: the ticket's ID and title.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub title: String,
+    /// Left out: the ticket's title.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub body: String,
+}
+
+impl AutomationNotify {
+    /// The title and the body as written; either can be empty.
+    pub fn parts(&self) -> (&str, &str) {
+        match self {
+            Self::Text(text) => ("", text),
+            Self::Map(map) => (&map.title, &map.body),
         }
     }
 }

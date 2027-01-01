@@ -58,7 +58,7 @@ The same card has the attachment and link options: show attachments, show link r
 
 ## Notifications
 
-**Turn on notifications** makes the server notify this device. A new device is told about tickets that start waiting for you (with sound) and about changes to tickets you follow (silently). Once it is on, the card asks for each kind of event whether it comes with **Sound**, **Silent** or **Off**:
+**Turn on notifications** makes the server notify this device. A new device is told about tickets that start waiting for you and what automation rules notify (with sound), and about changes to tickets you follow (silently). Once it is on, the card asks for each kind of event whether it comes with **Sound**, **Silent** or **Off**:
 
 | Choice | Announces | New device |
 | --- | --- | --- |
@@ -68,10 +68,11 @@ The same card has the attachment and link options: show attachments, show link r
 | An agent job fails | On any ticket. | Off |
 | The agent queue stalls | Tickets wait, but no job starts, as [queue stall](./agent.md#queue-stalls) detection finds it. | Off |
 | A sync or automation rule fails | Also a rule or sync that ran outside the server, on the same machine. Not a dry run, and not a sync that stops before it starts, such as one with a refused login. | Off |
+| An automation rule notifies you | What a rule's [`notify`](./automation.md#phone-notifications) action says, in its own words. | Sound |
 
 **Follow a ticket** with the bell in its header; the bell is blue while you do. Following belongs to the server, so every device of yours that wants followed tickets hears about it. Only what happens from then on is announced.
 
-One change to a ticket sends a device one notification, named by the first kind in this list that the device has on, and with sound if any of them has it. More than three at once come as one notification; when all are waiting tickets it opens the board of everything waiting for you. Tapping a notification opens its ticket.
+One change to a ticket sends a device one notification, named by what an automation rule says, or else by the first kind in this list that the device has on, and with sound if any of them has it. More than three at once come as one notification; when all are waiting tickets it opens the board of everything waiting for you. Tapping a notification opens its ticket.
 
 **Keep notifications on screen until I dismiss them** appears where the browser can do that. Ringtone, volume and vibration are set in the device's own notification settings.
 

@@ -35,6 +35,8 @@ pub struct PushOptions {
     pub queue_stalled: PushLevel,
     /// A sync or automation rule fails.
     pub failure: PushLevel,
+    /// An automation rule's `notify` action (DEV-2572).
+    pub automation: PushLevel,
     /// Notifications stay on screen until dismissed, where the browser can do it.
     pub keep_on_screen: bool,
 }
@@ -48,6 +50,7 @@ impl Default for PushOptions {
             job_failed: PushLevel::Off,
             queue_stalled: PushLevel::Off,
             failure: PushLevel::Off,
+            automation: PushLevel::Sound,
             keep_on_screen: false,
         }
     }

@@ -270,6 +270,11 @@ export function describeActionSteps(action: unknown): string[] {
         else if (text.trim()) steps.push(`comment ${quote(text)}`)
     }
     if (typeof record.note === 'string' && record.note.trim()) steps.push(`note ${quote(record.note)}`)
+    const notify = (
+        record.notify && typeof record.notify === 'object' ? record.notify : { body: record.notify }
+    ) as AutomationRecord
+    const said = [notify.title, notify.body].filter((text) => typeof text === 'string' && text.trim()).map(String)
+    if (said.length) steps.push(`notify your devices ${quote(said.join(': '))}`)
     if (record.run) {
         if (typeof record.run === 'string') steps.push(`run ${quote(record.run, 40)}`)
         else if (typeof record.run === 'object') {

@@ -182,6 +182,17 @@ describe('automationRules utilities', () => {
         ])
     })
 
+    it('describes notify actions and keeps them yaml-only (DEV-2572)', () => {
+        const rule = { name: 'Tell me', on: { updated: { notify: '${{ticket.id}} is done' } } }
+        expect(getEditableRuleState(rule).editable).toBe(false)
+        expect(describeActionSteps(rule.on.updated)).toEqual(['notify your devices “${{ticket.id}} is done”'])
+        expect(describeActionSteps({ notify: { title: 'Deploy', body: 'Failed' } })).toEqual([
+            'notify your devices “Deploy: Failed”',
+        ])
+        expect(describeActionSteps({ notify: { title: 'Deploy' } })).toEqual(['notify your devices “Deploy”'])
+        expect(describeActionSteps({ notify: ' ' })).toEqual([])
+    })
+
     it('describes a note on the event log next to a comment (DEV-1027)', () => {
         expect(describeActionSteps({ comment: 'Done', note: 'Job ${{agent.job_id}} started' })).toEqual([
             'comment “Done”',

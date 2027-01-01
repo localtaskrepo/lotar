@@ -1,15 +1,18 @@
 title: 'Automations page at 390px: a long word in a rule''s text (a URL, a path) makes the page scroll sideways'
-status: InProgress
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2027-01-01T22:30:15.839486+00:00
-modified: 2027-01-01T22:37:51.824695+00:00
+modified: 2027-01-01T22:48:59.266+00:00
 effort: 2.21pt
 relationships:
+  blocks:
+  - DEV-2577
   related:
   - DEV-2572
+  - DEV-2577
 comments:
 - date: 2027-01-01T22:36:04.079847+00:00
   author: claude
@@ -63,10 +66,170 @@ comments:
     choice:
     - normal-instance
     note: 'Yes, run it on the normal instance. Refused: `npm run test:smoke:quick -- smoke/tests/ui.phone-layout.smoke.spec.ts -t "long word"` (`sandbox-exec: sandbox_apply: Operation not permitted`). The Done when needs it: the smoke test that fails before the fix, and the before/after screenshots. The fix is in `7f1efaa9d`, not on main. Kind sandbox, owner 2026-12-30, STD-1667 (`docs/decisions/2026-12-30-triage-normal-instance.md` in standards). To undo: revert this ticket''s commit.'
+- date: 2027-01-01T22:44:33.209386+00:00
+  author: claude
+  text: |-
+    Long words in a rule's text now break instead of widening the Automations page. Not live yet.
+
+    - **Changed:** `overflow-wrap: anywhere` on the rule's name and sentence, the "Run now" preview, the rule dialog's summary line and the simulator's result.
+    - **Page width at 390 px, before → after:** rules 724 → 390, simulator 807 → 390. The "Run now" preview hid 375 px of text and the dialog's summary 143 px; both now hide none.
+    - **Also fixed on desktop:** the "Run now" preview cut off the same word at 1440 and 1920 px.
+    - **Smoke test:** fails on main's UI (`rules: expected 334 to be less than or equal to 1`), passes with the fix. Its first sample word had hyphens, where browsers break anyway, so I replaced it with an unbroken one. The test stops at its first failure, the rules list; the other three places were measured before the fix by the screenshot script.
+    - **Overlap with main:** none, `git merge-tree` is clean.
+
+    Screenshots (before and after, light and dark, 1920, 1440 and 390 px):
+
+    - [rule-dialog-after-dark-1440](attachment:rule-dialog-after-dark-1440.bf994049f6ef5ba6667a3fe1fffc6a00.png)
+    - [rule-dialog-after-dark-1920](attachment:rule-dialog-after-dark-1920.364d8800871e72fb73ae086034e4be5d.png)
+    - [rule-dialog-after-dark-390](attachment:rule-dialog-after-dark-390.a917119f47d62fff7fc09d7cac3ec5bb.png)
+    - [rule-dialog-after-light-1440](attachment:rule-dialog-after-light-1440.3bb0a11acdc168740c0ced264733b08c.png)
+    - [rule-dialog-after-light-1920](attachment:rule-dialog-after-light-1920.a4193f8f91b3fd728aa5d9fddb5f9eb5.png)
+    - [rule-dialog-after-light-390](attachment:rule-dialog-after-light-390.6c1c24366190d5d5e46de136252d376a.png)
+    - [rule-dialog-before-dark-1440](attachment:rule-dialog-before-dark-1440.bf994049f6ef5ba6667a3fe1fffc6a00.png)
+    - [rule-dialog-before-dark-1920](attachment:rule-dialog-before-dark-1920.364d8800871e72fb73ae086034e4be5d.png)
+    - [rule-dialog-before-dark-390](attachment:rule-dialog-before-dark-390.722caf55726b4a419940cf3228ae694d.png)
+    - [rule-dialog-before-light-1440](attachment:rule-dialog-before-light-1440.3bb0a11acdc168740c0ced264733b08c.png)
+    - [rule-dialog-before-light-1920](attachment:rule-dialog-before-light-1920.a4193f8f91b3fd728aa5d9fddb5f9eb5.png)
+    - [rule-dialog-before-light-390](attachment:rule-dialog-before-light-390.93c539492e6b0d9d0abc5ba2625b66e3.png)
+    - [rules-after-dark-1440](attachment:rules-after-dark-1440.74d6ab52c759446ed0ac187a0ccaaacf.png)
+    - [rules-after-dark-1920](attachment:rules-after-dark-1920.1195b72f40910ee5f3bc5d0f6ab17f60.png)
+    - [rules-after-dark-390](attachment:rules-after-dark-390.31b2f4f3ff96e3044bc74758e86a43c3.png)
+    - [rules-after-light-1440](attachment:rules-after-light-1440.7a40c92f4729e6db7bba6ff57e562b94.png)
+    - [rules-after-light-1920](attachment:rules-after-light-1920.a2d413774f238984890855de491b143b.png)
+    - [rules-after-light-390](attachment:rules-after-light-390.e00f66a1beabc2eda1baf41aa6b359c6.png)
+    - [rules-before-dark-1440](attachment:rules-before-dark-1440.74d6ab52c759446ed0ac187a0ccaaacf.png)
+    - [rules-before-dark-1920](attachment:rules-before-dark-1920.1195b72f40910ee5f3bc5d0f6ab17f60.png)
+    - [rules-before-dark-390](attachment:rules-before-dark-390.0ea3a5ca3c4e95b89a3f54457c723daa.png)
+    - [rules-before-light-1440](attachment:rules-before-light-1440.7a40c92f4729e6db7bba6ff57e562b94.png)
+    - [rules-before-light-1920](attachment:rules-before-light-1920.a2d413774f238984890855de491b143b.png)
+    - [rules-before-light-390](attachment:rules-before-light-390.2e08524fc7e1d5a2d5540764dedd4b56.png)
+    - [run-preview-after-dark-1440](attachment:run-preview-after-dark-1440.0e2132c983221ef85d1ed488ab2fb17b.png)
+    - [run-preview-after-dark-1920](attachment:run-preview-after-dark-1920.0b6de79e938f178fb1aae8595679704f.png)
+    - [run-preview-after-dark-390](attachment:run-preview-after-dark-390.22a00f77c8a88dd8533f6a4a16004bc6.png)
+    - [run-preview-after-light-1440](attachment:run-preview-after-light-1440.ff608785f717f3a0ffbc9f838abb6bd4.png)
+    - [run-preview-after-light-1920](attachment:run-preview-after-light-1920.336e4e519ed8cbce2f0d72ba5f035502.png)
+    - [run-preview-after-light-390](attachment:run-preview-after-light-390.d39f8bfd948c1e5eedbc1ffab3d5077c.png)
+    - [run-preview-before-dark-1440](attachment:run-preview-before-dark-1440.0d13da4f9183dcaaaca1cbf1247204e5.png)
+    - [run-preview-before-dark-1920](attachment:run-preview-before-dark-1920.d9eb5ff22020111c5e5a2c72b09be74f.png)
+    - [run-preview-before-dark-390](attachment:run-preview-before-dark-390.4a5c6cdd6c1bfaec19989e61c1d81203.png)
+    - [run-preview-before-light-1440](attachment:run-preview-before-light-1440.a17c9c627ae63b43ebc07b0ce19cdb6a.png)
+    - [run-preview-before-light-1920](attachment:run-preview-before-light-1920.24839422838e05317dba3afed736c8eb.png)
+    - [run-preview-before-light-390](attachment:run-preview-before-light-390.d813f16162afbdff7e3096411ccad28c.png)
+    - [simulator-after-dark-1440](attachment:simulator-after-dark-1440.e7b40fdbecae55495af0245f4ef95112.png)
+    - [simulator-after-dark-1920](attachment:simulator-after-dark-1920.e16e123721922d29ff145538132fffa3.png)
+    - [simulator-after-dark-390](attachment:simulator-after-dark-390.807e17e23e3b1007596ee92e73ed69c4.png)
+    - [simulator-after-light-1440](attachment:simulator-after-light-1440.10570c91b9734078fdff7b5b9f3f92bf.png)
+    - [simulator-after-light-1920](attachment:simulator-after-light-1920.54099a3666e694c28c93e5275eecee2b.png)
+    - [simulator-after-light-390](attachment:simulator-after-light-390.37a26d2c3bdd850674cc3523e303928b.png)
+    - [simulator-before-dark-1440](attachment:simulator-before-dark-1440.e7b40fdbecae55495af0245f4ef95112.png)
+    - [simulator-before-dark-1920](attachment:simulator-before-dark-1920.e16e123721922d29ff145538132fffa3.png)
+    - [simulator-before-dark-390](attachment:simulator-before-dark-390.869e6b939e305b8e47fe5605d3298175.png)
+    - [simulator-before-light-1440](attachment:simulator-before-light-1440.10570c91b9734078fdff7b5b9f3f92bf.png)
+    - [simulator-before-light-1920](attachment:simulator-before-light-1920.54099a3666e694c28c93e5275eecee2b.png)
+    - [simulator-before-light-390](attachment:simulator-before-light-390.e99069c4e68426bc54643a4266ea30b3.png)
+  report:
+    commits:
+    - hash: a5786798635c360fc8534e2eb1ac6f795deeff0f
+      what: break long words in rule text, with smoke test
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed -- --no-build
+      result: passed
+      reason: on a fresh build of this branch's UI; 83 unit and 70 smoke tests
+    - command: npm run test:smoke:quick -- smoke/tests/ui.phone-layout.smoke.spec.ts -t 'long word'
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20270101T223738.403Z-28
+- date: 2027-01-01T22:44:50.742448+00:00
+  author: automation
+  text: 'Screenshot check passed: 48 shots, 4 views; the review starts (STD-1041)'
+  job: job-20270101T224446.681Z-29
+- date: 2027-01-01T22:48:51.572864+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    Long words now break in all four places the ticket names, and nothing else changed.
+
+    - **Read:** the diff of `a57867986` (three style rules, one smoke test), the ticket, and recent commits to the editor and the smoke spec.
+    - **Measured at 390 px**, with the rule switched off in the page → with the fix: rules list 334 px too wide → 0, simulator 417 → 0, "Run now" preview 375 px cut off → 0, dialog summary 143 → 0. These match the fix agent's numbers.
+    - **Also tried:** a manual rule whose name is the URL: the "Run now" dialog's title and hint were 699 px too wide, now 0. The Config page, which shows the same editor, doesn't scroll sideways.
+    - **Screenshots:** read all 48 attached, and took my own of the after state in light and dark at 1920, 1440 and 390 px. No visible problem.
+    - **Before the fix:** I didn't rerun the smoke test on main's UI; the overflow it checks for is the one I reproduced above.
+    - **Minor, filed:** [DEV-2577](https://lotar.pyxzl.net/task/DEV-2577). The rule dialog still scrolls sideways at 390 px for a long word in the "Try it" result or the manual-run hint. This branch didn't touch those two; it starts after this merge.
+  report:
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:smoke:quick:agent -- smoke/tests/ui.phone-layout.smoke.spec.ts
+      result: passed
+    - command: npm run test:changed -- --no-build
+      result: passed
+    - command: smoke test against main's UI
+      result: not_run
+      reason: same overflow reproduced by switching the CSS rule off in the page
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Merge
+  job: job-20270101T224453.498Z-30
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae9db3244f759e45a0ff89ecaa5fb0614e67814329352339c61abffd166068215
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A88bfb9a8a9f91fe6850a6d0ec3a439fe106509c1fb8db899d1b75e510a8bc058
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7fe0f27511417251242197473ac39457517913dbbce082f7cfa70f2733fea864
+- attachment: rule-dialog-after-dark-1440.bf994049f6ef5ba6667a3fe1fffc6a00.png
+- attachment: rule-dialog-after-dark-1920.364d8800871e72fb73ae086034e4be5d.png
+- attachment: rule-dialog-after-dark-390.a917119f47d62fff7fc09d7cac3ec5bb.png
+- attachment: rule-dialog-after-light-1440.3bb0a11acdc168740c0ced264733b08c.png
+- attachment: rule-dialog-after-light-1920.a4193f8f91b3fd728aa5d9fddb5f9eb5.png
+- attachment: rule-dialog-after-light-390.6c1c24366190d5d5e46de136252d376a.png
+- attachment: rule-dialog-before-dark-1440.bf994049f6ef5ba6667a3fe1fffc6a00.png
+- attachment: rule-dialog-before-dark-1920.364d8800871e72fb73ae086034e4be5d.png
+- attachment: rule-dialog-before-dark-390.722caf55726b4a419940cf3228ae694d.png
+- attachment: rule-dialog-before-light-1440.3bb0a11acdc168740c0ced264733b08c.png
+- attachment: rule-dialog-before-light-1920.a4193f8f91b3fd728aa5d9fddb5f9eb5.png
+- attachment: rule-dialog-before-light-390.93c539492e6b0d9d0abc5ba2625b66e3.png
+- attachment: rules-after-dark-1440.74d6ab52c759446ed0ac187a0ccaaacf.png
+- attachment: rules-after-dark-1920.1195b72f40910ee5f3bc5d0f6ab17f60.png
+- attachment: rules-after-dark-390.31b2f4f3ff96e3044bc74758e86a43c3.png
+- attachment: rules-after-light-1440.7a40c92f4729e6db7bba6ff57e562b94.png
+- attachment: rules-after-light-1920.a2d413774f238984890855de491b143b.png
+- attachment: rules-after-light-390.e00f66a1beabc2eda1baf41aa6b359c6.png
+- attachment: rules-before-dark-1440.74d6ab52c759446ed0ac187a0ccaaacf.png
+- attachment: rules-before-dark-1920.1195b72f40910ee5f3bc5d0f6ab17f60.png
+- attachment: rules-before-dark-390.0ea3a5ca3c4e95b89a3f54457c723daa.png
+- attachment: rules-before-light-1440.7a40c92f4729e6db7bba6ff57e562b94.png
+- attachment: rules-before-light-1920.a2d413774f238984890855de491b143b.png
+- attachment: rules-before-light-390.2e08524fc7e1d5a2d5540764dedd4b56.png
+- attachment: run-preview-after-dark-1440.0e2132c983221ef85d1ed488ab2fb17b.png
+- attachment: run-preview-after-dark-1920.0b6de79e938f178fb1aae8595679704f.png
+- attachment: run-preview-after-dark-390.22a00f77c8a88dd8533f6a4a16004bc6.png
+- attachment: run-preview-after-light-1440.ff608785f717f3a0ffbc9f838abb6bd4.png
+- attachment: run-preview-after-light-1920.336e4e519ed8cbce2f0d72ba5f035502.png
+- attachment: run-preview-after-light-390.d39f8bfd948c1e5eedbc1ffab3d5077c.png
+- attachment: run-preview-before-dark-1440.0d13da4f9183dcaaaca1cbf1247204e5.png
+- attachment: run-preview-before-dark-1920.d9eb5ff22020111c5e5a2c72b09be74f.png
+- attachment: run-preview-before-dark-390.4a5c6cdd6c1bfaec19989e61c1d81203.png
+- attachment: run-preview-before-light-1440.a17c9c627ae63b43ebc07b0ce19cdb6a.png
+- attachment: run-preview-before-light-1920.24839422838e05317dba3afed736c8eb.png
+- attachment: run-preview-before-light-390.d813f16162afbdff7e3096411ccad28c.png
+- attachment: simulator-after-dark-1440.e7b40fdbecae55495af0245f4ef95112.png
+- attachment: simulator-after-dark-1920.e16e123721922d29ff145538132fffa3.png
+- attachment: simulator-after-dark-390.807e17e23e3b1007596ee92e73ed69c4.png
+- attachment: simulator-after-light-1440.10570c91b9734078fdff7b5b9f3f92bf.png
+- attachment: simulator-after-light-1920.54099a3666e694c28c93e5275eecee2b.png
+- attachment: simulator-after-light-390.37a26d2c3bdd850674cc3523e303928b.png
+- attachment: simulator-before-dark-1440.e7b40fdbecae55495af0245f4ef95112.png
+- attachment: simulator-before-dark-1920.e16e123721922d29ff145538132fffa3.png
+- attachment: simulator-before-dark-390.869e6b939e305b8e47fe5605d3298175.png
+- attachment: simulator-before-light-1440.10570c91b9734078fdff7b5b9f3f92bf.png
+- attachment: simulator-before-light-1920.54099a3666e694c28c93e5275eecee2b.png
+- attachment: simulator-before-light-390.e99069c4e68426bc54643a4266ea30b3.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A19b7226fc05d36f22a84c6bd68774abaa24c80ca78a10f7d63c1f6e11ff4e721
 description: |-
   Found in the review of DEV-2572; not caused by it.
 
@@ -77,10 +240,10 @@ description: |-
 
   ## Done when
 
-  - [ ] At 390 px the page is 390 px wide with such a rule (smoke test that fails before the fix).
-  - [ ] Before and after screenshots.
+  - [x] At 390 px the page is 390 px wide with such a rule (smoke test that fails before the fix).
+  - [x] Before and after screenshots.
 
-  - [ ] The same long word stays inside the "Run now" preview, the rule dialog's summary line and the simulator's result at 390 px (same smoke test).
+  - [x] The same long word stays inside the "Run now" preview, the rule dialog's summary line and the simulator's result at 390 px (same smoke test).
 tags:
 - automations-page
 - spare
@@ -189,4 +352,302 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7fe0f27511417251242197473ac39457517913dbbce082f7cfa70f2733fea864
+- at: 2027-01-01T22:44:17.189804+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rule-dialog-after-dark-1440.bf994049f6ef5ba6667a3fe1fffc6a00.png
+- at: 2027-01-01T22:44:17.344004+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rule-dialog-after-dark-1920.364d8800871e72fb73ae086034e4be5d.png
+- at: 2027-01-01T22:44:17.484781+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rule-dialog-after-dark-390.a917119f47d62fff7fc09d7cac3ec5bb.png
+- at: 2027-01-01T22:44:17.625815+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rule-dialog-after-light-1440.3bb0a11acdc168740c0ced264733b08c.png
+- at: 2027-01-01T22:44:17.773816+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rule-dialog-after-light-1920.a4193f8f91b3fd728aa5d9fddb5f9eb5.png
+- at: 2027-01-01T22:44:17.925744+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rule-dialog-after-light-390.6c1c24366190d5d5e46de136252d376a.png
+- at: 2027-01-01T22:44:18.064535+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rule-dialog-before-dark-1440.bf994049f6ef5ba6667a3fe1fffc6a00.png
+- at: 2027-01-01T22:44:18.202516+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rule-dialog-before-dark-1920.364d8800871e72fb73ae086034e4be5d.png
+- at: 2027-01-01T22:44:18.352824+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rule-dialog-before-dark-390.722caf55726b4a419940cf3228ae694d.png
+- at: 2027-01-01T22:44:18.495608+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rule-dialog-before-light-1440.3bb0a11acdc168740c0ced264733b08c.png
+- at: 2027-01-01T22:44:18.638099+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rule-dialog-before-light-1920.a4193f8f91b3fd728aa5d9fddb5f9eb5.png
+- at: 2027-01-01T22:44:18.787843+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rule-dialog-before-light-390.93c539492e6b0d9d0abc5ba2625b66e3.png
+- at: 2027-01-01T22:44:18.934109+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rules-after-dark-1440.74d6ab52c759446ed0ac187a0ccaaacf.png
+- at: 2027-01-01T22:44:19.075138+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rules-after-dark-1920.1195b72f40910ee5f3bc5d0f6ab17f60.png
+- at: 2027-01-01T22:44:19.221337+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rules-after-dark-390.31b2f4f3ff96e3044bc74758e86a43c3.png
+- at: 2027-01-01T22:44:19.361840+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rules-after-light-1440.7a40c92f4729e6db7bba6ff57e562b94.png
+- at: 2027-01-01T22:44:19.503870+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rules-after-light-1920.a2d413774f238984890855de491b143b.png
+- at: 2027-01-01T22:44:19.665111+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rules-after-light-390.e00f66a1beabc2eda1baf41aa6b359c6.png
+- at: 2027-01-01T22:44:19.801616+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rules-before-dark-1440.74d6ab52c759446ed0ac187a0ccaaacf.png
+- at: 2027-01-01T22:44:19.950038+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rules-before-dark-1920.1195b72f40910ee5f3bc5d0f6ab17f60.png
+- at: 2027-01-01T22:44:20.096620+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rules-before-dark-390.0ea3a5ca3c4e95b89a3f54457c723daa.png
+- at: 2027-01-01T22:44:20.245934+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rules-before-light-1440.7a40c92f4729e6db7bba6ff57e562b94.png
+- at: 2027-01-01T22:44:20.383614+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rules-before-light-1920.a2d413774f238984890855de491b143b.png
+- at: 2027-01-01T22:44:20.527869+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rules-before-light-390.2e08524fc7e1d5a2d5540764dedd4b56.png
+- at: 2027-01-01T22:44:20.680872+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:run-preview-after-dark-1440.0e2132c983221ef85d1ed488ab2fb17b.png
+- at: 2027-01-01T22:44:20.831015+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:run-preview-after-dark-1920.0b6de79e938f178fb1aae8595679704f.png
+- at: 2027-01-01T22:44:20.981214+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:run-preview-after-dark-390.22a00f77c8a88dd8533f6a4a16004bc6.png
+- at: 2027-01-01T22:44:21.127040+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:run-preview-after-light-1440.ff608785f717f3a0ffbc9f838abb6bd4.png
+- at: 2027-01-01T22:44:21.273740+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:run-preview-after-light-1920.336e4e519ed8cbce2f0d72ba5f035502.png
+- at: 2027-01-01T22:44:21.415632+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:run-preview-after-light-390.d39f8bfd948c1e5eedbc1ffab3d5077c.png
+- at: 2027-01-01T22:44:21.560424+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:run-preview-before-dark-1440.0d13da4f9183dcaaaca1cbf1247204e5.png
+- at: 2027-01-01T22:44:21.704201+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:run-preview-before-dark-1920.d9eb5ff22020111c5e5a2c72b09be74f.png
+- at: 2027-01-01T22:44:21.848460+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:run-preview-before-dark-390.4a5c6cdd6c1bfaec19989e61c1d81203.png
+- at: 2027-01-01T22:44:21.998285+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:run-preview-before-light-1440.a17c9c627ae63b43ebc07b0ce19cdb6a.png
+- at: 2027-01-01T22:44:22.142626+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:run-preview-before-light-1920.24839422838e05317dba3afed736c8eb.png
+- at: 2027-01-01T22:44:22.289495+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:run-preview-before-light-390.d813f16162afbdff7e3096411ccad28c.png
+- at: 2027-01-01T22:44:22.438426+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:simulator-after-dark-1440.e7b40fdbecae55495af0245f4ef95112.png
+- at: 2027-01-01T22:44:22.588577+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:simulator-after-dark-1920.e16e123721922d29ff145538132fffa3.png
+- at: 2027-01-01T22:44:22.737852+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:simulator-after-dark-390.807e17e23e3b1007596ee92e73ed69c4.png
+- at: 2027-01-01T22:44:22.880371+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:simulator-after-light-1440.10570c91b9734078fdff7b5b9f3f92bf.png
+- at: 2027-01-01T22:44:23.030624+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:simulator-after-light-1920.54099a3666e694c28c93e5275eecee2b.png
+- at: 2027-01-01T22:44:23.177467+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:simulator-after-light-390.37a26d2c3bdd850674cc3523e303928b.png
+- at: 2027-01-01T22:44:23.317734+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:simulator-before-dark-1440.e7b40fdbecae55495af0245f4ef95112.png
+- at: 2027-01-01T22:44:23.454868+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:simulator-before-dark-1920.e16e123721922d29ff145538132fffa3.png
+- at: 2027-01-01T22:44:23.609175+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:simulator-before-dark-390.869e6b939e305b8e47fe5605d3298175.png
+- at: 2027-01-01T22:44:23.759273+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:simulator-before-light-1440.10570c91b9734078fdff7b5b9f3f92bf.png
+- at: 2027-01-01T22:44:23.896849+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:simulator-before-light-1920.54099a3666e694c28c93e5275eecee2b.png
+- at: 2027-01-01T22:44:24.039551+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:simulator-before-light-390.e99069c4e68426bc54643a4266ea30b3.png
+- at: 2027-01-01T22:44:32.391259+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2027-01-01T22:44:32.689633+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2027-01-01T22:44:33.026603+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2027-01-01T22:44:45.349166+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2027-01-01T22:44:52.028305+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2027-01-01T22:44:59.348897+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A19b7226fc05d36f22a84c6bd68774abaa24c80ca78a10f7d63c1f6e11ff4e721
+- at: 2027-01-01T22:48:43.983560+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-2577"],"related":["DEV-2577"]}'
+- at: 2027-01-01T22:48:58.956282+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: automations-page, spare, ui
+    new: automations-page, spare, ui, review-passed
+- at: 2027-01-01T22:48:59.266+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: automations-page, spare, ui, review-passed
+    new: automations-page, spare, ui
 fix_provider: claude

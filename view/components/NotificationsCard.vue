@@ -107,6 +107,7 @@ const KINDS: { key: Kind; title: string; about?: string }[] = [
   { key: 'job_failed', title: 'An agent job fails', about: 'On any ticket.' },
   { key: 'queue_stalled', title: 'The agent queue stalls', about: 'Tickets wait, but no job starts.' },
   { key: 'failure', title: 'A sync or automation rule fails' },
+  { key: 'automation', title: 'An automation rule notifies you', about: 'In the words of whoever wrote the rule.' },
 ]
 
 const HINDRANCES: Partial<Record<NotificationsState, { problem: string; remedy?: string }>> = {

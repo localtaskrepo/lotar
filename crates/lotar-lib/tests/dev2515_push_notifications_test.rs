@@ -443,7 +443,7 @@ fn a_filter_that_cannot_be_used_is_a_configuration_error() {
 
 /// The choices of a new device (DEV-2529).
 fn defaults() -> Value {
-    json!({ "waiting": "sound", "followed": "silent", "assigned": "off", "job_failed": "off", "queue_stalled": "off", "failure": "off", "keep_on_screen": false })
+    json!({ "waiting": "sound", "followed": "silent", "assigned": "off", "job_failed": "off", "queue_stalled": "off", "failure": "off", "automation": "sound", "keep_on_screen": false })
 }
 
 fn choose(serve: &ServeChild, endpoint: &str, changes: &[(&str, Value)]) {
@@ -541,5 +541,56 @@ fn a_rule_that_fails_in_another_process_is_announced() {
     let push = fixture.service.next();
     assert_eq!(push.message["title"], "Automation rule 'broken' failed on DEMO-1");
     assert_eq!(push.message["url"], "/task/DEMO-1");
+    assert!(serve.stop().success());
+}
+
+/// DEV-2572: a rule's `notify` reaches the devices from any process, once in a while.
+#[test]
+fn a_rule_notifies_the_devices_that_want_it_from_another_process() {
+    let fixture = Fixture::new();
+    fixture.write(1, "Ship it", "Todo", "ben");
+    std::fs::write(
+        fixture.repo.join(".tasks/automation.yml"),
+        "automation:\n  rules:\n    - { name: done, when: { status: Done }, on: { updated: { notify: 'Was ${{previous.status}}' } } }\n    - { name: by hand, on: { manual: { notify: { title: 'Look at ${{ticket.id}}', body: Now } } } }\n",
+    )
+    .unwrap();
+    let mut serve = fixture.serve();
+    let (loud, quiet, off) = (fixture.service.device("loud"), fixture.service.device("quiet"), fixture.service.device("off"));
+    for (device, level) in [(&loud, "sound"), (&quiet, "silent"), (&off, "off")] {
+        subscribe(&serve, device);
+        choose(&serve, device, &[("automation", json!(level))]);
+    }
+    let lotar = |args: &[&str]| {
+        let mut cmd = crate::common::lotar_cmd().unwrap();
+        cmd.current_dir(&fixture.repo).env("LOTAR_PUSH_STATE_DIR", &fixture.state).env("LOTAR_TEST_FAST_IO", "1").args(args).assert().success();
+    };
+    // One for each of the two devices, in any order.
+    let next_two = || {
+        let mut pushes = [fixture.service.next(), fixture.service.next()].map(|push| (push.path, push.message));
+        pushes.sort_by(|a, b| a.0.cmp(&b.0));
+        pushes
+    };
+
+    lotar(&["status", "DEMO-1", "Done"]);
+    let message = json!({ "title": "DEMO-1: Ship it", "body": "Was Todo", "url": "/task/DEMO-1" });
+    let mut silent = message.clone();
+    silent["silent"] = json!(true);
+    assert_eq!(next_two(), [("/loud".to_string(), message), ("/quiet".to_string(), silent)]);
+
+    // The same again is not sent; it would come before the manual rule's.
+    lotar(&["status", "DEMO-1", "Todo"]);
+    lotar(&["status", "DEMO-1", "Done"]);
+    await_condition("the server took what the rule said", || {
+        let state: Value = serde_json::from_str(&std::fs::read_to_string(fixture.state.join("push.json")).unwrap()).unwrap();
+        state["servers"]
+            .as_object()
+            .unwrap()
+            .values()
+            .all(|server| server["from_rules"].as_array().is_some_and(|said| said.iter().all(|said| said["sent"] == true)))
+    });
+    lotar(&["automation", "run", "by hand", "--select", "id:DEMO-1"]);
+    for (_, message) in next_two() {
+        assert_eq!((&message["title"], &message["body"]), (&json!("Look at DEMO-1"), &json!("Now")));
+    }
     assert!(serve.stop().success());
 }

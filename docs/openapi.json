@@ -13082,6 +13082,7 @@
           "job_failed": { "$ref": "#/components/schemas/PushLevel" },
           "queue_stalled": { "$ref": "#/components/schemas/PushLevel" },
           "failure": { "$ref": "#/components/schemas/PushLevel" },
+          "automation": { "$ref": "#/components/schemas/PushLevel" },
           "keep_on_screen": { "type": "boolean" }
         }
       },

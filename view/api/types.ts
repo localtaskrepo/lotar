@@ -2206,6 +2206,8 @@ export interface PushOptions {
     queue_stalled: PushLevel
     /** A sync or automation rule fails. */
     failure: PushLevel
+    /** An automation rule's `notify` action. */
+    automation: PushLevel
     /** Notifications stay on screen until dismissed, where the browser can do it. */
     keep_on_screen: boolean
 }

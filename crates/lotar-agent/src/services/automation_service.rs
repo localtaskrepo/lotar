@@ -2,8 +2,8 @@ use crate::api_types::{AgentJobCreateRequest, TaskDTO, TaskUpdate};
 use crate::automation::persistence as automation_persistence;
 use crate::automation::template::{Prerequisite, TemplateContext};
 use crate::automation::types::{
-    AutomationAction, AutomationActionSet, AutomationComment, AutomationFile, AutomationQueuePlace, AutomationRule, AutomationRunAction, AutomationTagAction,
-    StringOrVec,
+    AutomationAction, AutomationActionSet, AutomationComment, AutomationFile, AutomationNotify, AutomationQueuePlace, AutomationRule, AutomationRunAction,
+    AutomationTagAction, StringOrVec,
 };
 use crate::config::AgentConfigExt;
 use crate::config::types::ResolvedConfig;
@@ -1748,6 +1748,10 @@ fn describe_action(
 
     if let Some(note) = action.note.as_deref() {
         actions.push(SimulatedAction { action: "add_note".to_string(), description: format!("Note on the event log: {}", preview.expand(note)) });
+    }
+
+    if let Some((title, body)) = action.notify.as_ref().and_then(|notify| expand_notify(notify, current, |raw| preview.expand(raw))) {
+        actions.push(SimulatedAction { action: "notify".to_string(), description: format!("Notify the devices with notifications on: {title}: {body}") });
     }
 
     if let Some(tell) = action.tell_agent.as_ref() {
@@ -3644,6 +3648,7 @@ fn end_action_steps(actions: &[(String, AutomationAction)]) -> Vec<(String, Auto
         let mut patch = action.clone();
         patch.comment = None;
         patch.note = None;
+        patch.notify = None;
         patch.run = None;
         patch.tell_agent = None;
         patch.archive = None;
@@ -3659,6 +3664,9 @@ fn end_action_steps(actions: &[(String, AutomationAction)]) -> Vec<(String, Auto
         }
         if let Some(note) = &action.note {
             push(AutomationAction { note: Some(note.clone()), ..Default::default() });
+        }
+        if let Some(notify) = &action.notify {
+            push(AutomationAction { notify: Some(notify.clone()), ..Default::default() });
         }
         if let Some(run) = &action.run {
             push(AutomationAction { run: Some(run.clone()), ..Default::default() });
@@ -3975,6 +3983,12 @@ fn apply_action_steps(
         if !text.trim().is_empty() {
             crate::services::ticket_event_log::note(storage, &current.id, &text)?;
         }
+    }
+
+    // No `lotar trust` needed: it runs no command, and only the server of this tasks folder sends it.
+    if let Some((title, body)) = action.notify.as_ref().and_then(|notify| expand_notify(notify, current, |raw| tmpl.expand(raw))) {
+        let data = serde_json::json!({"id": current.id, "rule": action_context.rule, "title": title, "body": body});
+        crate::api_events::notify_devices(&storage.root_path, &crate::api_events::ApiEvent { kind: "automation_notify".into(), data });
     }
 
     if let Some(run) = action.run.as_ref() {
@@ -4545,6 +4559,19 @@ pub(crate) fn expand_comment(comment: &AutomationComment, mut expand: impl FnMut
         question
     });
     (text, question)
+}
+
+/// A `notify` action's title and body with their `${{...}}` templates filled in. An empty one is filled from the ticket;
+/// `None` when both are empty: then nobody is notified.
+fn expand_notify(notify: &AutomationNotify, ticket: &TaskDTO, mut expand: impl FnMut(&str) -> String) -> Option<(String, String)> {
+    let (title, body) = notify.parts();
+    let (title, body) = (expand(title).trim().to_string(), expand(body).trim().to_string());
+    match (title.is_empty(), body.is_empty()) {
+        (true, true) => None,
+        (true, false) => Some((format!("{}: {}", ticket.id, ticket.title), body)),
+        (false, true) => Some((title, ticket.title.clone())),
+        (false, false) => Some((title, body)),
+    }
 }
 
 /// Append a comment to a task through the shared comment pipeline (used

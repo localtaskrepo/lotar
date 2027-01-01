@@ -55,7 +55,7 @@ A `lotar` command in a served folder (`lotar automation run`, `lotar automation 
 
 `run` actions of the shared rules, like the instance's agent profiles, need the instance's tasks folder trusted as well: a served folder's `run` actions run only when both it and the instance are trusted (`lotar trust --tasks-dir <server folder>/.tasks`).
 
-`run` actions from the repository files (project and global) only run after you trust the repository with [`lotar trust`](trust.md), and again after those files change outside LoTaR. Until then each skipped `run` is reported on stderr, as an `automation_skipped` SSE event and as a comment on the ticket (`Automation rule '<name>' skipped on <ID>. ...`); the rule's other actions (`set`, `add`, `remove`, `comment`, `tell_agent`) still apply. `lotar trust` then runs each skipped `run` as it would have run, unless its rule's `run` changed since (see [trust](trust.md#skipped-runs)). Rules from the home file always run. In a `lotar serve` [hub](serve.md#hub), a change to a served folder's ticket runs that folder's rules, and its `run` actions need that repository to be trusted.
+`run` actions from the repository files (project and global) only run after you trust the repository with [`lotar trust`](trust.md), and again after those files change outside LoTaR. Until then each skipped `run` is reported on stderr, as an `automation_skipped` SSE event and as a comment on the ticket (`Automation rule '<name>' skipped on <ID>. ...`); the rule's other actions (`set`, `add`, `remove`, `comment`, `notify`, `tell_agent`) still apply. `lotar trust` then runs each skipped `run` as it would have run, unless its rule's `run` changed since (see [trust](trust.md#skipped-runs)). Rules from the home file always run. In a `lotar serve` [hub](serve.md#hub), a change to a served folder's ticket runs that folder's rules, and its `run` actions need that repository to be trusted.
 
 ## Agent job queueing
 
@@ -395,7 +395,7 @@ A status or assignee someone sets while the job runs (an agent handing the ticke
 
 A review job that comments its verdict (`Review: passed`, `Review: blocking`) but forgets the tag gets `review-passed` or `review-blocked` from that comment before its `job_completed` rules run; only comments the job's own agent posted count, or those of the paused job whose session it continues. See [Status and assignee during a job](agent.md#status-and-assignee-during-a-job).
 
-Actions support `set`, `add`, `remove`, `comment`, `run`, `agent`, `tell_agent`, `queue`, and `archive`; `updating` supports only `refuse`.
+Actions support `set`, `add`, `remove`, `comment`, `note`, `notify`, `run`, `agent`, `tell_agent`, `queue`, and `archive`; `updating` supports only `refuse`.
 
 ```yaml
 on:
@@ -424,6 +424,7 @@ on:
 - `comment`: add a comment to the task, or ask a question with options (see [Asking a question](#asking-a-question))
   A plain comment that repeats one `automation` wrote on the ticket in the last 24 hours (same text, not deleted) is left out: a rule or loop that fires every few minutes adds each text once a day. Put what differs in the text (`${{agent.job_id}}`, `${{ticket.status}}`) when every event needs its own comment. Questions are always written, and so are comments `lotar comment` writes with `automation` as reporter.
 - `note`: add a line to the ticket's event log, outside git, instead of a comment in the ticket file (see [Comments and the event log](#comments-and-the-event-log)). Takes the same `${{...}}` variables as `comment`; a rule with both writes both.
+- `notify`: send a notification to your devices: a text, or a `title` and a `body` (see [Phone notifications](#phone-notifications))
 - `agent`: `model`, `effort` and `prompt` for the agent job this action starts by assigning the ticket to an agent profile (see below)
 - `tell_agent`: a message for the ticket's agent, queued to its running job or starting the agent (see [Telling the ticket's agent](#telling-the-tickets-agent))
 - `queue`: `first` or `machine`: put the ticket's waiting agent job at the front of the queue (see [Moving the job to the front](#moving-the-job-to-the-front))
@@ -691,7 +692,7 @@ Template variables use `${{key}}` syntax in these action fields:
 
 - `set`: every field, with each tag and each text in `custom_fields`, also inside a list. Numbers and booleans there keep their type.
 - `add` and `remove`: `tags` (or `labels`), `sprint`, `release`, `depends_on`, `blocks` and `related`
-- `run`, `comment` (with the option labels of its [question](#asking-a-question)), `note`, `refuse`, `tell_agent.message`, and `agent`'s `model`, `effort`, `provider`, `thread_name` and `prompt`
+- `run`, `comment` (with the option labels of its [question](#asking-a-question)), `note`, `notify` (its `title` and `body`), `refuse`, `tell_agent.message`, and `agent`'s `model`, `effort`, `provider`, `thread_name` and `prompt`
 
 A filled-in value is one tag or one reference, also when it holds a comma. A value that comes out empty clears its field under `set`, as [an empty value](#action-fields) does. An empty tag or list item is left out (when none is left, the tags or the custom field are cleared), and `add` and `remove` skip an empty tag, sprint, release or relationship; the rest of the action still runs.
 
@@ -734,9 +735,32 @@ on:
 
 ### Phone notifications
 
-To hear when a ticket starts waiting for you, turn on [notifications](./preferences.md#notifications) in the web UI; that needs no rule. A rule fits other events, a machine without `lotar serve`, or another service.
+To hear when a ticket starts waiting for you, turn on [notifications](./preferences.md#notifications) in the web UI; that needs no rule. For other events, a rule's `notify` action sends your own words to the devices that have them on:
 
-A `run` action can send a push to your phone through any service that takes an HTTP request, such as [ntfy](https://ntfy.sh) or [Pushover](https://pushover.net). This rule pushes when a ticket is handed to `mallox`:
+```yaml
+automation:
+  rules:
+    - name: Tell me about urgent bugs
+      when:
+        type: Bug
+        priority: Critical
+      on:
+        created:
+          notify: "New critical bug from ${{ticket.reporter}}"
+        job_failed:
+          notify:
+            title: "${{ticket.id}}: the fix failed"
+            body: "${{ticket.title}}"
+```
+
+- A text alone is the body. Without a `title` the notification is titled with the ticket's ID and title; without a `body` it shows the ticket's title. When both come out empty, nothing is sent. Tapping it opens the ticket.
+- It works in every event that runs actions, `manual` included.
+- Each device chooses Sound, Silent or Off for **An automation rule notifies you** in [Preferences](./preferences.md#notifications); a new device gets them with sound.
+- The same text from the same rule on the same ticket comes once in five minutes.
+- The `lotar serve` that serves the rule's tasks folder sends it, within about five seconds when the rule ran in another process on the same machine, such as the CLI or an agent job. If that server is down, it sends it when it starts. Without a device that has this kind on, nothing is kept.
+- It needs no [`lotar trust`](trust.md), as `comment` doesn't: it runs no command, and a cloned repository's rule reaches only the devices of a server you run for that repository.
+
+A machine without `lotar serve`, or another service, needs a `run` action. It can send a push to your phone through any service that takes an HTTP request, such as [ntfy](https://ntfy.sh) or [Pushover](https://pushover.net). This rule pushes when a ticket is handed to `mallox`:
 
 ```yaml
 automation:
