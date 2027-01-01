@@ -1,17 +1,17 @@
 title: Pre-push hook passes in the sandbox for hooks and checks, or is named as a host hook
-status: Merging
+status: Done
 priority: High
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2027-01-01T02:31:41.238664+00:00
-modified: 2027-01-01T06:56:38.765356+00:00
+modified: 2027-01-01T07:15:52.017350+00:00
 effort: 1.69pt
 relationships:
   depends_on:
   - standards:STD-1806
   related:
   - DEV-2517
+  - DEV-1523
 comments:
 - date: 2027-01-01T04:18:31.583418+00:00
   author: codex
@@ -185,6 +185,47 @@ comments:
       reason: merge only
     next: Rerun CI through the merge queue on d9112c44d.
   job: job-20270101T065448.411Z-11
+- date: 2027-01-01T07:15:20.642923+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2525` is in `main`.
+
+    - Rebase onto `main` changed nothing (`d9112c44dc01`)
+    - The checks `npm run -s test:agent`, `npm run -s smoke` passed on CI in 17 min on `d9112c44dc01`: https://github.com/localtaskrepo/lotar/actions/runs/53103657417
+    - Fast-forwarded `main` to `d9112c44dc01`
+    - Amended the pending `.tasks` changes into the merged commit: `d615d396e9c5`
+    - Pushed 3 commits to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[check-sandbox:lotar]`
+  report:
+    commits:
+    - hash: a2b71ad96
+      what: DEV-2525 Pre-push hook passes in the sandbox for hooks and checks, or is named as a host hook
+    - hash: 05a5d6afd
+      what: DEV-2525 Pre-push hook passes in the sandbox for hooks and checks, or is named as a host hook
+    - hash: d615d396e
+      what: DEV-2525 Pre-push hook passes in the sandbox for hooks and checks, or is named as a host hook
+    checks:
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53103657417'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53103657417'
+    - command: npm run -s lint:agent
+      result: not_run
+      reason: 'skipped: passed on `d9112c44dc01`, which the rebase left unchanged'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2027-01-01T07:15:46.326840+00:00
+  author: automation
+  text: DEV-2525 is on main (`@localtaskrepo/lotar` at `d615d396e`, `step lotar` at `d615d396e`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: d615d396e9c553f1f88f74984306cd757d70ae31
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae812c7dbf3ad8ece1e960dc013f80cf20014d6e3096926da9db6c2b133f3d7d3
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9a66ff3924dad63dbc53875f0f2eebea73e7ebdbcb77539d8dc7bd0dd4cd9419
@@ -192,6 +233,8 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A277e3d52185fe3e3d63222beaa9383bab854ab669cea0fa0d9bc938522f6e611
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A44f015c7c4d8617255b054d0ecff3890ed0f509cb0900e9892d949a5853537c3
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A01a73630a3c0a32ea5f033e301f6f738ecc73e94bad68cb24d1af4a40ffd18e8
+releases:
+- 34
 description: |-
   From STD-1806: lotar will run this repo's hooks in a macOS sandbox (`check_sandbox`, DEV-2517). Tried there: pre-commit passes. Not tried, read in the code: `.githooks/pre-push:63` uses bare `mktemp -d`, which ignores `TMPDIR` and is refused, and its clippy builds into `target` of the main checkout, which is read-only there when lotar pushes.
 
@@ -201,7 +244,6 @@ description: |-
   - [x] pre-push passes through job-sandbox.ts from the main checkout with a Rust change, or is in `outside` of a `sandboxed` profile in `.tasks/config.yml` with the reason (example: standards `.tasks/STD/config.yml`)
 tags:
 - health
-- live-pending
 custom_fields:
   finding: check-sandbox:lotar
   provider: claudeAgent
@@ -408,4 +450,37 @@ history:
   - field: tags
     old: health, live-pending, review-passed
     new: health, live-pending
+- at: 2027-01-01T07:15:46.041005+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2027-01-01T07:15:46.635903+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2027-01-01T07:15:47.209033+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health, live-closing
+- at: 2027-01-01T07:15:49.054440+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2027-01-01T07:15:51.689110+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2027-01-01T07:15:52.017350+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-closing
+    new: health
 fix_provider: claude

@@ -305,7 +305,14 @@ pub fn check(folders: &[PathBuf]) {
     let (event, target) = match step {
         Step::Wait => return,
         Step::Stall => match &state.fired {
-            Some(target) => (AutomationEvent::QueueStall, target.clone()),
+            Some(target) => {
+                // For the notifications (DEV-2529), with or without a rule on the stall.
+                crate::api_events::emit(&crate::api_events::ApiEvent {
+                    kind: "agent_queue_stalled".into(),
+                    data: serde_json::json!({"ticket_id": target.ticket, "queued": look.queued, "running": look.running}),
+                });
+                (AutomationEvent::QueueStall, target.clone())
+            }
             None => return,
         },
         Step::Moving(target) => (AutomationEvent::QueueMoving, target),

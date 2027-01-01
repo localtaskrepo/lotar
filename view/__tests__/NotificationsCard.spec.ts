@@ -10,6 +10,7 @@ const api = vi.hoisted(() => ({
     pushSubscribe: vi.fn(),
     pushUnsubscribe: vi.fn(),
     pushTest: vi.fn(),
+    pushOptions: vi.fn(),
 }))
 vi.mock('../api/client', () => ({ api }))
 
@@ -163,5 +164,50 @@ describe('NotificationsCard (DEV-2515)', () => {
 
         expect(card.wrapper.find('[role="alert"]').exists()).toBe(false)
         expect(card.button('Turn on notifications')).toBeDefined()
+    })
+
+    const CHOICES = {
+        waiting: 'sound',
+        followed: 'silent',
+        assigned: 'off',
+        job_failed: 'off',
+        queue_stalled: 'off',
+        failure: 'off',
+        keep_on_screen: false,
+    }
+
+    it('shows what this device is told about and saves each change (DEV-2529)', async () => {
+        const { notification } = stubBrowser({ permission: 'granted', subscribed: true })
+        Object.assign(notification, { prototype: { requireInteraction: false } })
+        api.pushDevice.mockResolvedValue({ subscribed: true, options: CHOICES })
+        const card = await mountCard()
+        const select = (kind: string) => card.wrapper.get(`[data-testid="notifications-${kind}"]`)
+        expect((select('waiting').element as HTMLSelectElement).value).toBe('sound')
+
+        await select('assigned').setValue('silent')
+        await flushPromises()
+        expect(api.pushOptions).toHaveBeenLastCalledWith({
+            endpoint: ENDPOINT,
+            options: { ...CHOICES, assigned: 'silent' },
+        })
+
+        // A choice that couldn't be saved is shown as it was.
+        api.pushOptions.mockRejectedValue(new Error('No connection'))
+        await select('waiting').setValue('off')
+        await flushPromises()
+        expect((select('waiting').element as HTMLSelectElement).value).toBe('sound')
+        expect(card.wrapper.get('[role="alert"]').text()).toContain('No connection')
+    })
+
+    it('offers no choices while off, and no keeping where the browser cannot', async () => {
+        stubBrowser()
+        api.pushDevice.mockResolvedValue({ subscribed: true, options: CHOICES })
+        const card = await mountCard()
+        expect(card.wrapper.find('select').exists()).toBe(false)
+
+        await card.click('Turn on notifications')
+
+        expect(card.wrapper.findAll('select')).toHaveLength(6)
+        expect(card.wrapper.find('input[type="checkbox"]').exists()).toBe(false)
     })
 })

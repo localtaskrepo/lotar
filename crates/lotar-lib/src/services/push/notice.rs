@@ -1,0 +1,233 @@
+//! What happened, and the messages a device's choices make of it (DEV-2529).
+
+use super::Message;
+use crate::api_events::ApiEvent;
+use crate::api_types::{PushLevel, PushOptions, StatusWaitingTicket};
+use serde::{Deserialize, Serialize};
+use std::collections::{BTreeMap, BTreeSet};
+
+/// More notifications than this at once come as one message.
+const MAX_SINGLE_MESSAGES: usize = 3;
+const MAX_TEXT_CHARS: usize = 300;
+
+/// A ticket as the notifications see it.
+#[derive(Clone, Debug)]
+pub(super) struct Ticket {
+    pub title: String,
+    /// Assigned to the server's user and not archived.
+    pub mine: bool,
+    pub seen: Seen,
+}
+
+/// What of a followed ticket counts as a change.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub(super) struct Seen {
+    pub status: String,
+    pub assignee: Option<String>,
+    pub comments: u32,
+}
+
+/// A kind of event a device chooses Sound, Silent or Off for; the first in this order names the message.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub(super) enum Topic {
+    Waiting,
+    Assigned,
+    JobFailed,
+    Followed,
+    QueueStalled,
+    Failure,
+}
+
+impl Topic {
+    fn level(self, options: &PushOptions) -> PushLevel {
+        match self {
+            Self::Waiting => options.waiting,
+            Self::Assigned => options.assigned,
+            Self::JobFailed => options.job_failed,
+            Self::Followed => options.followed,
+            Self::QueueStalled => options.queue_stalled,
+            Self::Failure => options.failure,
+        }
+    }
+}
+
+/// One thing that happened, of one or more kinds.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub(super) struct Notice {
+    topic: Topic,
+    /// The ticket it is about; empty when it is about none.
+    id: String,
+    title: String,
+    body: String,
+}
+
+impl Notice {
+    fn new(topic: Topic, id: &str, title: String, body: &str) -> Self {
+        Self { topic, id: id.to_string(), title, body: body.chars().take(MAX_TEXT_CHARS).collect() }
+    }
+
+    pub(super) fn waiting(ticket: &StatusWaitingTicket) -> Self {
+        let id = &ticket.ticket_id;
+        Self::new(Topic::Waiting, id, format!("{id} is waiting for you"), &ticket.title)
+    }
+
+    pub(super) fn assigned(id: &str, ticket: &Ticket) -> Self {
+        Self::new(Topic::Assigned, id, format!("{id} is assigned to you"), &ticket.title)
+    }
+
+    /// A followed ticket whose comments, status or assignee changed since `before`.
+    pub(super) fn changed(id: &str, before: &Seen, ticket: &Ticket) -> Option<Self> {
+        let now = &ticket.seen;
+        let mut what = Vec::new();
+        if now.comments > before.comments {
+            what.push("New comment".to_string());
+        }
+        if now.status != before.status {
+            what.push(format!("Status {}", now.status));
+        }
+        if now.assignee != before.assignee {
+            what.push(now.assignee.as_ref().map_or_else(|| "Unassigned".to_string(), |who| format!("Assigned to {who}")));
+        }
+        (!what.is_empty()).then(|| Self::new(Topic::Followed, id, format!("{id}: {}", what.join(", ")), &ticket.title))
+    }
+
+    /// What an event of the server says happened. A job's end is told to the ticket's followers too.
+    pub(super) fn event(event: &ApiEvent) -> Vec<Self> {
+        let id = event.data.get("ticket_id").and_then(|id| id.as_str()).unwrap_or_default();
+        let job = |topic, what: &str| Self::new(topic, id, format!("{id}: agent job {what}"), "");
+        match event.kind.as_str() {
+            "agent_job_completed" if !id.is_empty() => vec![job(Topic::Followed, "finished")],
+            "agent_job_failed" if !id.is_empty() => vec![job(Topic::JobFailed, "failed"), job(Topic::Followed, "failed")],
+            "agent_queue_stalled" => {
+                let count = |key| event.data.get(key).and_then(serde_json::Value::as_u64).unwrap_or(0);
+                let body = format!("{} queued, {} running.", count("queued"), count("running"));
+                vec![Self { topic: Topic::QueueStalled, id: String::new(), title: "The agent queue stalled".into(), body }]
+            }
+            _ => Vec::new(),
+        }
+    }
+
+    /// A `sync_failed` or `automation_failed` event; a dry run's failure is its caller's to read.
+    pub(super) fn failure(event: &ApiEvent) -> Option<Self> {
+        let text = |key| event.data.get(key).and_then(|value| value.as_str()).unwrap_or_default();
+        match event.kind.as_str() {
+            "sync_failed" if event.data.get("dry_run").and_then(serde_json::Value::as_bool) != Some(true) => {
+                Some(Self::new(Topic::Failure, "", format!("Sync of {} failed", text("remote")), text("error")))
+            }
+            "automation_failed" => {
+                let title = format!("Automation rule '{}' failed on {}", text("rule"), text("id"));
+                Some(Self::new(Topic::Failure, text("id"), title, text("message")))
+            }
+            _ => None,
+        }
+    }
+
+    /// Gives a job's notice the ticket's title.
+    pub(super) fn describe(&mut self, tickets: Option<&BTreeMap<String, Ticket>>, followed: &BTreeMap<String, Seen>) {
+        if self.body.is_empty()
+            && let Some(ticket) = tickets.and_then(|tickets| tickets.get(&self.id))
+        {
+            self.body = ticket.title.chars().take(MAX_TEXT_CHARS).collect();
+        }
+        // A finished job concerns only those who follow its ticket.
+        if self.topic == Topic::Followed && !followed.contains_key(&self.id) {
+            self.id.clear();
+            self.title.clear();
+        }
+    }
+
+    fn url(&self) -> String {
+        match (self.topic, self.id.as_str()) {
+            (Topic::QueueStalled, _) => "/agents".into(),
+            (_, "") => "/".into(),
+            (_, id) => format!("/task/{id}"),
+        }
+    }
+}
+
+pub(super) fn mine(tickets: &BTreeMap<String, Ticket>) -> BTreeSet<String> {
+    tickets.iter().filter(|(_, ticket)| ticket.mine).map(|(id, _)| id.clone()).collect()
+}
+
+/// The messages a device gets: one per ticket, named by the first kind it has on, with sound when any of them has it.
+pub(super) fn messages(notices: &[Notice], options: &PushOptions) -> Vec<Message> {
+    let mut wanted: Vec<(&Notice, PushLevel)> = notices
+        .iter()
+        .filter(|notice| !notice.title.is_empty())
+        .map(|notice| (notice, notice.topic.level(options)))
+        .filter(|(_, level)| *level != PushLevel::Off)
+        .collect();
+    wanted.sort_by_key(|(notice, _)| notice.topic);
+    let mut merged: Vec<(&Notice, PushLevel)> = Vec::new();
+    for (notice, level) in wanted {
+        match merged.iter_mut().find(|(first, _)| !notice.id.is_empty() && first.id == notice.id) {
+            Some((_, loudest)) => *loudest = (*loudest).max(level),
+            None => merged.push((notice, level)),
+        }
+    }
+    let message = |title: String, body: String, url: String, level: PushLevel| Message {
+        title,
+        body,
+        url,
+        silent: level == PushLevel::Silent,
+        keep: options.keep_on_screen,
+    };
+    if merged.len() > MAX_SINGLE_MESSAGES {
+        let level = merged.iter().map(|(_, level)| *level).max().unwrap_or_default();
+        let all_waiting = merged.iter().all(|(notice, _)| notice.topic == Topic::Waiting);
+        let count = merged.len();
+        let body = merged.iter().map(|(notice, _)| if notice.id.is_empty() { notice.title.as_str() } else { notice.id.as_str() }).collect::<Vec<_>>();
+        let (title, url) = if all_waiting {
+            (format!("{count} tickets are waiting for you"), "/boards?assignee=%40me&has=waiting".to_string())
+        } else {
+            (format!("{count} notifications from LoTaR"), "/".to_string())
+        };
+        return vec![message(title, body.join(", ").chars().take(MAX_TEXT_CHARS).collect(), url, level)];
+    }
+    merged.into_iter().map(|(notice, level)| message(notice.title.clone(), notice.body.clone(), notice.url(), level)).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn waiting(id: &str) -> Notice {
+        Notice::waiting(&StatusWaitingTicket {
+            ticket_id: id.into(),
+            title: format!("Title of {id}"),
+            status: "Waiting".into(),
+            assignee: Some("ada".into()),
+            since: "2026-01-01T00:00:00Z".into(),
+            ticket_url: String::new(),
+        })
+    }
+
+    #[test]
+    fn a_few_tickets_come_one_by_one_and_many_as_one_message() {
+        let notices: Vec<_> = (1..=4).map(|n| waiting(&format!("DEMO-{n}"))).collect();
+        let few = messages(&notices[..3], &PushOptions::default());
+        assert_eq!(few.len(), 3);
+        assert_eq!(
+            few[0],
+            Message { title: "DEMO-1 is waiting for you".into(), body: "Title of DEMO-1".into(), url: "/task/DEMO-1".into(), ..Message::default() }
+        );
+        let many = messages(&notices, &PushOptions::default());
+        assert_eq!(many.len(), 1);
+        assert_eq!((many[0].title.as_str(), many[0].body.as_str()), ("4 tickets are waiting for you", "DEMO-1, DEMO-2, DEMO-3, DEMO-4"));
+    }
+
+    #[test]
+    fn a_device_gets_one_message_per_ticket_as_loud_as_its_loudest_kind() {
+        let followed = Notice::new(Topic::Followed, "DEMO-1", "DEMO-1: New comment".into(), "Title");
+        let notices = [followed, waiting("DEMO-1")];
+        let mut options = PushOptions::default();
+        let both = messages(&notices, &options);
+        assert_eq!((both.len(), both[0].title.as_str(), both[0].silent), (1, "DEMO-1 is waiting for you", false));
+        options.waiting = PushLevel::Off;
+        options.keep_on_screen = true;
+        let following = messages(&notices, &options);
+        assert_eq!((following[0].title.as_str(), following[0].silent, following[0].keep), ("DEMO-1: New comment", true, true));
+        options.followed = PushLevel::Off;
+        assert!(messages(&notices, &options).is_empty());
+    }
+}

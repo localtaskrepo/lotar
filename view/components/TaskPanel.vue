@@ -93,6 +93,7 @@
               >
                 <IconGlyph :name="largeView ? 'collapse' : 'expand'" />
               </UiButton>
+              <FollowBell v-if="mode === 'edit' && task.id && !missing && !isDeleted" :task-id="task.id" />
               <UiButton
                 variant="ghost"
                 icon-only
@@ -495,6 +496,7 @@ import { statusKind } from '../utils/statusKind'
 import { projectWaitingStatesFor } from '../composables/useCompletionPolicy'
 import { latestReview } from '../utils/reviews'
 import { readTaskViewPreference } from '../utils/preferences'
+import FollowBell from './FollowBell.vue'
 import IconGlyph from './IconGlyph.vue'
 import ReviewBadge from './ReviewBadge.vue'
 import SprintAssignDialog from './SprintAssignDialog.vue'

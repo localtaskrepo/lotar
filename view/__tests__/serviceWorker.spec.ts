@@ -85,4 +85,14 @@ describe('the service worker (DEV-2515)', () => {
         await worker.tap(worker.shown()[0]!)
         expect(worker.openWindow).toHaveBeenCalledWith('/task/DEMO-1')
     })
+
+    it('shows a message silently or keeps it on screen as the server says (DEV-2529)', async () => {
+        const worker = startWorker()
+        await worker.push({ ...message('DEMO-1', 'Quiet'), silent: true, keep: true })
+        await worker.push(message('DEMO-2', 'Loud'))
+        expect(worker.shown()).toMatchObject([
+            { silent: true, requireInteraction: true },
+            { silent: false, requireInteraction: false },
+        ])
+    })
 })

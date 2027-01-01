@@ -1,5 +1,6 @@
 import type { Router } from 'vue-router'
 import { api } from '../api/client'
+import type { PushOptions } from '../api/types'
 
 /**
  * Notifications of this browser (DEV-2515), over Web Push: the server sends them, the service worker
@@ -58,6 +59,20 @@ export async function turnOffNotifications(): Promise<NotificationsState> {
         await current.unsubscribe()
     }
     return 'off'
+}
+
+/** What this browser is told about (DEV-2529); null while notifications are off. */
+export async function readNotificationOptions(): Promise<PushOptions | null> {
+    const current = await subscription()
+    if (!current) return null
+    const device = await api.pushDevice(current.endpoint)
+    return device.subscribed ? device.options : null
+}
+
+export async function saveNotificationOptions(options: PushOptions): Promise<void> {
+    const current = await subscription()
+    if (!current) throw new Error('Notifications are off in this browser')
+    await api.pushOptions({ endpoint: current.endpoint, options })
 }
 
 export async function sendTestNotification(): Promise<void> {

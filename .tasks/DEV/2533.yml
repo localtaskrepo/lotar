@@ -1,0 +1,145 @@
+title: 'config validate: 49 warnings about unknown types name no rule, and most are false when a project lists the type'
+status: Reviewing
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@review'
+created: 2027-01-01T07:48:28.262284+00:00
+modified: 2027-01-01T08:27:04.487341+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2530
+comments:
+- date: 2027-01-01T08:18:37.303159+00:00
+  author: claude
+  text: |-
+    `lotar config validate` now warns only about values no project lists, and names the rules. In `~/Development/standards` the 49 warnings drop to 0.
+
+    - **Global check:** a status, priority or type that the global config or any project lists gives no warning, in conditions and in `set:` actions. This includes projects in other folders an instance serves. A config that can't be read counts as listing none.
+    - **Rule names:** every problem in a condition names its rule. The same one in several rules is one line: `Rules 'a', 'b', 'c' and 2 more: Automation condition references unknown type 'Reserch'.`
+    - **`--project`:** still checks that project's own rules against its config alone.
+    - **Saving rules (CLI, REST):** refuses the same things as before; its messages are the new ones too, since it shares the check.
+
+    Two small extras:
+
+    - The `Automation action sets unknown …` warning names its rule and event.
+    - The comment on a ticket whose rule skipped a value no longer ends with "`lotar config validate` lists the rule": that isn't true any more when another project lists the value. The comment already names the rule.
+
+    Code: `automation_validation.rs`, `automation_condition_names.rs`. Tests: `dev2533_global_rule_values_test.rs`. Docs: `docs/help/config.md`, `docs/help/automation.md`. No conflict with main. LoTaR commits the staged work when this job ends (the sandbox can't sign).
+  report:
+    checks:
+    - command: npm run lint (lint:workflows apart)
+      result: passed
+    - command: npm run lint:workflows
+      result: not_run
+      reason: the sandbox refuses uv's cache (zizmor); no workflow file changed
+    - command: 'cargo nextest run: automation, validate and verify tests (527)'
+      result: failed
+      reason: '525 passed; 2 failed, neither touches validation: run_timeout_stops_nested_process_groups (the sandbox refuses ps) and cancel_stops_commands_the_agent_started_in_their_own_session (likely the same cause, not confirmed)'
+    - command: npm run test:changed
+      result: passed
+    next: Review; the merge runs the full suites, which should confirm the two process tests outside the sandbox
+  job: job-20270101T080549.278Z-5
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0c881b14d52550cad0f31972be381ff9931610aac03603e09d208d0fa9af7255
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af3a53ad0509fa286b36d322396ef5e760c40a7f16e7c43c34e4fefa380d5656e
+description: |-
+  `lotar config validate` warns once per condition when an automation rule names a type, status or priority the global config doesn't list. The warning doesn't say which rule, and most of them are false when the rules serve several projects with their own types.
+
+  Found in `~/Development/standards` (`0.18.0-next.134`, 2027-01-01):
+
+  - `lotar config validate` prints 49 such warnings; 40 are the same line: `Automation condition references unknown type 'Research'.`
+  - The STD project lists `Research`, and `lotar config validate --project STD` reports none of them.
+  - Agents run this check after changing config: the line turned up in about 18 Claude sessions in 36 hours (counted by pattern, so approximate). A real typo in a rule would be lost among the 49.
+
+  Cause, by reading: `validate_condition_value` in `crates/lotar-agent/src/services/automation_validation.rs` gets only the global config at global scope, and its messages carry no rule name. `validate_action` is given the rule name.
+
+  ## Done when
+  - [x] Each warning or error about a value in a rule's condition names the rule, as those for actions can.
+  - [x] The same unknown value in several rules is one line that names the rules (the first few, then how many more).
+  - [x] At global scope, a type, status or priority that any project of the workspace lists gives no warning. One that no project lists still does, also when it is a misspelling of a listed one.
+  - [x] `--project <PREFIX>` checks that project's own rules as it does today.
+  - [x] A project whose config can't be read doesn't stop the check: its values count as not listed.
+  - [x] Exit codes, `--errors-only` and the checks that run when rules are saved (CLI and REST) behave as before.
+  - [x] Tests cover: a value only one project lists, a value none lists, and one value in several rules. `docs/help/config.md` describes the global check.
+tags:
+- spare
+history:
+- at: 2027-01-01T07:48:36.203529+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2027-01-01T07:49:41.800817+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2027-01-01T07:49:42.340344+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2027-01-01T08:06:38.243143+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2027-01-01T08:06:42.604851+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0c881b14d52550cad0f31972be381ff9931610aac03603e09d208d0fa9af7255
+- at: 2027-01-01T08:18:24.452551+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2027-01-01T08:18:25.909569+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2027-01-01T08:18:27.304839+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2027-01-01T08:18:29.174745+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2027-01-01T08:18:31.213195+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2027-01-01T08:18:33.869177+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2027-01-01T08:18:36.113804+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2027-01-01T08:19:01.545228+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2027-01-01T08:27:04.487341+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af3a53ad0509fa286b36d322396ef5e760c40a7f16e7c43c34e4fefa380d5656e
+fix_provider: claude

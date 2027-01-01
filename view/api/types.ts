@@ -2183,9 +2183,51 @@ export interface PushKey {
     public_key: string
 }
 
-/** Whether this server notifies one browser: the answer of the other `/api/push/` endpoints. */
+/** How one device is told about a kind of event (DEV-2529). */
+export type PushLevel = 'sound' | 'silent' | 'off'
+
+/** What one device is told about. */
+export interface PushOptions {
+    /** A ticket starts waiting for you. */
+    waiting: PushLevel
+    /** A ticket you follow changes. */
+    followed: PushLevel
+    /** A ticket is assigned to you. */
+    assigned: PushLevel
+    /** An agent job fails. */
+    job_failed: PushLevel
+    /** The agent queue stalls. */
+    queue_stalled: PushLevel
+    /** A sync or automation rule fails. */
+    failure: PushLevel
+    /** Notifications stay on screen until dismissed, where the browser can do it. */
+    keep_on_screen: boolean
+}
+
+/** Whether this server notifies one browser, and of what: the answer of the other `/api/push/` endpoints. */
 export interface PushDevice {
     subscribed: boolean
+    /** The defaults for a browser that isn't subscribed. */
+    options: PushOptions
+}
+
+/** `POST /api/push/options`: what a subscribed browser is told about from now on. */
+export interface PushOptionsRequest {
+    endpoint: string
+    options: PushOptions
+}
+
+/** `POST /api/push/follow`: follow or unfollow a ticket. */
+export interface PushFollowRequest {
+    id: string
+    following: boolean
+}
+
+/** `GET` and `POST /api/push/follow`. */
+export interface PushFollow {
+    following: boolean
+    /** Whether any device has notifications on, so that following tells somebody. */
+    devices: boolean
 }
 
 /** `POST /api/push/subscribe`: a browser's `PushSubscription.toJSON()`. */

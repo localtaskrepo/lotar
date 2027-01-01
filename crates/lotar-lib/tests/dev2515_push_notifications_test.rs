@@ -151,7 +151,7 @@ fn post(serve: &ServeChild, action: &str, payload: &Value, expected: u16) -> Val
 fn subscribe(serve: &ServeChild, endpoint: &str) {
     post(serve, "key", &json!({}), 200);
     let answer = post(serve, "subscribe", &json!({ "endpoint": endpoint, "keys": { "p256dh": BROWSER_PUBLIC, "auth": AUTH } }), 200);
-    assert_eq!(answer, json!({ "data": { "subscribed": true } }));
+    assert_eq!(answer["data"]["subscribed"], true);
 }
 
 fn is_subscribed(serve: &ServeChild, endpoint: &str) -> bool {
@@ -266,5 +266,108 @@ fn a_hub_announces_the_tickets_of_every_served_folder() {
     subscribe(&serve, &service.device("phone"));
     write_assigned_task(&second.join(".tasks/SECOND/1.yml"), "Over there", "AskAda", "ada");
     assert_eq!(service.next().message, json!({ "title": "SECOND-1 is waiting for you", "body": "Over there", "url": "/task/SECOND-1" }));
+    assert!(serve.stop().success());
+}
+
+/// The choices of a new device (DEV-2529).
+fn defaults() -> Value {
+    json!({ "waiting": "sound", "followed": "silent", "assigned": "off", "job_failed": "off", "queue_stalled": "off", "failure": "off", "keep_on_screen": false })
+}
+
+fn choose(serve: &ServeChild, endpoint: &str, changes: &[(&str, Value)]) {
+    let mut options = defaults();
+    for (key, value) in changes {
+        options[*key] = value.clone();
+    }
+    let answer = post(serve, "options", &json!({ "endpoint": endpoint, "options": options }), 200);
+    assert_eq!(answer["data"]["options"], options);
+}
+
+fn options(serve: &ServeChild, endpoint: &str) -> Value {
+    hub_json(serve, "GET", &format!("/api/push/device?endpoint={endpoint}"), None, 200)["data"]["options"].clone()
+}
+
+#[test]
+fn a_followed_ticket_is_announced_silently_until_unfollowed() {
+    let fixture = Fixture::new();
+    fixture.write(1, "Theirs", "Todo", "ben");
+    let mut serve = fixture.serve();
+    let device = fixture.service.device("phone");
+    // Following works before any device is on, and says that nothing would tell.
+    let follow = |following: bool| post(&serve, "follow", &json!({ "id": "DEMO-1", "following": following }), 200)["data"].clone();
+    assert_eq!(follow(true), json!({ "following": true, "devices": false }));
+    assert_eq!(post(&serve, "follow", &json!({ "id": "DEMO-9", "following": true }), 404)["error"]["code"], "NOT_FOUND");
+    assert_eq!(post(&serve, "options", &json!({ "endpoint": device, "options": {} }), 404)["error"]["code"], "NOT_FOUND");
+    assert_eq!(options(&serve, &device), defaults());
+    subscribe(&serve, &device);
+    assert_eq!(hub_json(&serve, "GET", "/api/push/follow?id=DEMO-1", None, 200)["data"], json!({ "following": true, "devices": true }));
+
+    fixture.write(1, "Theirs", "Done", "ben");
+    let push = fixture.service.next();
+    assert_eq!(push.message, json!({ "title": "DEMO-1: Status Done", "body": "Theirs", "url": "/task/DEMO-1", "silent": true }));
+
+    // Followed and waiting at once: one message, with the sound of the louder kind.
+    fixture.write(1, "Theirs", "NeedsAnswer", "ada");
+    let push = fixture.service.next();
+    assert_eq!(push.message, json!({ "title": "DEMO-1 is waiting for you", "body": "Theirs", "url": "/task/DEMO-1" }));
+
+    assert_eq!(follow(false), json!({ "following": false, "devices": true }));
+    // Nothing about DEMO-1 any more; that message would come before DEMO-2's.
+    fixture.write(1, "Theirs", "Done", "ben");
+    fixture.write(2, "Next", "NeedsAnswer", "ada");
+    assert_eq!(fixture.service.next().message["url"], "/task/DEMO-2");
+    assert!(serve.stop().success());
+}
+
+#[test]
+fn a_device_chooses_what_it_is_told_and_keeps_the_choice() {
+    let fixture = Fixture::new();
+    fixture.write(1, "Mine already", "Todo", "ada");
+    let mut serve = fixture.serve();
+    let device = fixture.service.device("phone");
+    subscribe(&serve, &device);
+    let choices = [("waiting", json!("off")), ("assigned", json!("silent")), ("keep_on_screen", json!(true))];
+    choose(&serve, &device, &choices);
+    // Subscribing again, as a browser does, changes no choice.
+    subscribe(&serve, &device);
+    assert_eq!(options(&serve, &device)["assigned"], "silent");
+
+    // Nothing for what is assigned already, or for waiting (off).
+    fixture.write(2, "Question", "NeedsAnswer", "ben");
+    fixture.write(3, "For you", "Todo", "ada");
+    let push = fixture.service.next();
+    assert_eq!(push.message, json!({ "title": "DEMO-3 is assigned to you", "body": "For you", "url": "/task/DEMO-3", "silent": true, "keep": true }));
+
+    assert!(serve.stop().success());
+    let mut serve = self::serve(&fixture.repo, &fixture.state, &fixture.service);
+    assert_eq!(options(&serve, &device)["keep_on_screen"], true);
+    assert!(serve.stop().success());
+}
+
+#[test]
+fn a_rule_that_fails_in_another_process_is_announced() {
+    let fixture = Fixture::new();
+    fixture.write(1, "Breaks", "Todo", "ada");
+    std::fs::write(
+        fixture.repo.join(".tasks/automation.yml"),
+        "automation:\n  rules:\n    - { name: broken, on: { updated: { run: { command: lotar-test-no-such-program } } } }\n",
+    )
+    .unwrap();
+    let mut serve = fixture.serve();
+    let device = fixture.service.device("phone");
+    subscribe(&serve, &device);
+    choose(&serve, &device, &[("failure", json!("sound"))]);
+
+    let mut status = crate::common::lotar_cmd().unwrap();
+    status
+        .current_dir(&fixture.repo)
+        .env("LOTAR_PUSH_STATE_DIR", &fixture.state)
+        .env("LOTAR_TEST_FAST_IO", "1")
+        .args(["status", "DEMO-1", "Done"])
+        .assert()
+        .success();
+    let push = fixture.service.next();
+    assert_eq!(push.message["title"], "Automation rule 'broken' failed on DEMO-1");
+    assert_eq!(push.message["url"], "/task/DEMO-1");
     assert!(serve.stop().success());
 }

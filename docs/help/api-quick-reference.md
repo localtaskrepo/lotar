@@ -109,9 +109,11 @@ Projects, people and config
 - GET  /api/status -> { data: StatusFeed }; this instance's running jobs, agent queue, waiting tickets and their count by assignee, configured hosts, this machine's load, memory and disk gates, 24-hour job and question counts, the queue `stall` (null unless stalled) and runaway agent work (`odd`), every link absolute, `version` 4 ([status feed](serve.md#status-feed))
 - GET  /api/waiting-for-you -> { data: WaitingForYouEvent }; the number of tickets in a configured waiting status assigned to the server's user, in every folder the server serves, and every project's waiting statuses, as the `waiting_for_you` [SSE event](sse.md) sends them, without the stream
 - POST /api/push/key ({}) -> { data: { public_key } }; the key a browser subscribes to [notifications](serve.md#notifications) with, made at the first call
-- GET  /api/push/device?endpoint=URL -> { data: { subscribed } }; whether this server notifies the browser with that push endpoint
-- POST /api/push/subscribe ({ endpoint, keys: { p256dh, auth } }) | /unsubscribe ({ endpoint }) -> { data: { subscribed } }; start or stop notifying a browser. 400 for an endpoint that is not a known browser push service
-- POST /api/push/test ({ endpoint }) -> { data: { subscribed } }; sends that browser one notification; 404 when the server doesn't notify it, 502 (`PUSH_FAILED`) when the push service refuses
+- GET  /api/push/device?endpoint=URL -> { data: { subscribed, options } }; whether this server notifies the browser with that push endpoint, and of what (the defaults when it doesn't)
+- POST /api/push/subscribe ({ endpoint, keys: { p256dh, auth } }) | /unsubscribe ({ endpoint }) -> { data: { subscribed, options } }; start or stop notifying a browser. 400 for an endpoint that is not a known browser push service
+- POST /api/push/options ({ endpoint, options: { waiting, followed, assigned, job_failed, queue_stalled, failure: "sound" | "silent" | "off", keep_on_screen } }) -> { data: { subscribed, options } }; 404 for a browser the server doesn't notify; a kind left out gets its default
+- GET  /api/push/follow?id=ID -> { data: { following, devices } } | POST ({ id, following }); follow a ticket for every device; `devices` is false while none has notifications on; 404 for a ticket that doesn't exist
+- POST /api/push/test ({ endpoint }) -> { data: { subscribed, options } }; sends that browser one notification; 404 when the server doesn't notify it, 502 (`PUSH_FAILED`) when the push service refuses
 - GET  /api/config/inspect[?project=PREFIX] -> { data: ConfigInspectResult }; effective values with the source of each and the `version` of the scope's config file (there is no CLI `config inspect`; use `lotar config show --explain`)
 
 Sprints

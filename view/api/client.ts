@@ -77,7 +77,10 @@ import type {
     ProjectStatsDTO,
     PushDevice,
     PushEndpointRequest,
+    PushFollow,
+    PushFollowRequest,
     PushKey,
+    PushOptionsRequest,
     PushSubscribeRequest,
     ReferenceSnippet,
     RelationshipGraphRequest,
@@ -572,6 +575,15 @@ export const api = {
     },
     pushUnsubscribe(payload: PushEndpointRequest): Promise<PushDevice> {
         return post('/api/push/unsubscribe', payload)
+    },
+    pushOptions(payload: PushOptionsRequest): Promise<PushDevice> {
+        return post('/api/push/options', payload)
+    },
+    pushFollowState(id: string): Promise<PushFollow> {
+        return get('/api/push/follow', { id })
+    },
+    pushFollow(payload: PushFollowRequest): Promise<PushFollow> {
+        return post('/api/push/follow', payload)
     },
     pushTest(payload: PushEndpointRequest): Promise<PushDevice> {
         return post('/api/push/test', payload)

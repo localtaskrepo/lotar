@@ -1,0 +1,634 @@
+title: 'Notifications: choose what to be told about, with or without sound, and follow a ticket'
+status: Merging
+priority: High
+type: Feature
+reporter: claude
+assignee: '@merge'
+created: 2027-01-01T07:20:17.693393+00:00
+modified: 2027-01-01T08:16:34.187793+00:00
+relationships:
+  blocks:
+  - DEV-2536
+  - DEV-2537
+  - DEV-2538
+  related:
+  - DEV-2515
+  - DEV-2531
+  - DEV-2536
+  - DEV-2537
+  - DEV-2538
+comments:
+- date: 2027-01-01T07:21:18.465079+00:00
+  author: claude
+  text: |-
+    The mockup, made on demo data. "Listen" is read as following one ticket: a bell in its header, blue while you follow it.
+
+    - Volume and ringtone can't be set by a website, only sound or silent. Android and macOS have them in the notification settings for the app.
+    - Devices that are on today keep what they have: tickets that start waiting for you, with sound.
+
+    ![Preferences on a phone](attachment:notifications-options-new-light-390.b8938215d18fa373ede4596692e0e05b.png)
+    ![Bell on a ticket, phone](attachment:ticket-bell-new-light-390.9cdb25ca0545d30463f1cc4033756ce3.png)
+    ![Preferences on a computer](attachment:notifications-options-new-dark-1440.591b4ff88d8aaf15d4445f422f6acf1f.png)
+- date: 2027-01-01T07:21:18.721262+00:00
+  author: claude
+  text: |-
+    Build the notification options as in the mockup: six kinds of events with Sound, Silent or Off, a bell to follow a ticket, and keep on screen?
+
+    Options:
+    - build: Build it as shown (recommended)
+    - nobell: Build it without the bell
+    - change: Change something first (say what in a comment)
+  question:
+    options:
+    - key: build
+      label: Build it as shown
+    - key: nobell
+      label: Build it without the bell
+    - key: change
+      label: Change something first (say what in a comment)
+    recommended: build
+- date: 2027-01-01T07:22:43.068510+00:00
+  author: mallox
+  text: 'Answer: build (Build it as shown)'
+  answer:
+    to: 2027-01-01T07:21:18.721262+00:00
+    choice:
+    - build
+- date: 2027-01-01T07:44:29.399511+00:00
+  author: claude
+  text: |-
+    Built as in the mockup and committed; not live yet.
+
+    - Preferences: six kinds with Sound, Silent or Off per device, and "keep on screen". A ticket's bell follows it.
+    - Devices already on keep waiting tickets with sound.
+    - Commit `0e0b582c5`. No overlap with main, no other running thread.
+    - Your own changes to a followed ticket are announced too. Turning notifications off on a device forgets its choices.
+    - Jobs that end, or queue stalls, while the server is down are not announced.
+    - Not announced: a sync that stops before it starts (such as a refused login). A queue stall needs stall detection on (the default).
+    - Still open, after release: check Silent on your phone (set waiting to Silent, Send a test). Tag `continues`.
+    - Not run: the full suites (the merge runs them), and a real phone.
+
+    Screenshots: [preferences-after-dark-1440](attachment:preferences-after-dark-1440.2bb93043c5ba3b60706b023b77341c25.png) [preferences-after-dark-1920](attachment:preferences-after-dark-1920.636d7333aecbc02ad77c92a5de1df2f2.png) [preferences-after-dark-390](attachment:preferences-after-dark-390.7d441c9b0ebead59298d23f7958f2355.png) [preferences-after-light-1440](attachment:preferences-after-light-1440.6c124df23798b8ab9c364f4827a8d1a3.png) [preferences-after-light-1920](attachment:preferences-after-light-1920.56fa1fb7808eb7004fbc9f5fd1bd6180.png) [preferences-after-light-390](attachment:preferences-after-light-390.2cf18ac85f291e8af146e5a47a6c8326.png) [preferences-before-dark-1440](attachment:preferences-before-dark-1440.3d0d82d0c4104518a28c3448c8343fe4.png) [preferences-before-dark-1920](attachment:preferences-before-dark-1920.f94c0d3bca981fe7773cbddd5658ef0f.png) [preferences-before-dark-390](attachment:preferences-before-dark-390.bd925e10755b2308b7a183ddae23bc3b.png) [preferences-before-light-1440](attachment:preferences-before-light-1440.a9874cb75311b93964445f25923d5211.png) [preferences-before-light-1920](attachment:preferences-before-light-1920.57c113f02b15c0e9785dfbc1a9b77f05.png) [preferences-before-light-390](attachment:preferences-before-light-390.445bc3d7f7d590587d7e948e9bdf60f6.png) [ticket-panel-after-dark-1440](attachment:ticket-panel-after-dark-1440.f0de21535632f8e62a74cf4d0f06a8e9.png) [ticket-panel-after-dark-1920](attachment:ticket-panel-after-dark-1920.00985a69531b3f4e16dbcdbc1d4b959b.png) [ticket-panel-after-dark-390](attachment:ticket-panel-after-dark-390.cdc1bece9b990fad3663fc9a5455e975.png) [ticket-panel-after-light-1440](attachment:ticket-panel-after-light-1440.9497f637db7e95a6656f1cfc9a3c4fa1.png) [ticket-panel-after-light-1920](attachment:ticket-panel-after-light-1920.b4c496c41d2ebe0e590ed871878e084a.png) [ticket-panel-after-light-390](attachment:ticket-panel-after-light-390.c36356097fa4bedb2b7231ebbb3e8c7b.png) [ticket-panel-before-dark-1440](attachment:ticket-panel-before-dark-1440.503f3049c6d83e58269b8cfb9369367a.png) [ticket-panel-before-dark-1920](attachment:ticket-panel-before-dark-1920.2793be9f17c58e13e1604c8c6301705d.png) [ticket-panel-before-dark-390](attachment:ticket-panel-before-dark-390.d159e26af8672cb4406e85c6faf282a6.png) [ticket-panel-before-light-1440](attachment:ticket-panel-before-light-1440.c5ca99fc56999d33bdc354d92281ea43.png) [ticket-panel-before-light-1920](attachment:ticket-panel-before-light-1920.6cb4d02375d625d3679ed83a10981178.png) [ticket-panel-before-light-390](attachment:ticket-panel-before-light-390.d06128eca2a176c54229dd1493bebc6c.png)
+  report:
+    commits:
+    - hash: 0e0b582c5
+      what: notification choices per device, follow bell, failure and stall notices
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: 'cargo nextest run --cargo-profile dev (targeted: push, automation, queue stall, sync, openapi)'
+      result: passed
+      reason: 581 tests
+    - command: npm run test:changed
+      result: passed
+      reason: 2713 UI, 68 smoke; one test-only edit after it was re-run alone
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    - command: real phone and browser push service
+      result: not_run
+      reason: push side stubbed in tests
+    next: Merge; after release, check Silent on the phone
+  job: job-20270101T072244.477Z-17
+- date: 2027-01-01T07:44:54.217169+00:00
+  author: claude
+  text: 'mallox in the thread, 2026-12-31: "Build it as shown". He also confirmed that the notification for this ticket arrived on the phone and opened it.'
+- date: 2027-01-01T07:44:58.573681+00:00
+  author: automation
+  text: 'The queued @review-shots job left the queue without starting: DEV-2529 was assigned to claude while it waited.'
+- date: 2027-01-01T07:45:28.365967+00:00
+  author: claude
+  text: I assigned this to myself by mistake at 07:44 UTC, without seeing that @fix had already built it (commit `0e0b582c5`). That dropped the queued @review-shots job. Handing it back to the review; I make no code changes here.
+- date: 2027-01-01T07:49:54.654810+00:00
+  author: automation
+  text: |-
+    Screenshot check: 4 missing, 4 views (STD-1041)
+
+    - `notifications-options-new-light-1920`
+    - `notifications-options-new-dark-1920`
+    - `ticket-bell-new-light-1920`
+    - `ticket-bell-new-dark-1920`
+    - Names: `<view>-<before|after|new>-<light|dark>-<1920|1440|390>`, a native window or panel `smallest|default|largest` for the width, a one-screen phone shot `viewport-<view>` at 390 only
+  job: job-20270101T074529.619Z-43
+- date: 2027-01-01T08:04:49.931255+00:00
+  author: claude
+  text: |-
+    Added the 4 missing 1920 px screenshots; no code changed.
+
+    - Mockup views, like their 1440 and 390 shots: made with the same mockup script on demo data. The bell header has no "1" badge and the status chip looks a little different.
+    - The built UI is in the `preferences-after-*` and `ticket-panel-after-*` shots.
+
+    Shots: [options light](attachment:notifications-options-new-light-1920.4ce2bf0f1036b92cca4ce2c5238db28b.png) · [options dark](attachment:notifications-options-new-dark-1920.fbf64eb8e04e90dbc3709133d330de2f.png) · [bell light](attachment:ticket-bell-new-light-1920.1270a163e1e7fa2b490838ccfa12c898.png) · [bell dark](attachment:ticket-bell-new-dark-1920.af135425162a9323799bdef7d3289e6d.png)
+  report:
+    checks:
+    - command: screenshot set (STD-1041)
+      result: passed
+      reason: the 4 listed shots uploaded and looked at in light and dark
+  job: job-20270101T080336.718Z-1
+- date: 2027-01-01T08:05:01.701021+00:00
+  author: automation
+  text: 'Screenshot check passed: 36 shots, 4 views; the review starts (STD-1041)'
+  job: job-20270101T080458.360Z-3
+- date: 2027-01-01T08:15:38.945886+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    The notification choices and the ticket bell work as approved; three minor findings have their own tickets.
+
+    - **Tried on a running server**, reading the messages it sent: a comment on a followed ticket, failed and finished jobs, a new assignment, five waiting tickets as one message, and a failed sync from the server and from another process. Nothing came for a finished job on a ticket that isn't followed, or after unfollowing.
+    - **Looked at** Preferences and the ticket panel, light and dark, at 1920, 1440 and 390 px: matches the mockup, no sideways scrolling, controls have names.
+    - **Minor, filed:**
+      - [DEV-2536](https://lotar.pyxzl.net/task/DEV-2536): a sync that runs but ends with failed items isn't announced, even when all of them failed.
+      - [DEV-2537](https://lotar.pyxzl.net/task/DEV-2537): the new event `agent_queue_stalled` is missing from the event lists in the docs.
+      - [DEV-2538](https://lotar.pyxzl.net/task/DEV-2538): no automated tests yet for the job, queue stall and sync messages.
+    - **Not tried live:** a queue stall, a failed automation rule and a failing dry run; I read that code only.
+  report:
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: 'cargo nextest run --cargo-profile dev (targeted: push, queue stall, sync, openapi)'
+      result: passed
+    - command: npm run test:smoke:quick -- smoke/tests/ui.notification-choices.smoke.spec.ts
+      result: passed
+    - command: live server with a stand-in push service, own screenshots
+      result: passed
+    - command: queue stall, automation rule failure and failing dry run, live
+      result: not_run
+      reason: read in the code only
+    - command: Lighthouse
+      result: not_run
+      reason: needs an unpinned download
+    - command: npm test and npm run smoke (full)
+      result: not_run
+      reason: the merge runs them
+    - command: silent on a real phone
+      result: not_run
+      reason: owner, after the release
+    next: Merge; after the release the owner checks Silent on their phone
+  job: job-20270101T080507.181Z-4
+references:
+- attachment: notifications-options-new-dark-1440.591b4ff88d8aaf15d4445f422f6acf1f.png
+- attachment: notifications-options-new-dark-390.7251c01e53c7cf9e89d909652ff683e7.png
+- attachment: notifications-options-new-light-1440.67d9359ee8582536db70dd0c606a8288.png
+- attachment: notifications-options-new-light-390.b8938215d18fa373ede4596692e0e05b.png
+- attachment: ticket-bell-new-dark-1440.c9f73ee64bb0d2e64b4a037da5083228.png
+- attachment: ticket-bell-new-dark-390.61aecae9cdc085ae746af12dd34c02a3.png
+- attachment: ticket-bell-new-light-1440.0dd97b6f10a07ef6353ca65818825dac.png
+- attachment: ticket-bell-new-light-390.9cdb25ca0545d30463f1cc4033756ce3.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab3e75bca632cf12bf2f3f8a3383f71d39e64c7b325612c93d1cfc96e43582bf5
+- attachment: preferences-after-dark-1440.2bb93043c5ba3b60706b023b77341c25.png
+- attachment: preferences-after-dark-1920.636d7333aecbc02ad77c92a5de1df2f2.png
+- attachment: preferences-after-dark-390.7d441c9b0ebead59298d23f7958f2355.png
+- attachment: preferences-after-light-1440.6c124df23798b8ab9c364f4827a8d1a3.png
+- attachment: preferences-after-light-1920.56fa1fb7808eb7004fbc9f5fd1bd6180.png
+- attachment: preferences-after-light-390.2cf18ac85f291e8af146e5a47a6c8326.png
+- attachment: preferences-before-dark-1440.3d0d82d0c4104518a28c3448c8343fe4.png
+- attachment: preferences-before-dark-1920.f94c0d3bca981fe7773cbddd5658ef0f.png
+- attachment: preferences-before-dark-390.bd925e10755b2308b7a183ddae23bc3b.png
+- attachment: preferences-before-light-1440.a9874cb75311b93964445f25923d5211.png
+- attachment: preferences-before-light-1920.57c113f02b15c0e9785dfbc1a9b77f05.png
+- attachment: preferences-before-light-390.445bc3d7f7d590587d7e948e9bdf60f6.png
+- attachment: ticket-panel-after-dark-1440.f0de21535632f8e62a74cf4d0f06a8e9.png
+- attachment: ticket-panel-after-dark-1920.00985a69531b3f4e16dbcdbc1d4b959b.png
+- attachment: ticket-panel-after-dark-390.cdc1bece9b990fad3663fc9a5455e975.png
+- attachment: ticket-panel-after-light-1440.9497f637db7e95a6656f1cfc9a3c4fa1.png
+- attachment: ticket-panel-after-light-1920.b4c496c41d2ebe0e590ed871878e084a.png
+- attachment: ticket-panel-after-light-390.c36356097fa4bedb2b7231ebbb3e8c7b.png
+- attachment: ticket-panel-before-dark-1440.503f3049c6d83e58269b8cfb9369367a.png
+- attachment: ticket-panel-before-dark-1920.2793be9f17c58e13e1604c8c6301705d.png
+- attachment: ticket-panel-before-dark-390.d159e26af8672cb4406e85c6faf282a6.png
+- attachment: ticket-panel-before-light-1440.c5ca99fc56999d33bdc354d92281ea43.png
+- attachment: ticket-panel-before-light-1920.6cb4d02375d625d3679ed83a10981178.png
+- attachment: ticket-panel-before-light-390.d06128eca2a176c54229dd1493bebc6c.png
+- attachment: notifications-options-new-dark-1920.fbf64eb8e04e90dbc3709133d330de2f.png
+- attachment: notifications-options-new-light-1920.4ce2bf0f1036b92cca4ce2c5238db28b.png
+- attachment: ticket-bell-new-dark-1920.af135425162a9323799bdef7d3289e6d.png
+- attachment: ticket-bell-new-light-1920.1270a163e1e7fa2b490838ccfa12c898.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aec02b474bc1529ed173f6e99a902141d5268f3b32c299259bfd23a5b5ab7302d
+description: |-
+  Notifications work (DEV-2515), but a device can only turn all of them on or off, and only for tickets that start waiting for you. The owner asked on 2026-12-31: "That works but don't we need some options, like on what events to notify. Do we also need a listen function? I think we can also configure how loud the notification should be. I'm any case we should provide at the options to the user that are available"
+
+  He approved the mockup (attached) on 2026-12-31: "build (Build it as shown)".
+
+  ## What browsers allow
+
+  - With sound or silent, per notification (`silent`): Chrome, Firefox, Safari 16.6 and later.
+  - Stay on screen until dismissed (`requireInteraction`): Chrome and Edge, Firefox on Windows; not Safari.
+  - Volume, ringtone and vibration pattern: no website can set them; they are in the device's own settings.
+
+  ## Done when
+
+  - [x] The owner approved the mockup
+  - [ ] Preferences, on a device that is on: six kinds, each Sound, Silent or Off. New device: waiting Sound, followed Silent, assigned, job failed, queue stall, sync/rule failure Off. While off: no choices.
+  - [ ] Choices are kept per device on the server; subscribing again keeps them, Turn off forgets them. A choice that can't be saved shows as before, with the error. Options for a device that isn't subscribed are refused (404).
+  - [ ] "Keep on screen" checkbox only where the browser has `requireInteraction`.
+  - [ ] A ticket's bell follows and unfollows it for all the server's devices; blue while followed; kept with no device on; says so when no device is on. An unknown ticket is refused (404).
+  - [ ] Followed: comment, status, assignee or finished/failed job is announced, only from the follow on.
+  - [ ] One notification per ticket and look: titled by the first enabled kind (waiting, assigned, job failed, followed), with sound if any enabled kind has it. More than three become one.
+  - [ ] Failed syncs and rules of other processes are announced; dry runs are not; only by a server that serves that tasks folder.
+  - [ ] Devices on today keep working: waiting tickets with sound.
+  - [ ] Tests, help pages, OpenAPI and screenshots cover it.
+
+  ## After install
+
+  - [ ] Silent was checked on the owner's phone (owner, after the release: set waiting to Silent, Send a test).
+tags:
+- ui
+- continues
+custom_fields:
+  provider: claudeAgent
+history:
+- at: 2027-01-01T07:20:18.259609+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2515"]}'
+- at: 2027-01-01T07:20:18.673775+00:00
+  actor: claude
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2027-01-01T07:21:04.840120+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:notifications-options-new-dark-1440.591b4ff88d8aaf15d4445f422f6acf1f.png
+- at: 2027-01-01T07:21:05.008651+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:notifications-options-new-dark-390.7251c01e53c7cf9e89d909652ff683e7.png
+- at: 2027-01-01T07:21:05.172726+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:notifications-options-new-light-1440.67d9359ee8582536db70dd0c606a8288.png
+- at: 2027-01-01T07:21:05.336951+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:notifications-options-new-light-390.b8938215d18fa373ede4596692e0e05b.png
+- at: 2027-01-01T07:21:05.509145+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:ticket-bell-new-dark-1440.c9f73ee64bb0d2e64b4a037da5083228.png
+- at: 2027-01-01T07:21:05.668375+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:ticket-bell-new-dark-390.61aecae9cdc085ae746af12dd34c02a3.png
+- at: 2027-01-01T07:21:05.847923+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:ticket-bell-new-light-1440.0dd97b6f10a07ef6353ca65818825dac.png
+- at: 2027-01-01T07:21:06.013709+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:ticket-bell-new-light-390.9cdb25ca0545d30463f1cc4033756ce3.png
+- at: 2027-01-01T07:21:24.954022+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: claude
+    new: mallox
+- at: 2027-01-01T07:21:25.765849+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, triage-start
+- at: 2027-01-01T07:21:26.163830+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@triage'
+  - field: tags
+    old: ui, triage-start
+    new: ui
+- at: 2027-01-01T07:22:02.372715+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, triaged
+- at: 2027-01-01T07:22:07.685295+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab3e75bca632cf12bf2f3f8a3383f71d39e64c7b325612c93d1cfc96e43582bf5
+- at: 2027-01-01T07:22:29.781497+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@triage'
+    new: mallox
+- at: 2027-01-01T07:22:43.656427+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2027-01-01T07:23:52.664893+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2027-01-01T07:23:54.899899+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, triaged
+    new: ui
+- at: 2027-01-01T07:33:29.736410+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +15 -13 lines
+- at: 2027-01-01T07:43:53.335103+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:preferences-after-dark-1440.2bb93043c5ba3b60706b023b77341c25.png
+- at: 2027-01-01T07:43:53.503281+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:preferences-after-dark-1920.636d7333aecbc02ad77c92a5de1df2f2.png
+- at: 2027-01-01T07:43:53.655844+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:preferences-after-dark-390.7d441c9b0ebead59298d23f7958f2355.png
+- at: 2027-01-01T07:43:53.815274+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:preferences-after-light-1440.6c124df23798b8ab9c364f4827a8d1a3.png
+- at: 2027-01-01T07:43:53.982646+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:preferences-after-light-1920.56fa1fb7808eb7004fbc9f5fd1bd6180.png
+- at: 2027-01-01T07:43:54.166311+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:preferences-after-light-390.2cf18ac85f291e8af146e5a47a6c8326.png
+- at: 2027-01-01T07:43:54.357153+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:preferences-before-dark-1440.3d0d82d0c4104518a28c3448c8343fe4.png
+- at: 2027-01-01T07:43:54.524928+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:preferences-before-dark-1920.f94c0d3bca981fe7773cbddd5658ef0f.png
+- at: 2027-01-01T07:43:54.691578+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:preferences-before-dark-390.bd925e10755b2308b7a183ddae23bc3b.png
+- at: 2027-01-01T07:43:54.871036+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:preferences-before-light-1440.a9874cb75311b93964445f25923d5211.png
+- at: 2027-01-01T07:43:55.091415+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:preferences-before-light-1920.57c113f02b15c0e9785dfbc1a9b77f05.png
+- at: 2027-01-01T07:43:55.262017+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:preferences-before-light-390.445bc3d7f7d590587d7e948e9bdf60f6.png
+- at: 2027-01-01T07:43:55.419525+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:ticket-panel-after-dark-1440.f0de21535632f8e62a74cf4d0f06a8e9.png
+- at: 2027-01-01T07:43:55.577809+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:ticket-panel-after-dark-1920.00985a69531b3f4e16dbcdbc1d4b959b.png
+- at: 2027-01-01T07:43:55.739956+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:ticket-panel-after-dark-390.cdc1bece9b990fad3663fc9a5455e975.png
+- at: 2027-01-01T07:43:55.899603+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:ticket-panel-after-light-1440.9497f637db7e95a6656f1cfc9a3c4fa1.png
+- at: 2027-01-01T07:43:56.057318+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:ticket-panel-after-light-1920.b4c496c41d2ebe0e590ed871878e084a.png
+- at: 2027-01-01T07:43:56.213693+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:ticket-panel-after-light-390.c36356097fa4bedb2b7231ebbb3e8c7b.png
+- at: 2027-01-01T07:43:56.368265+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:ticket-panel-before-dark-1440.503f3049c6d83e58269b8cfb9369367a.png
+- at: 2027-01-01T07:43:56.521755+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:ticket-panel-before-dark-1920.2793be9f17c58e13e1604c8c6301705d.png
+- at: 2027-01-01T07:43:56.678601+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:ticket-panel-before-dark-390.d159e26af8672cb4406e85c6faf282a6.png
+- at: 2027-01-01T07:43:56.849962+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:ticket-panel-before-light-1440.c5ca99fc56999d33bdc354d92281ea43.png
+- at: 2027-01-01T07:43:57.040579+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:ticket-panel-before-light-1920.6cb4d02375d625d3679ed83a10981178.png
+- at: 2027-01-01T07:43:57.281376+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:ticket-panel-before-light-390.d06128eca2a176c54229dd1493bebc6c.png
+- at: 2027-01-01T07:43:57.783300+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, continues
+- at: 2027-01-01T07:44:37.917165+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2027-01-01T07:44:57.087189+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+  - field: assignee
+    old: '@review-shots'
+    new: claude
+- at: 2027-01-01T07:45:28.949978+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: claude
+    new: '@review-shots'
+- at: 2027-01-01T07:49:55.437015+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, continues
+    new: ui, continues, shots-missing
+- at: 2027-01-01T07:49:56.566255+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@fix'
+  - field: tags
+    old: ui, continues, shots-missing
+    new: ui, continues, shots-returned
+- at: 2027-01-01T08:00:46.018174+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2531"]}'
+- at: 2027-01-01T08:03:45.057917+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2027-01-01T08:04:44.983747+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:notifications-options-new-dark-1920.fbf64eb8e04e90dbc3709133d330de2f.png
+- at: 2027-01-01T08:04:45.159225+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:notifications-options-new-light-1920.4ce2bf0f1036b92cca4ce2c5238db28b.png
+- at: 2027-01-01T08:04:45.326858+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:ticket-bell-new-dark-1920.af135425162a9323799bdef7d3289e6d.png
+- at: 2027-01-01T08:04:45.486326+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:ticket-bell-new-light-1920.1270a163e1e7fa2b490838ccfa12c898.png
+- at: 2027-01-01T08:04:56.689215+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2027-01-01T08:05:03.593321+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+  - field: tags
+    old: ui, continues, shots-returned
+    new: ui, continues
+- at: 2027-01-01T08:05:03.903901+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@review-critical'
+- at: 2027-01-01T08:05:12.184608+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aec02b474bc1529ed173f6e99a902141d5268f3b32c299259bfd23a5b5ab7302d
+- at: 2027-01-01T08:12:14.941365+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2536"]}'
+- at: 2027-01-01T08:12:17.393722+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-2536"]}'
+- at: 2027-01-01T08:12:21.311492+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2537"]}'
+- at: 2027-01-01T08:12:23.545951+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-2537"]}'
+- at: 2027-01-01T08:12:25.103592+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2538"]}'
+- at: 2027-01-01T08:12:26.914471+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-2538"]}'
+- at: 2027-01-01T08:16:18.557269+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, continues
+    new: ui, continues, review-passed
+- at: 2027-01-01T08:16:34.187793+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-critical'
+    new: '@merge'
+  - field: tags
+    old: ui, continues, review-passed
+    new: ui, continues
+fix_provider: claude

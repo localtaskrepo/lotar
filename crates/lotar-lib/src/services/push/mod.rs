@@ -1,19 +1,25 @@
-//! Notifications on a person's devices (DEV-2515): when a ticket starts waiting for the server's user, every browser
-//! that turned them on in Preferences gets one message over Web Push.
+//! Notifications on a person's devices (DEV-2515): every browser that turned them on in Preferences gets a message over
+//! Web Push about what it asked for (DEV-2529): a ticket that starts waiting for the server's user, a followed ticket
+//! that changed, and so on ([`PushOptions`]).
 //!
-//! The push key, the devices and the tickets already announced are in `push.json` in [`state_dir::push`], by server, so
-//! a restart announces what began waiting meanwhile and nothing twice.
+//! The push key, the devices, the followed tickets and what was already announced are in `push.json` in
+//! [`state_dir::push`], by server, so a restart announces what happened to tickets meanwhile and nothing twice.
 
 mod message;
+mod notice;
+mod served;
 
-use crate::api_types::{PushSubscribeRequest, StatusWaitingTicket};
+use crate::api_types::{PushFollow, PushOptions, PushSubscribeRequest, StatusWaitingTicket};
 use crate::output::{LogLevel, OutputFormat, OutputRenderer};
 use crate::services::{agent_env, locked_file, state_dir};
 use crate::{LoTaRError, LoTaRResult};
 use message::{Browser, Vapid};
+use notice::{Notice, Seen};
 use serde::{Deserialize, Serialize};
+pub use served::Served;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
+use std::sync::mpsc::RecvTimeoutError;
 use std::time::{Duration, Instant};
 use ureq::http::Uri;
 
@@ -23,9 +29,8 @@ const PUSH_HOSTS: [&str; 4] = ["fcm.googleapis.com", "push.apple.com", "push.ser
 const SEND_TIMEOUT: Duration = Duration::from_secs(15);
 /// How long a push service keeps a message for a device that is off.
 const KEEP_SECONDS: &str = "86400";
-/// More tickets than this at once come as one message.
-const MAX_SINGLE_MESSAGES: usize = 3;
-const MAX_TITLE_CHARS: usize = 300;
+/// Failures a server keeps while it is down.
+const MAX_KEPT_FAILURES: usize = 20;
 
 #[derive(Clone, Default, PartialEq, Serialize, Deserialize)]
 struct State {
@@ -38,18 +43,54 @@ struct State {
 
 #[derive(Clone, Default, PartialEq, Serialize, Deserialize)]
 struct Server {
-    devices: Vec<PushSubscribeRequest>,
+    devices: Vec<Device>,
     /// The tickets waiting at the last look; only one missing here is announced.
     waiting: BTreeSet<String>,
+    /// The tickets assigned to the user at the last look; `None` while no device asks for it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    assigned: Option<BTreeSet<String>>,
+    /// The followed tickets, as they were at the last look.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    followed: BTreeMap<String, Seen>,
+    /// The tasks folders this server serves.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    folders: BTreeSet<String>,
+    /// Failed syncs and rules of any process, not yet sent.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    failures: Vec<Notice>,
+}
+
+impl Server {
+    fn is_empty(&self) -> bool {
+        self.devices.is_empty() && self.followed.is_empty()
+    }
+
+    fn asks(&self, level: impl Fn(&PushOptions) -> crate::api_types::PushLevel) -> bool {
+        self.devices.iter().any(|device| level(&device.options) != crate::api_types::PushLevel::Off)
+    }
+}
+
+/// A subscribed browser. One stored before the choices existed gets the defaults.
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
+struct Device {
+    #[serde(flatten)]
+    subscription: PushSubscribeRequest,
+    #[serde(default)]
+    options: PushOptions,
 }
 
 /// What the web app's service worker (`view/public/sw.js`) shows.
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
 struct Message {
     title: String,
     body: String,
     /// The page a tap opens, on the server the browser subscribed to.
     url: String,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    silent: bool,
+    /// Stays on screen until dismissed.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    keep: bool,
 }
 
 fn state_error(what: &str, path: &Path, err: impl std::fmt::Display) -> LoTaRError {
@@ -111,28 +152,108 @@ pub fn public_key() -> LoTaRResult<String> {
     })
 }
 
-pub fn is_subscribed(tasks_dir: &Path, endpoint: &str) -> LoTaRResult<bool> {
-    Ok(state()?.servers.get(&server_key(tasks_dir)).is_some_and(|server| server.devices.iter().any(|device| device.endpoint == endpoint)))
+/// The choices of a subscribed browser.
+pub fn device_options(tasks_dir: &Path, endpoint: &str) -> LoTaRResult<Option<PushOptions>> {
+    let state = state()?;
+    let server = state.servers.get(&server_key(tasks_dir));
+    Ok(server.and_then(|server| server.devices.iter().find(|device| device.subscription.endpoint == endpoint)).map(|device| device.options.clone()))
 }
 
-/// Notifies this browser from now on. `waiting` are the tickets that wait already, which aren't announced.
-pub fn subscribe(tasks_dir: &Path, subscription: PushSubscribeRequest, waiting: impl FnOnce() -> Vec<StatusWaitingTicket>) -> LoTaRResult<()> {
+/// Notifies this browser from now on. What waits already isn't announced. A browser that was subscribed keeps its
+/// choices.
+pub fn subscribe(served: &Served, subscription: PushSubscribeRequest) -> LoTaRResult<PushOptions> {
     push_origin(&subscription.endpoint)?;
     Browser::parse(&subscription.keys)?;
-    let key = server_key(tasks_dir);
+    let key = server_key(served.primary());
     // Read before the lock: it can take a while in a large repository.
-    let first = state()?.servers.get(&key).is_none_or(|server| server.devices.is_empty());
-    let waiting = first.then(|| ids(&waiting()));
+    let before = state()?;
+    let entry = before.servers.get(&key);
+    let first = entry.is_none_or(|server| server.devices.is_empty());
+    // What happened to followed tickets while no device was on isn't announced either.
+    let tickets = (first && entry.is_some_and(|server| !server.followed.is_empty())).then(|| served.tickets()).flatten();
+    let waiting = first.then(|| served.waiting()).flatten().map(|tickets| ids(&tickets));
+    let folders = served.folder_keys();
     change(|state| {
         let server = state.servers.entry(key).or_default();
-        if server.devices.is_empty()
-            && let Some(waiting) = waiting
-        {
-            server.waiting = waiting;
+        if server.devices.is_empty() {
+            if let Some(waiting) = waiting {
+                server.waiting = waiting;
+            }
+            server.assigned = None;
+            server.failures.clear();
+            for (id, seen) in &mut server.followed {
+                if let Some(ticket) = tickets.as_ref().and_then(|tickets| tickets.get(id)) {
+                    *seen = ticket.seen.clone();
+                }
+            }
         }
-        server.devices.retain(|device| device.endpoint != subscription.endpoint);
-        server.devices.push(subscription);
-        Ok(())
+        server.folders = folders;
+        let before = server.devices.iter().position(|device| device.subscription.endpoint == subscription.endpoint);
+        let options = before.map(|at| server.devices.remove(at).options).unwrap_or_default();
+        server.devices.push(Device { subscription, options: options.clone() });
+        Ok(options)
+    })
+}
+
+/// Stores the choices of a subscribed browser; `false` when it isn't subscribed.
+pub fn set_options(served: &Served, endpoint: &str, options: PushOptions) -> LoTaRResult<bool> {
+    let key = server_key(served.primary());
+    // From now on: what is assigned already isn't announced.
+    let first_assigned = options.assigned != crate::api_types::PushLevel::Off && state()?.servers.get(&key).is_some_and(|server| server.assigned.is_none());
+    let assigned = first_assigned.then(|| served.tickets()).flatten().map(|tickets| notice::mine(&tickets));
+    change(|state| {
+        let Some(server) = state.servers.get_mut(&key) else {
+            return Ok(false);
+        };
+        let Some(device) = server.devices.iter_mut().find(|device| device.subscription.endpoint == endpoint) else {
+            return Ok(false);
+        };
+        device.options = options;
+        if !server.asks(|options| options.assigned) {
+            server.assigned = None;
+        } else if server.assigned.is_none() {
+            server.assigned = assigned;
+        }
+        Ok(true)
+    })
+}
+
+/// Whether a ticket is followed.
+pub fn following(tasks_dir: &Path, id: &str) -> LoTaRResult<PushFollow> {
+    let state = state()?;
+    let server = state.servers.get(&server_key(tasks_dir));
+    Ok(PushFollow {
+        following: server.is_some_and(|server| server.followed.contains_key(id)),
+        devices: server.is_some_and(|server| !server.devices.is_empty()),
+    })
+}
+
+/// Follows or unfollows a ticket, for every device of this server.
+pub fn follow(served: &Served, id: &str, following: bool) -> LoTaRResult<PushFollow> {
+    let key = server_key(served.primary());
+    let seen = if following {
+        let ticket = served.tickets().and_then(|mut tickets| tickets.remove(id));
+        Some(ticket.ok_or_else(|| LoTaRError::TaskNotFound(id.to_string()))?.seen)
+    } else {
+        None
+    };
+    let folders = served.folder_keys();
+    change(|state| {
+        let server = state.servers.entry(key.clone()).or_default();
+        server.folders = folders;
+        match seen {
+            Some(seen) => {
+                server.followed.insert(id.to_string(), seen);
+            }
+            None => {
+                server.followed.remove(id);
+            }
+        }
+        let answer = PushFollow { following, devices: !server.devices.is_empty() };
+        if server.is_empty() {
+            state.servers.remove(&key);
+        }
+        Ok(answer)
     })
 }
 
@@ -147,27 +268,62 @@ fn remove_device(server: &str, endpoint: &str) -> LoTaRResult<bool> {
             return Ok(false);
         };
         let before = entry.devices.len();
-        entry.devices.retain(|device| device.endpoint != endpoint);
+        entry.devices.retain(|device| device.subscription.endpoint != endpoint);
         let removed = entry.devices.len() < before;
-        if entry.devices.is_empty() {
+        if !entry.asks(|options| options.assigned) {
+            entry.assigned = None;
+        }
+        if entry.is_empty() {
             state.servers.remove(server);
         }
         Ok(removed)
     })
 }
 
+/// Keeps a failed sync or rule of any process for the server that serves its folder, which sends it.
+pub fn record_failure(tasks_dir: &Path, event: &crate::api_events::ApiEvent) {
+    if let Err(err) = keep_failure(tasks_dir, event) {
+        warn(format_args!("{err}"));
+    }
+}
+
+fn keep_failure(tasks_dir: &Path, event: &crate::api_events::ApiEvent) -> LoTaRResult<()> {
+    let Some(notice) = Notice::failure(event) else {
+        return Ok(());
+    };
+    let folder = server_key(tasks_dir);
+    let listens = |server: &Server| server.folders.contains(&folder) && server.asks(|options| options.failure);
+    if !state_dir::push().is_some_and(|dir| dir.join("push.json").exists()) || !state()?.servers.values().any(listens) {
+        return Ok(());
+    }
+    change(|state| {
+        for server in state.servers.values_mut().filter(|server| listens(server)) {
+            server.failures.push(notice.clone());
+            let over = server.failures.len().saturating_sub(MAX_KEPT_FAILURES);
+            server.failures.drain(..over);
+        }
+        Ok(())
+    })
+}
+
 /// Sends one test message and says whether the push service took it: `None` when the browser isn't subscribed (any more).
-pub fn send_test(tasks_dir: &Path, endpoint: &str) -> LoTaRResult<Option<()>> {
+pub fn send_test(tasks_dir: &Path, endpoint: &str) -> LoTaRResult<Option<PushOptions>> {
     let key = server_key(tasks_dir);
     let state = state()?;
-    let device = state.servers.get(&key).and_then(|server| server.devices.iter().find(|device| device.endpoint == endpoint));
+    let device = state.servers.get(&key).and_then(|server| server.devices.iter().find(|device| device.subscription.endpoint == endpoint));
     let (Some(device), Some(vapid)) = (device, &state.key) else {
         return Ok(None);
     };
-    let message =
-        Message { title: "Notifications are on".into(), body: "You hear from LoTaR when a ticket starts waiting for you.".into(), url: "/preferences".into() };
-    match send(vapid, device, &message) {
-        Sent::Taken => Ok(Some(())),
+    let message = Message {
+        title: "Notifications are on".into(),
+        body: "This device gets LoTaR's notifications.".into(),
+        url: "/preferences".into(),
+        // As silent as the waiting tickets it gets, so the choice can be tried.
+        silent: device.options.waiting == crate::api_types::PushLevel::Silent,
+        keep: device.options.keep_on_screen,
+    };
+    match send(vapid, &device.subscription, &message) {
+        Sent::Taken => Ok(Some(device.options.clone())),
         Sent::Gone => remove_device(&key, endpoint).map(|_| None),
         Sent::Failed(problem) | Sent::Refused(problem) => Err(LoTaRError::Message(problem)),
     }
@@ -231,14 +387,18 @@ fn is_fast_test() -> bool {
     std::env::var("LOTAR_TEST_FAST_IO").is_ok_and(|value| value == "1")
 }
 
-/// Sends `messages` to a server's devices, each device on its own thread, so one push service that hangs holds up no
-/// other device.
-fn deliver(server: &str, vapid: &Vapid, devices: Vec<PushSubscribeRequest>, messages: &[Message]) {
+/// Sends each device its messages, each device on its own thread, so one push service that hangs holds up no other
+/// device.
+fn deliver(server: &str, vapid: &Vapid, devices: &[Device], notices: &[Notice]) {
     for device in devices {
-        let (server, vapid, messages) = (server.to_string(), vapid.clone(), messages.to_vec());
+        let messages = notice::messages(notices, &device.options);
+        if messages.is_empty() {
+            continue;
+        }
+        let (server, vapid, subscription) = (server.to_string(), vapid.clone(), device.subscription.clone());
         let spawned = std::thread::Builder::new().name("lotar-push".into()).spawn(move || {
             for message in &messages {
-                if !deliver_one(&server, &vapid, &device, message) {
+                if !deliver_one(&server, &vapid, &subscription, message) {
                     return;
                 }
             }
@@ -284,76 +444,104 @@ fn ids(tickets: &[StatusWaitingTicket]) -> BTreeSet<String> {
     tickets.iter().map(|ticket| ticket.ticket_id.clone()).collect()
 }
 
-/// The messages about tickets that just started waiting.
-fn messages(tickets: &[&StatusWaitingTicket]) -> Vec<Message> {
-    if tickets.len() > MAX_SINGLE_MESSAGES {
-        let body = tickets.iter().map(|ticket| ticket.ticket_id.as_str()).collect::<Vec<_>>().join(", ");
-        return vec![Message {
-            title: format!("{} tickets are waiting for you", tickets.len()),
-            body: body.chars().take(MAX_TITLE_CHARS).collect(),
-            url: "/boards?assignee=%40me&has=waiting".into(),
-        }];
-    }
-    tickets
-        .iter()
-        .map(|ticket| Message {
-            title: format!("{} is waiting for you", ticket.ticket_id),
-            body: ticket.title.chars().take(MAX_TITLE_CHARS).collect(),
-            url: format!("/task/{}", ticket.ticket_id),
-        })
-        .collect()
-}
-
-/// Announces the tickets of `waiting` that this server's last look didn't have.
-fn look(server: &str, waiting: &impl Fn() -> Option<Vec<StatusWaitingTicket>>) -> LoTaRResult<()> {
-    if state()?.servers.get(server).is_none_or(|server| server.devices.is_empty()) {
-        return Ok(());
-    }
-    let Some(tickets) = waiting() else {
+/// Announces what this server's last look didn't have, and what `events` since then say happened.
+fn look(server: &str, served: &Served, events: Vec<Notice>) -> LoTaRResult<()> {
+    let before = state()?;
+    let Some(entry) = before.servers.get(server).filter(|entry| !entry.devices.is_empty()) else {
         return Ok(());
     };
+    // Read before the lock: it can take a while in a large repository.
+    let waiting = served.waiting();
+    let wants_tickets = !entry.followed.is_empty() || entry.asks(|options| options.assigned) || !events.is_empty();
+    let tickets = if wants_tickets { served.tickets() } else { None };
+    let folders = served.folder_keys();
     let announced = change(|state| {
         let State { key: Some(vapid), servers } = state else {
             return Ok(None);
         };
         // The last device can have gone since the check above.
-        let Some(entry) = servers.get_mut(server) else {
+        let Some(entry) = servers.get_mut(server).filter(|entry| !entry.devices.is_empty()) else {
             return Ok(None);
         };
-        let new: Vec<&StatusWaitingTicket> = tickets.iter().filter(|ticket| !entry.waiting.contains(&ticket.ticket_id)).collect();
-        entry.waiting = ids(&tickets);
-        Ok(Some((vapid.clone(), entry.devices.clone(), messages(&new))))
+        entry.folders = folders;
+        let mut notices = Vec::new();
+        if let Some(waiting) = &waiting {
+            let new = waiting.iter().filter(|ticket| !entry.waiting.contains(&ticket.ticket_id));
+            notices.extend(new.map(Notice::waiting));
+            entry.waiting = ids(waiting);
+        }
+        if let Some(tickets) = &tickets {
+            if entry.asks(|options| options.assigned) {
+                let mine = notice::mine(tickets);
+                if let Some(before) = &entry.assigned {
+                    notices.extend(mine.difference(before).filter_map(|id| tickets.get(id).map(|ticket| Notice::assigned(id, ticket))));
+                }
+                entry.assigned = Some(mine);
+            }
+            for (id, seen) in &mut entry.followed {
+                if let Some(ticket) = tickets.get(id) {
+                    notices.extend(Notice::changed(id, seen, ticket));
+                    *seen = ticket.seen.clone();
+                }
+            }
+        }
+        for mut notice in events {
+            notice.describe(tickets.as_ref(), &entry.followed);
+            notices.push(notice);
+        }
+        notices.append(&mut entry.failures);
+        Ok(Some((vapid.clone(), entry.devices.clone(), notices)))
     })?;
-    if let Some((vapid, devices, messages)) = announced
-        && !messages.is_empty()
+    if let Some((vapid, devices, notices)) = announced
+        && !notices.is_empty()
     {
-        deliver(server, &vapid, devices, &messages);
+        deliver(server, &vapid, &devices, &notices);
     }
     Ok(())
 }
 
-/// Watches the tickets of the server of `tasks_dir` for as long as it runs. `waiting` reads the tickets that wait for
-/// its user; `None` when they can't be told now.
-pub fn start(tasks_dir: &Path, waiting: impl Fn() -> Option<Vec<StatusWaitingTicket>> + Send + 'static) {
-    let server = server_key(tasks_dir);
+fn has_failures(server: &str) -> bool {
+    state().is_ok_and(|state| state.servers.get(server).is_some_and(|server| !server.failures.is_empty()))
+}
+
+/// Watches what happens on `served` for as long as the server runs.
+pub fn start(served: Served) {
+    let server = server_key(served.primary());
     let events = crate::api_events::subscribe();
     // One change often comes as several events.
     let settle = if is_fast_test() { Duration::from_millis(100) } else { Duration::from_secs(1) };
+    // Failures of other processes come through the state file only.
+    let poll = if is_fast_test() { Duration::from_millis(100) } else { Duration::from_secs(5) };
     let spawned = std::thread::Builder::new().name("lotar-push-watch".into()).spawn(move || {
+        let mut happened = Vec::new();
         loop {
-            if let Err(err) = look(&server, &waiting) {
+            if let Err(err) = look(&server, &served, std::mem::take(&mut happened)) {
                 warn(format_args!("{err}"));
             }
             loop {
-                let Ok(event) = events.recv() else { return };
-                if matches!(event.kind.as_str(), "task_created" | "task_updated" | "task_deleted" | "config_updated") {
-                    break;
+                match events.recv_timeout(poll) {
+                    Ok(event) => {
+                        let notice = Notice::event(&event);
+                        let wakes = !notice.is_empty()
+                            || matches!(
+                                event.kind.as_str(),
+                                "task_created" | "task_updated" | "task_deleted" | "config_updated" | "sync_failed" | "automation_failed"
+                            );
+                        happened.extend(notice);
+                        if wakes {
+                            break;
+                        }
+                    }
+                    Err(RecvTimeoutError::Timeout) if has_failures(&server) => break,
+                    Err(RecvTimeoutError::Timeout) => {}
+                    Err(RecvTimeoutError::Disconnected) => return,
                 }
             }
             let deadline = Instant::now() + settle;
             while let Some(left) = deadline.checked_duration_since(Instant::now()) {
-                if events.recv_timeout(left).is_err() {
-                    break;
+                match events.recv_timeout(left) {
+                    Ok(event) => happened.extend(Notice::event(&event)),
+                    Err(_) => break,
                 }
             }
         }
@@ -366,17 +554,6 @@ pub fn start(tasks_dir: &Path, waiting: impl Fn() -> Option<Vec<StatusWaitingTic
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn ticket(id: &str) -> StatusWaitingTicket {
-        StatusWaitingTicket {
-            ticket_id: id.into(),
-            title: format!("Title of {id}"),
-            status: "Waiting".into(),
-            assignee: Some("ada".into()),
-            since: "2026-01-01T00:00:00Z".into(),
-            ticket_url: String::new(),
-        }
-    }
 
     #[test]
     fn only_the_browsers_push_services_are_sent_to() {
@@ -404,14 +581,8 @@ mod tests {
     }
 
     #[test]
-    fn a_few_tickets_come_one_by_one_and_many_as_one_message() {
-        let tickets: Vec<_> = (1..=4).map(|n| ticket(&format!("DEMO-{n}"))).collect();
-        let tickets: Vec<_> = tickets.iter().collect();
-        let few = messages(&tickets[..3]);
-        assert_eq!(few.len(), 3);
-        assert_eq!(few[0], Message { title: "DEMO-1 is waiting for you".into(), body: "Title of DEMO-1".into(), url: "/task/DEMO-1".into() });
-        let many = messages(&tickets);
-        assert_eq!(many.len(), 1);
-        assert_eq!((many[0].title.as_str(), many[0].body.as_str()), ("4 tickets are waiting for you", "DEMO-1, DEMO-2, DEMO-3, DEMO-4"));
+    fn a_device_stored_before_the_choices_gets_the_defaults() {
+        let device: Device = serde_json::from_str(r#"{"endpoint":"https://push.example/x","keys":{"p256dh":"p","auth":"a"}}"#).unwrap();
+        assert_eq!((device.subscription.endpoint.as_str(), device.options), ("https://push.example/x", PushOptions::default()));
     }
 }

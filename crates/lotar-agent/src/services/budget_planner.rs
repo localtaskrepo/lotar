@@ -856,7 +856,7 @@ fn plan_provider(
             }
             Err(err) => {
                 let message = format!("The budget planner could not start {}: {err}", candidate.task.id);
-                crate::services::automation_service::report_automation_failure(&candidate.task.id, "budget planner", &message);
+                crate::services::automation_service::report_automation_failure(&candidate.folder, &candidate.task.id, "budget planner", &message);
                 plan.error = Some(message);
                 break;
             }

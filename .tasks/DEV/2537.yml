@@ -1,0 +1,33 @@
+title: List agent_queue_stalled among the SSE event kinds
+status: Todo
+priority: Low
+type: Chore
+reporter: claude
+created: 2027-01-01T08:12:19.105427+00:00
+modified: 2027-01-01T08:12:24.000142+00:00
+effort: 1.67pt
+relationships:
+  depends_on:
+  - DEV-2529
+  related:
+  - DEV-2529
+description: |-
+  DEV-2529 adds the event `agent_queue_stalled` (`crates/lotar-agent/src/services/queue_stall.rs`). Every `/api/events` stream without a `kinds` filter gets it, but the lists of valid kinds don't name it.
+
+  ## Done when
+
+  - [ ] `docs/help/sse.md` and `docs/developers/sse.md` list the kind and its payload (`queued`, `running`)
+  - [ ] The `kinds` parameter in `docs/openapi.json` lists it
+tags:
+- docs
+history:
+- at: 2027-01-01T08:12:23.547382+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-2529"]}'
+- at: 2027-01-01T08:12:24.000142+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 1.67pt

@@ -1,0 +1,33 @@
+title: 'An older Low job started before a Medium one moved first with queue: machine in the same folder'
+status: Todo
+priority: Low
+type: Research
+reporter: claude
+assignee: '@research'
+created: 2027-01-01T08:13:31.674349+00:00
+modified: 2027-01-01T08:13:34.242785+00:00
+description: |-
+  Found while checking STD-1647 (standards). In the standards folder on 2026-12-31 (UTC), both jobs profile `fix`, provider `claude`:
+
+  - `STD-1697` (Low): queued 07:43:27, started 07:46:41
+  - `STD-1304` (Medium, mallox's answer at 07:44:10, rule with `queue: machine`): queued 07:44:10, started 07:48:04
+
+  `STD-1304` should go first twice over: by its priority and by the move. `FND-410`, his answer 16 s later in another folder, started after 23 s (07:44:49). Times are `queued_at` and `started_at` in `.tasks/@agent-logs/usage-history.jsonl`.
+
+  Not proven to be a bug. Guess: a worker had already taken `STD-1697` (taken entries start first and can't be passed). The job logs don't record when an entry was taken, or the move, so this can't be told afterwards. Whether a memory or CPU hold was on is unknown too: the job's sandbox can't read the queue state.
+
+  Similar: `G-515` and `G-351` (his, queued 10:17:14 and 10:17:21) started 10:26:53 and 10:27:07, after the Low jobs `STD-1713` and `STD-1714` of another folder (queued 10:17:02 and 10:17:06, started 10:26:24 and 10:26:28). Almost nothing started between 10:17:51 and 10:23:24, so a hold is likely; the docs say a moved entry keeps no place during one.
+
+  ## Done when
+  - [ ] The reason `STD-1697` started first is named from the code or the queue state, or a test reproduces it.
+  - [ ] If it is a bug, it is fixed with a failing test first; if it is meant, `docs/help/agent.md` (Queue order) says so.
+tags:
+- health
+custom_fields:
+  finding: queue-order:moved-first-behind-older
+history:
+- at: 2027-01-01T08:13:34.242785+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@research'

@@ -96,6 +96,24 @@ pub fn emit_config_updated(triggered_by: Option<&str>) {
     emit(&ApiEvent { kind: "config_updated".into(), data: payload });
 }
 
+type FailureObserver = fn(&std::path::Path, &ApiEvent);
+static FAILURE_OBSERVER: std::sync::OnceLock<FailureObserver> = std::sync::OnceLock::new();
+
+/// Hears of every failed sync and rule of this process, with the tasks folder it happened in (DEV-2529).
+pub fn set_failure_observer(observer: FailureObserver) {
+    // Every entry point installs the same one.
+    let _ = FAILURE_OBSERVER.set(observer);
+}
+
+/// [`emit`] for a `sync_failed` or `automation_failed` event. The folder goes to the observer only, never into the
+/// event, which browsers read.
+pub fn emit_failure(tasks_dir: &std::path::Path, event: &ApiEvent) {
+    emit(event);
+    if let Some(observer) = FAILURE_OBSERVER.get() {
+        observer(tasks_dir, event);
+    }
+}
+
 /// Emit a task_error event when a file change is detected but the task can't be parsed.
 /// The UI can show a user-friendly notification with the error details.
 pub fn emit_task_error(id: &str, message: &str) {

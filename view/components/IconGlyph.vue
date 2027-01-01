@@ -28,6 +28,7 @@ type IconName =
   | 'plus'
   | 'tag'
   | 'check'
+  | 'bell'
   | 'user-add'
   | 'user-remove'
   | 'flag'
@@ -123,6 +124,10 @@ const ICONS: Record<IconName, IconDef> = {
   },
   check: {
     paths: ['M5 13l4 4L19 7'],
+  },
+  bell: {
+    paths: ['M6 16v-5a6 6 0 0112 0v5l2 2H4z', 'M10 21h4'],
+    linejoin: 'round',
   },
   'user-add': {
     paths: ['M12 12a4 4 0 100-8 4 4 0 000 8z', 'M6 21v-1a6 6 0 0112 0v1', 'M18.5 8h4', 'M20.5 6v4'],

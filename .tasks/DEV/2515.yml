@@ -1,16 +1,16 @@
 title: Install lotar as an app and get a notification when a ticket starts waiting for you
-status: HelpNeeded
+status: Done
 priority: High
 type: Feature
 reporter: claude
-assignee: mallox
 created: 2026-12-31T22:30:41.384460+00:00
-modified: 2027-01-01T01:55:14.156625+00:00
+modified: 2027-01-01T07:45:00.597547+00:00
 relationships:
   related:
   - DEV-2519
   - DEV-2513
   - DEV-2516
+  - DEV-2529
 comments:
 - date: 2026-12-31T23:14:18.682162+00:00
   author: claude
@@ -66,6 +66,31 @@ comments:
     - key: partly
       label: Something didn't work (say what in a comment)
     recommended: works
+- date: 2027-01-01T07:18:36.913653+00:00
+  author: claude
+  text: 'mallox in the thread, on the phone test: "That works but don''t we need some options, like on what events to notify. Do we also need a listen function? I think we can also configure how loud the notification should be. I''m any case we should provide at the options to the user that are available". The options become a follow-up ticket.'
+- date: 2027-01-01T07:18:56.625257+00:00
+  author: mallox
+  text: 'Answer: works (Yes, all of it)'
+  answer:
+    to: 2027-01-01T01:54:04.573948+00:00
+    choice:
+    - works
+- date: 2027-01-01T07:19:49.643194+00:00
+  author: claude
+  text: |-
+    The phone test passed: lotar installs as an app, and the test notification arrives and opens it. No code changed in this job.
+
+    - **Done:** mallox confirmed both on the live server, so those two boxes are ticked. The work is on main as `9ea1fcf07`.
+    - **Still open:** tapping a real "waiting for you" notification opens *that ticket*. The test notification opens Preferences, so it doesn't prove this; only the automated tests cover it so far.
+    - **Notification options** (which events, following a ticket, how loud): the thread "Android app for our tools", which built this, is already working on a mockup. I filed no ticket, to avoid a second one.
+    - Back to InProgress with `claude`, that thread, so no review or merge starts here.
+  report:
+    next: The thread that built it sends one real waiting notification to the phone, mallox taps it, then the ticket closes
+  job: job-20270101T071857.657Z-8
+- date: 2027-01-01T07:45:00.597547+00:00
+  author: claude
+  text: 'Done: the owner got a real notification on the phone from the live server (DEV-2529 started waiting) and tapping it opened the ticket. Choosing events, sound and following a ticket is DEV-2529.'
 references:
 - attachment: mockup-on-light-1440.3885c0f9e0ad984d8cbac75a8b9ab29d.png
 - attachment: mockup-on-dark-1440.086c65c08ab5930cd7e2e14ecaedb6b3.png
@@ -95,6 +120,7 @@ references:
 - attachment: preferences-on-new-light-1920.d7c5378469fef50cb6cb36a598f2356b.png
 - attachment: preferences-on-new-light-390.5829dc1fdc226c2b30b8e97b07651c26.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab3bf175662890780205dbbfa12ba707eb80176c45c78ceff290930b2970109e7
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A57accea66cd2635a2df3a8205de88ee7b8062e66abaca2002808d020c5075c3f
 description: |-
   lotar's web UI becomes an app you can install on a phone, tablet or desktop, and it sends its own notification when a ticket starts waiting for you. Today it has no app manifest, so the owner's home screen icon is little more than a bookmark, and a ticket that needs him is only seen when he looks.
 
@@ -113,15 +139,14 @@ description: |-
 
   ## Done when
 
-  - [ ] The browser offers to install lotar, and it opens as its own window with its icon.
+  - [x] The browser offers to install lotar, and it opens as its own window with its icon.
   - [x] A ticket that starts waiting for the person pushes once to each device turned on; other changes push nothing.
-  - [ ] Tapping the notification opens that ticket, also on a server that shows several repos.
+  - [x] Tapping the notification opens that ticket, also on a server that shows several repos.
   - [x] A device the push service reports as gone is removed.
   - [x] Help page, REST contract and tests cover it.
-  - [ ] Received on the owner's phone from the live server.
+  - [x] Received on the owner's phone from the live server.
 tags:
 - ui
-- triaged
 custom_fields:
   provider: claudeAgent
 history:
@@ -372,3 +397,56 @@ history:
   - field: assignee
     old: '@triage'
     new: mallox
+- at: 2027-01-01T07:18:37.237805+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2027-01-01T07:18:37.805845+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, triaged
+    new: ui
+- at: 2027-01-01T07:18:38.186826+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: claude
+- at: 2027-01-01T07:18:57.160343+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: claude
+    new: '@fix'
+- at: 2027-01-01T07:19:10.016147+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A57accea66cd2635a2df3a8205de88ee7b8062e66abaca2002808d020c5075c3f
+- at: 2027-01-01T07:19:49.479843+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +2 -2 lines
+- at: 2027-01-01T07:19:57.765431+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+- at: 2027-01-01T07:20:18.259101+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2529"]}'
+- at: 2027-01-01T07:45:00.198708+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+fix_provider: claude

@@ -93,7 +93,7 @@ impl Hub {
         self.project_owner(project) == Some(root)
     }
 
-    pub(super) fn owns_task(&self, root: &Path, id: &str) -> bool {
+    pub(crate) fn owns_task(&self, root: &Path, id: &str) -> bool {
         TaskId::parse(id).is_ok_and(|id| self.owns(root, &id.project))
     }
 

@@ -1,0 +1,67 @@
+title: lotar agent list-jobs ignores --project, and agent usage takes an unknown project as one without jobs
+status: InProgress
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2027-01-01T08:00:26.294125+00:00
+modified: 2027-01-01T08:16:08.036355+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-1694
+  - DEV-2531
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac2a1254ea2c22608e785de386f49c19e69985b1a23f2b0817a86be535f0e7168
+description: |-
+  `-p`/`--project` is a global option, but two agent commands don't handle it as the other commands do:
+
+  - `lotar agent list-jobs -p <PROJECT>` ignores the project: it lists every project's jobs. In `run.rs`, `list_jobs` uses `project` only to complete a bare `--ticket` number.
+  - `lotar agent usage -p NOPE` says `No ended agent jobs match.` and exits 0 for a project that doesn't exist, so a typo looks like no usage.
+
+  Reproduced with `0.18.0-next.134` in this repo, where only DEV exists: `lotar agent list-jobs -n 3 -p NOPE` lists DEV's jobs and exits 0. `lotar list`, `lotar stats`, `lotar changelog` and `lotar config show` answer `Project 'NOPE' not found. Existing projects: …` and exit 1.
+
+  ## Done when
+  - [ ] `lotar agent list-jobs -p <PROJECT>` lists only that project's jobs, by prefix or full name in any letter case. `-n` counts after the filter, and the "shown of" line counts only that project's jobs. Text and JSON agree.
+  - [ ] Without `-p` it lists all projects' jobs as today, also when a default project is set.
+  - [ ] `--ticket <full ID>` wins over `-p`: it lists that ticket's jobs as today. `-p <PROJECT> --ticket 3` still means that project's ticket 3.
+  - [ ] Both commands refuse an unknown project with the message and exit code 1 that `lotar list` gives.
+  - [ ] `lotar agent usage -p <PROJECT>` still reports a project whose folder is gone when the usage history has jobs for it.
+  - [ ] `lotar agent queue` is unchanged: the queue belongs to the whole tasks folder.
+  - [ ] A failing test first for both commands. `docs/help/agent.md` names the option for both.
+tags:
+- cli
+- spare
+history:
+- at: 2027-01-01T08:00:36.165527+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2027-01-01T08:00:46.019952+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2531"]}'
+- at: 2027-01-01T08:04:31.402046+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli
+    new: cli, spare
+- at: 2027-01-01T08:04:31.690920+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2027-01-01T08:15:10.965892+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2027-01-01T08:16:08.036355+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac2a1254ea2c22608e785de386f49c19e69985b1a23f2b0817a86be535f0e7168

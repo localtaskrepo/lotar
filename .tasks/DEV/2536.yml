@@ -1,0 +1,36 @@
+title: Notify about a sync that ends with failed items
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+created: 2027-01-01T08:12:13.636894+00:00
+modified: 2027-01-01T08:12:18.257219+00:00
+effort: 2.22pt
+relationships:
+  depends_on:
+  - DEV-2529
+  related:
+  - DEV-2529
+description: |-
+  A sync that runs but fails on its items sends no notification, even with "A sync or automation rule fails" on.
+
+  Found in the review of DEV-2529: with the remote down, `lotar push origin` exits 1 with "Sync push finished with 5 failed item(s)" and the device hears nothing. Such a run ends as `sync_completed` with status `partial` (`crates/lotar-lib/src/services/sync_service/mod.rs`, after `perform_push`); only an error of the whole run reaches `emit_sync_failure`. `docs/help/preferences.md` names only dry runs and syncs that stop before they start as exceptions.
+
+  ## Done when
+
+  - [ ] A sync, not a dry run, that ends with failed items is announced once, with the number of failed items, also from another process
+  - [ ] A sync without failed items announces nothing
+  - [ ] A test covers both, and the help page says it
+tags:
+- sync
+history:
+- at: 2027-01-01T08:12:17.394478+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-2529"]}'
+- at: 2027-01-01T08:12:18.257219+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt

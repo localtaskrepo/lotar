@@ -1,0 +1,86 @@
+title: 'Automation rules ignore letter case only for A to Z: a rule for the tag übung misses Übung, and none: [übung] acts on a ticket it should skip'
+status: InProgress
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2027-01-01T08:00:09.189706+00:00
+modified: 2027-01-01T08:13:31.535539+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2411
+  - DEV-2189
+  - DEV-2531
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af4c9aa369bd862207fbfd7dd94d5e965ba71306219b6ca026ca52049c85ff3d3
+description: |-
+  Automation rules compare text without regard to letter case only for A to Z. A rule written `übung` doesn't see the tag `Übung`, while `lotar list` finds it. With `none` the rule acts on a ticket it should skip.
+
+  Reproduced in a scratch project (`0.18.0-next.134`), ticket with title `Überschrift Wort`, reporter `Änne`, tags `Übung` and `plain`, each rule on `updated`, with `lotar automation simulate`:
+
+  | Condition | Expected | Now |
+  | --- | --- | --- |
+  | `tags: { any: [PLAIN] }` | match | match |
+  | `tags: { any: [übung] }` | match | no match |
+  | `tags: { none: [übung] }` | no match | **match** |
+  | `title: { contains: überschrift }` | match | no match |
+  | `title: { starts_with: über }` | match | no match |
+  | `reporter: änne`, `reporter: { in: [änne] }` | match | no match |
+  | `assignee: änne` on a ticket of `Änne` | match | no match |
+
+  `lotar list --assignee änne` and `lotar list --tag übung` find these tickets.
+
+  Cause: `eq_ignore_ascii_case` and `to_ascii_lowercase` in `crates/lotar-agent/src/services/automation_matching.rs` (`value_equals`, `value_contains`, `value_starts_with`, `matches_assignee_placeholder_str`). By reading, not reproduced: the same comparison in `automation_service.rs` (`apply_tag_actions`) and in `actor_verified` (`crates/lotar-core/src/utils/job_identity.rs`, the `users` of `server.trusted_services`).
+
+  Same kind of bug, fixed elsewhere: DEV-2189 (`lotar list`), DEV-2411 (sync). Reuse what those use instead of a new helper.
+
+  ## Done when
+  - [ ] A failing test first, then every row of the table gives the expected result, in `automation simulate` and when a rule really runs.
+  - [ ] The operators `equals`, `in`, `contains`, `any`, `all`, `none` and `starts_with` ignore letter case for all letters, on single values and on lists.
+  - [ ] Accents still count: `anne` doesn't match `Änne`. `matches` (a regular expression) behaves as before.
+  - [ ] An action that adds or removes the tag `übung` treats `Übung` as the same tag, as it does for `bug` and `Bug`.
+  - [ ] `server.trusted_services` with `users: [änne]` verifies a write as `Änne`, and still no other name.
+  - [ ] The other `eq_ignore_ascii_case` uses in the `automation_*.rs` files that compare names, tags or statuses a user chose are changed too; those on fixed words (`@agent`, `@next`) stay.
+  - [ ] `docs/help/automation.md` says in one place that conditions ignore letter case and keep accents.
+tags:
+- automation
+- spare
+history:
+- at: 2027-01-01T08:00:19.581709+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2189"]}'
+- at: 2027-01-01T08:00:31.258832+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2027-01-01T08:00:46.019743+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2531"]}'
+- at: 2027-01-01T08:04:28.483372+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: automation
+    new: automation, spare
+- at: 2027-01-01T08:04:28.718862+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2027-01-01T08:13:05.600333+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2027-01-01T08:13:31.535539+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af4c9aa369bd862207fbfd7dd94d5e965ba71306219b6ca026ca52049c85ff3d3

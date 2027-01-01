@@ -1,0 +1,168 @@
+title: 'lotar show --fields status,assignee fails: the field names are read as ticket IDs'
+status: Merging
+priority: Low
+type: Feature
+reporter: claude
+assignee: '@merge'
+created: 2027-01-01T07:48:23.172864+00:00
+modified: 2027-01-01T08:33:33.122114+00:00
+effort: 3.34pt
+relationships:
+  related:
+  - DEV-2484
+  - DEV-2487
+  - DEV-2530
+comments:
+- date: 2027-01-01T08:20:21.762660+00:00
+  author: claude
+  text: |-
+    `lotar show <ID> --fields status,assignee` now prints only those fields and exits 0.
+
+    - **Names** work after the ID, before it, with `=` and separated by spaces: printed names or JSON keys, any letter case, and custom fields. Output is one line per field, in the order named; an empty field prints as `Assignee:` (JSON: `null` or `[]`).
+    - **Plain `--fields`** prints what it did, also directly before an ID.
+    - **Wrong name:** one error with the valid names, before any ticket. `description`, `comments` and `relationships` get the command that prints them.
+    - **Custom field spelled like an ID** (`area-2`): needs `--fields=area-2`; after a space it is read as a ticket ID. In `docs/help/task.md`.
+    - **Several tickets:** a custom field counts as valid when one of the tickets has it or its project declares it.
+    - `docs/help/agent-instructions.md` is unchanged: its `or --fields` is still right, and the text is at its 2950-character limit. Option help, `task.md`, `main.md` and the `lotar-workflow` skill text are updated.
+    - `dev1750_short_help_test.rs`: its check now accepts an option shown as `--fields[=<NAMES>]`.
+    - No conflict with `main`. Not committed by me (the sandbox refuses signing); LoTaR commits it when the job ends.
+
+    Predicts: no more `Invalid task ID format: 'status'` errors from `--fields` in agent sessions.
+    Must not change: plain `--fields` output, and the ID error without `--fields`.
+    Check on: 2027-01-08, with DEV-2487, which already looks at how agents use `--fields`.
+  report:
+    checks:
+    - command: targeted nextest (dev2484, dev1750, show, help, cli)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: every part passed on its own or in the run except zizmor, whose uv cache the sandbox refuses
+    - command: cli_serve_features_test (3 live-stream tests) and dev503 a_continued_session
+      result: not_run
+      reason: fail in the sandbox, also without this change
+    next: Review
+  job: job-20270101T080418.140Z-2
+- date: 2027-01-01T08:33:03.865808+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    `--fields status,assignee` works as the ticket asks, with no blocking or minor findings.
+
+    - **Read:** the ticket, the fix comment, the newest comment on DEV-2487 and the whole diff of `53c820707`. The branch sits directly on `main`.
+    - **Names:** tried with the built binary after the ID, before it and with `=`, in text and JSON, and on a ticket of another repo (`STD-64`). Empty fields print as `Assignee:`.
+    - **Plain `--fields`:** output is byte-identical to the installed lotar for `DEV-2532`, `DEV-2487` and `STD-64`, in text and JSON.
+    - **Wrong name:** one error with the valid names, no ticket printed, exit 1. `description` gets the command that prints it.
+    - **Without `--fields`:** the word `status` still gives the old ID error.
+    - **Docs:** `task.md`, `main.md`, the option help and the `lotar-workflow` skill agree. `agent-instructions.md` is unchanged and still right.
+    - **Side effect, fine as is:** with `--fields`, a mistyped ID such as `SH-1x` is now reported as a wrong field name or as no ticket ID.
+  report:
+    checks:
+    - command: cargo nextest run --workspace, tests matching show, help, skill, instructions (221)
+      result: passed
+    - command: cargo clippy --workspace --all-targets -- -D warnings
+      result: passed
+    - command: rustfmt and prettier on the changed files
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: only clippy and formatting rerun
+    - command: npm run test:changed
+      result: not_run
+      reason: no UI file changed; the fix agent ran it
+  job: job-20270101T082740.002Z-13
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af1ae30bb6202eb81323971391f23b5c7f180d8ed889094d3dc1bd4c304589b93
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1d9fbc4d9e27c38b54c94204a705ea6e90b1b0f18bf9c380943aaf25fbacd721
+description: |-
+  `lotar show <ID> --fields` (DEV-2484) is a plain switch, but agents give it field names. lotar reads the names as ticket IDs: it prints the whole field block, then one error per name, and exits 1, which stops a `&&` chain.
+
+  ```
+  $ lotar show DEV-2530 --fields status,assignee
+  DEV-2530  Spare pass ...        (all field lines)
+  ❌ Invalid task ID: Invalid task ID format: 'status'. Expected format: PROJECT-NUMBER (e.g., AUTH-123) or NUMBER (e.g., 123)
+  ❌ Invalid task ID: Invalid task ID format: 'assignee'. Expected format: ...
+  ```
+
+  Evidence (spare pass DEV-2530, Claude sessions of the 36 hours before 2027-01-01 07:45 UTC; counted by pattern, so approximate): about 24 sessions named fields, 97 used the plain switch. Most asked for `status,assignee` or `status,assignee,tags`; a few for `description`, `comments` or `relationships`, which `--fields` never prints. Nothing in the error points at `--fields`.
+
+  Proposal: accept the names. A field name can't be a ticket ID (an ID is a number or ends in one), so `lotar show --fields DEV-1` keeps its meaning.
+
+  ## Done when
+  - [x] `lotar show <ID>... --fields status,assignee,tags` prints each ticket's title line and only those fields, and exits 0. `--fields=status,tags` and names before the ID (`lotar show --fields status DEV-1`) work too.
+  - [x] `--fields` without names prints what it prints today, also directly before an ID (`lotar show --fields DEV-1 DEV-2`).
+  - [x] Names are those of the printed lines and JSON keys, upper or lower case, and custom fields by their name. A named field without a value is shown as empty, not left out.
+  - [x] A name that isn't a field gives one error that lists the valid names, before any ticket is printed, and exits 1. For `description`, `comments` and `relationships` it names the option or command that prints them.
+  - [x] `--format json` with names gives the ID, the title and only those fields.
+  - [x] A word that is no ID, without `--fields`, still gives today's ID error.
+  - [x] `docs/help/task.md`, the option help and the agent texts that name `--fields` (`docs/help/agent-instructions.md`, `docs/help/skills/lotar-workflow/SKILL.md`) agree. Tests cover each case above, in text and JSON.
+tags:
+- spare
+history:
+- at: 2027-01-01T07:48:32.312755+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 3.34pt
+- at: 2027-01-01T07:49:38.043928+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2027-01-01T07:49:39.126880+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2027-01-01T08:04:34.190068+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2027-01-01T08:04:36.037214+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af1ae30bb6202eb81323971391f23b5c7f180d8ed889094d3dc1bd4c304589b93
+- at: 2027-01-01T08:20:21.532361+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +7 -7 lines
+- at: 2027-01-01T08:20:35.775345+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2027-01-01T08:27:51.501886+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1d9fbc4d9e27c38b54c94204a705ea6e90b1b0f18bf9c380943aaf25fbacd721
+- at: 2027-01-01T08:33:26.583565+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2027-01-01T08:33:33.122114+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
+fix_provider: claude

@@ -4,12 +4,13 @@ priority: High
 type: Bug
 reporter: claude
 created: 2027-01-01T03:55:56.063992+00:00
-modified: 2027-01-01T04:47:16.455429+00:00
+modified: 2027-01-01T07:48:42.076115+00:00
 effort: 2.19pt
 relationships:
   related:
   - DEV-2514
   - DEV-1523
+  - DEV-2530
 comments:
 - date: 2027-01-01T04:03:11.114702+00:00
   author: claude
@@ -244,4 +245,9 @@ history:
   - field: tags
     old: health, live-closing
     new: health
+- at: 2027-01-01T07:48:42.076115+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2530"]}'
 fix_provider: claude

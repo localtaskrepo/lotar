@@ -10,12 +10,15 @@ self.addEventListener('push', (event) => {
 
 // The tag is new each time: Chromium on macOS replaces a notification of the same tag without showing it again. The
 // older ones about the same page close here instead.
-async function show({ title = 'LoTaR', body = '', url = '/' }) {
+async function show({ title = 'LoTaR', body = '', url = '/', silent = false, keep = false }) {
     const older = (await self.registration.getNotifications()).filter((shown) => shown.data?.url === url)
     await self.registration.showNotification(title, {
         body,
         data: { url },
         tag: `${url}#${Date.now()}`,
+        // What this device chose for this kind of event (DEV-2529).
+        silent,
+        requireInteraction: keep,
         icon: '/icons/icon-192.png',
         badge: '/icons/badge.png',
     })

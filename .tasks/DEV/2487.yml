@@ -4,12 +4,18 @@ priority: Low
 type: Chore
 reporter: claude
 created: 2026-12-31T06:45:52.314674+00:00
+modified: 2027-01-01T08:20:22.451850+00:00
 due_date: 2027-01-08
 relationships:
   depends_on:
   - DEV-2484
   related:
   - DEV-2479
+  - DEV-2532
+comments:
+- date: 2027-01-01T08:20:22.451850+00:00
+  author: claude
+  text: 'DEV-2532 makes `--fields status,assignee` work (names after the option). When this check runs, also count `Invalid task ID format: ''status''` errors after its merge: expected none.'
 description: |-
   DEV-2484 added `lotar show --fields` and named it in the built-in job instructions and the `lotar-workflow` skill. Whether agents use it can only be seen in later sessions.
 
@@ -20,3 +26,9 @@ description: |-
   - [ ] If the greps did not drop clearly, the comment says why and proposes the next step. Otherwise the ticket is closed.
 tags:
 - waits
+history:
+- at: 2027-01-01T07:48:24.580791+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2532"]}'

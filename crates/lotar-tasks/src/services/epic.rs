@@ -214,7 +214,7 @@ pub fn close_finished_parents(storage: &mut Storage, previous: &TaskDTO, task: &
     }
     for parent_id in parents_of(storage, task) {
         if let Err(message) = close_if_all_finished(storage, &parent_id) {
-            report_failure(&parent_id, &message);
+            report_failure(&storage.root_path, &parent_id, &message);
         }
     }
 }
@@ -283,10 +283,10 @@ pub fn close_if_all_finished(storage: &mut Storage, parent_id: &str) -> Result<b
     Ok(true)
 }
 
-fn report_failure(ticket: &str, message: &str) {
+fn report_failure(tasks_dir: &std::path::Path, ticket: &str, message: &str) {
     eprintln!("[lotar][warn] {ticket}: {message}");
-    crate::api_events::emit(&crate::api_events::ApiEvent {
-        kind: "automation_failed".into(),
-        data: serde_json::json!({"id": ticket, "rule": "epic-close", "message": message}),
-    });
+    crate::api_events::emit_failure(
+        tasks_dir,
+        &crate::api_events::ApiEvent { kind: "automation_failed".into(), data: serde_json::json!({"id": ticket, "rule": "epic-close", "message": message}) },
+    );
 }

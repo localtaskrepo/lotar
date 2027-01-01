@@ -113,6 +113,10 @@ pub(super) fn emit_sync_event(kind: &str, payload: JsonValue) {
     crate::api_events::emit(&crate::api_events::ApiEvent { kind: kind.to_string(), data: payload });
 }
 
+pub(super) fn emit_sync_failure(tasks_dir: &std::path::Path, payload: JsonValue) {
+    crate::api_events::emit_failure(tasks_dir, &crate::api_events::ApiEvent { kind: "sync_failed".to_string(), data: payload });
+}
+
 pub(super) fn make_run_id(client_run_id: Option<&str>) -> String {
     if let Some(value) = client_run_id {
         let trimmed = value.trim();

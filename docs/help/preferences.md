@@ -58,10 +58,25 @@ The same card has the attachment and link options: show attachments, show link r
 
 ## Notifications
 
-**Turn on notifications** makes the server notify this device when a ticket starts waiting for you: it gets a status listed in its project's [`issue.waiting_states`](./config.md#waiting-states) and is assigned to the server's user (`@me`), or was in such a status and is now assigned to you. Tickets that wait already are not announced, and other changes send nothing. More than three at once come as one notification that opens the board of everything waiting for you. Tapping a notification opens its ticket.
+**Turn on notifications** makes the server notify this device. A new device is told about tickets that start waiting for you (with sound) and about changes to tickets you follow (silently). Once it is on, the card asks for each kind of event whether it comes with **Sound**, **Silent** or **Off**:
 
-- Each device and browser has its own switch: turn them on where you want them. **Send a test** sends one to this device, **Turn off** stops them here.
-- They arrive while LoTaR is closed, as long as the server runs; what started waiting while the server was off is announced when it starts.
+| Choice | Announces | New device |
+| --- | --- | --- |
+| A ticket starts waiting for you | A ticket gets a status listed in its project's [`issue.waiting_states`](./config.md#waiting-states) and is assigned to the server's user (`@me`), or was in such a status and is now assigned to you. | Sound |
+| A ticket you follow changes | A new comment, status or assignee, or a finished agent job. | Silent |
+| A ticket is assigned to you | Also a ticket that isn't waiting. | Off |
+| An agent job fails | On any ticket. | Off |
+| The agent queue stalls | Tickets wait, but no job starts, as [queue stall](./agent.md#queue-stalls) detection finds it. | Off |
+| A sync or automation rule fails | Also a rule or sync that ran outside the server, on the same machine. Not a dry run, and not a sync that stops before it starts, such as one with a refused login. | Off |
+
+**Follow a ticket** with the bell in its header; the bell is blue while you do. Following belongs to the server, so every device of yours that wants followed tickets hears about it. Only what happens from then on is announced.
+
+One change to a ticket sends a device one notification, named by the first kind in this list that the device has on, and with sound if any of them has it. More than three at once come as one notification; when all are waiting tickets it opens the board of everything waiting for you. Tapping a notification opens its ticket.
+
+**Keep notifications on screen until I dismiss them** appears where the browser can do that. Ringtone, volume and vibration are set in the device's own notification settings.
+
+- Each device and browser has its own switch and choices: turn them on where you want them. **Send a test** sends one to this device, silent if you chose Silent for waiting tickets. **Turn off** stops them here and forgets its choices.
+- They arrive while LoTaR is closed, as long as the server runs; what happened to your tickets while the server was off is announced when it starts; agent jobs that ended and queue stalls from that time are not.
 - Browsers offer notifications only over `https` or on `localhost`. A page opened over plain `http` from another machine says so.
 - On an iPhone or iPad, first add LoTaR to the Home Screen (Share, then Add to Home Screen) and turn them on in the app opened from there.
 - Blocked them once? Allow notifications in the browser's settings for the site, then come back to this card.

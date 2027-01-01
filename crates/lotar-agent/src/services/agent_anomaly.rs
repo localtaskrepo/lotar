@@ -111,7 +111,7 @@ pub fn check_job_start(tasks_dir: &Path, ticket_id: &str, profile: Option<&str>)
     let fresh = match note_events(tasks_dir, &ours, now) {
         Ok(fresh) => fresh,
         Err(err) => {
-            report_automation_failure(ticket_id, "agent_anomaly", &format!("Runaway agent work on {ticket_id} wasn't sent: {err}"));
+            report_automation_failure(tasks_dir, ticket_id, "agent_anomaly", &format!("Runaway agent work on {ticket_id} wasn't sent: {err}"));
             return;
         }
     };
@@ -122,7 +122,7 @@ pub fn check_job_start(tasks_dir: &Path, ticket_id: &str, profile: Option<&str>)
     let task = match crate::services::task_service::TaskService::get(&storage, ticket_id, None) {
         Ok(task) => task,
         Err(err) => {
-            report_automation_failure(ticket_id, "agent_anomaly", &format!("Runaway agent work on {ticket_id} wasn't sent: {err}"));
+            report_automation_failure(tasks_dir, ticket_id, "agent_anomaly", &format!("Runaway agent work on {ticket_id} wasn't sent: {err}"));
             return;
         }
     };

@@ -138,14 +138,14 @@ mod cooldown_store {
 
 /// Report a failed rule action (DEV-278): later rules still run, and the
 /// failure is printed to stderr and sent as an `automation_failed` event.
-fn rule_failure(rule: &AutomationRule, rule_key: &str, ticket_id: &str, err: &LoTaRError) -> String {
+fn rule_failure(tasks_dir: &Path, rule: &AutomationRule, rule_key: &str, ticket_id: &str, err: &LoTaRError) -> String {
     let name = rule_label(rule, rule_key);
     let message = format!("Automation rule '{name}' failed on {ticket_id}: {err}");
     eprintln!("[lotar][warn] {message}");
-    crate::api_events::emit(&crate::api_events::ApiEvent {
-        kind: "automation_failed".into(),
-        data: serde_json::json!({"id": ticket_id, "rule": name, "message": err.to_string()}),
-    });
+    crate::api_events::emit_failure(
+        tasks_dir,
+        &crate::api_events::ApiEvent { kind: "automation_failed".into(), data: serde_json::json!({"id": ticket_id, "rule": name, "message": err.to_string()}) },
+    );
     message
 }
 
@@ -404,7 +404,7 @@ fn fire_rules(
             let action_context = context(AutomationActionContext::for_rule(event, rule_label(rule, &rk)));
             starts.save(storage, assigns(action) || action.run.is_some() || action.set.as_ref().is_some_and(|set| set.status.is_some()));
             if let Err(err) = apply_action(storage, task, config, action, &action_context, starts) {
-                failures.push(rule_failure(rule, &rk, &task.id, &err));
+                failures.push(rule_failure(&storage.root_path, rule, &rk, &task.id, &err));
             }
             starts.save(storage, false);
             #[cfg(test)]
@@ -743,6 +743,7 @@ impl AutomationService {
         }
         if let Err(err) = AgentQueueService::take_parked(&storage.root_path, &current.id) {
             report_automation_failure(
+                &storage.root_path,
                 &current.id,
                 "done",
                 &format!("Could not drop the job that waited for the prerequisites ({err}): remove it with `lotar agent queue remove {}`", current.id),
@@ -803,7 +804,7 @@ impl AutomationService {
             Ok(open) if open.is_empty() => {}
             Ok(_) => return,
             Err(err) => {
-                report_automation_failure(&dependent.id, "unblocked", &format!("its prerequisites could not be checked: {err}"));
+                report_automation_failure(&storage.root_path, &dependent.id, "unblocked", &format!("its prerequisites could not be checked: {err}"));
                 return;
             }
         }
@@ -953,7 +954,7 @@ impl AutomationService {
                 continue;
             }
             if let Err(err) = retry_while_busy(|| apply_action(&mut storage, &task, &config, &action, &action_context, &mut starts)) {
-                failures.push(rule_failure(rule, &rk, ticket_id, &err));
+                failures.push(rule_failure(tasks_dir, rule, &rk, ticket_id, &err));
             }
             cooldown_record(rule, &rk, ticket_id, tasks_dir);
         }
@@ -2238,7 +2239,7 @@ fn noting_refusal<T>(storage: &mut Storage, ticket_id: &str, job_end: Option<&st
             None => format!("Automation couldn't {}: {error}", refusal.change),
         };
         if let Err(err) = append_automation_comment(storage, ticket_id, &text) {
-            report_automation_failure(ticket_id, "refusal comment", &format!("{text}. The comment could not be written: {err}"));
+            report_automation_failure(&storage.root_path, ticket_id, "refusal comment", &format!("{text}. The comment could not be written: {err}"));
         }
     }
     result
@@ -4703,7 +4704,7 @@ fn start_agents(storage: &mut Storage, ticket_id: &str, config: &ResolvedConfig,
             Ok(note) => notes.extend(start.rule.zip(note)),
             Err(err) => {
                 let message = format!("Could not start the {} job on {ticket_id}: {err}", start.assignee.as_deref().unwrap_or("follow-up"));
-                report_automation_failure(ticket_id, start.rule.as_deref().unwrap_or("agent assignment"), &message);
+                report_automation_failure(&storage.root_path, ticket_id, start.rule.as_deref().unwrap_or("agent assignment"), &message);
                 failures.push(message);
             }
         }
@@ -4712,7 +4713,7 @@ fn start_agents(storage: &mut Storage, ticket_id: &str, config: &ResolvedConfig,
         && let Err(err) = retry_while_busy(|| queue.apply(&storage.root_path, ticket_id))
     {
         let message = format!("Could not move the waiting job of {ticket_id} to the front: {err}");
-        report_automation_failure(ticket_id, &queue.rule, &message);
+        report_automation_failure(&storage.root_path, ticket_id, &queue.rule, &message);
         failures.push(message);
     }
     (notes, failures)
@@ -4751,7 +4752,7 @@ fn start_agent(storage: &mut Storage, ticket_id: &str, config: &ResolvedConfig, 
     let assign = |storage: &mut Storage| {
         start_job(storage, &task, start.run.clone()).unwrap_or_else(|failure| {
             if let Err(err) = append_automation_note(storage, &task.id, &failure) {
-                report_automation_failure(&task.id, "agent assignment", &format!("{failure} The note could not be written: {err}"));
+                report_automation_failure(&storage.root_path, &task.id, "agent assignment", &format!("{failure} The note could not be written: {err}"));
             }
             Some(failure)
         })
@@ -4805,7 +4806,7 @@ fn enqueue_for_prerequisites_check(tasks_dir: &Path, req: AgentJobCreateRequest)
     let _watch = step(&ticket, "the agent queue to take the job");
     AgentQueueService::enqueue(tasks_dir, req).map(|_| ()).map_err(|err| {
         let message = format!("Could not queue the agent job: {err}");
-        report_automation_failure(&ticket, "agent assignment", &message);
+        report_automation_failure(tasks_dir, &ticket, "agent assignment", &message);
         message
     })
 }
@@ -4905,7 +4906,7 @@ fn prerequisites_route(
             let Err(err) = parked else {
                 return Err(Ok(Some(waits)));
             };
-            report_automation_failure(&task.id, "agent assignment", &format!("Could not hold the job for its prerequisites: {err}"));
+            report_automation_failure(tasks_dir, &task.id, "agent assignment", &format!("Could not hold the job for its prerequisites: {err}"));
             Err(enqueue_for_prerequisites_check(tasks_dir, req).map(|()| Some(waits)))
         }
         // A check that fails is no prerequisite (DEV-524): the ticket keeps
@@ -4916,7 +4917,7 @@ fn prerequisites_route(
             let watch = step(&task.id, "the ticket note on the failed prerequisites check");
             let _ = append_automation_note(&mut storage, &task.id, &message);
             drop(watch);
-            report_automation_failure(&task.id, "agent assignment", &message);
+            report_automation_failure(tasks_dir, &task.id, "agent assignment", &message);
             // Queued for the worker; the note above says why.
             Err(enqueue_for_prerequisites_check(tasks_dir, req).map(|()| None))
         }
@@ -4999,7 +5000,7 @@ fn maybe_queue_agent_on_assignment(
     // first: once the job is queued, the worker may park it again.
     let _watch = step(&task.id, "the agent queue to take the job");
     if let Err(err) = AgentQueueService::take_parked(tasks_dir, &req.ticket_id) {
-        report_automation_failure(&task.id, "agent assignment", &format!("Could not drop the job that waited for the prerequisites: {err}"));
+        report_automation_failure(tasks_dir, &task.id, "agent assignment", &format!("Could not drop the job that waited for the prerequisites: {err}"));
     }
     let ticket = req.ticket_id.clone();
     let started = if !ending && matches!(AgentJobService::orchestrator_mode(), AgentOrchestratorMode::Server) {
@@ -5013,7 +5014,7 @@ fn maybe_queue_agent_on_assignment(
     // An assignment that can't start its job must say so (DEV-278).
     started.map_err(|err| {
         let message = format!("Could not start an agent job: {err}");
-        report_automation_failure(&ticket, "agent assignment", &message);
+        report_automation_failure(tasks_dir, &ticket, "agent assignment", &message);
         message
     })
 }
@@ -5027,12 +5028,12 @@ fn step(ticket: &str, what: &str) -> crate::utils::step_watch::StepWatch {
 
 /// Print an automation failure that belongs to no rule and send it as an
 /// `automation_failed` event (DEV-278).
-pub(crate) fn report_automation_failure(ticket: &str, rule: &str, message: &str) {
+pub(crate) fn report_automation_failure(tasks_dir: &Path, ticket: &str, rule: &str, message: &str) {
     eprintln!("[lotar][warn] {ticket}: {message}");
-    crate::api_events::emit(&crate::api_events::ApiEvent {
-        kind: "automation_failed".into(),
-        data: serde_json::json!({"id": ticket, "rule": rule, "message": message}),
-    });
+    crate::api_events::emit_failure(
+        tasks_dir,
+        &crate::api_events::ApiEvent { kind: "automation_failed".into(), data: serde_json::json!({"id": ticket, "rule": rule, "message": message}) },
+    );
 }
 
 /// The `tell_agent` action (DEV-384), also the start-or-queue path for
@@ -5270,12 +5271,12 @@ fn mark_task_blocked(storage: &mut Storage, task: &TaskDTO, config: &ResolvedCon
     let from = held_until_due(config, task, earlier.as_deref()).map(|due| format!(", on {due} at the earliest")).unwrap_or_default();
     let message = format!("The @{agent} job waits for its open prerequisites: {}. It starts once they are done{from}.", blocked_by.join(", "));
     if let Err(err) = append_automation_note(storage, &task.id, &message) {
-        report_automation_failure(&task.id, "dependency check", &format!("{message} The note could not be written: {err}"));
+        report_automation_failure(&storage.root_path, &task.id, "dependency check", &format!("{message} The note could not be written: {err}"));
     }
     // No job ends here, so the waiting ticket's build output goes now (DEV-712).
     for note in crate::services::agent_job_service::run_waiting_command(&task.id, &storage.root_path, config, None) {
         if note.failed {
-            report_automation_failure(&task.id, "agent.worktree.waiting_run", &note.message);
+            report_automation_failure(&storage.root_path, &task.id, "agent.worktree.waiting_run", &note.message);
         }
     }
     Ok(())
@@ -5308,7 +5309,7 @@ fn resume_parked_job(storage: &mut Storage, ticket_id: &str) -> bool {
     let parked = match AgentQueueService::list_parked(&tasks_dir) {
         Ok(parked) => parked.into_iter().find(|item| crate::storage::identity::aliases_match(&item.entry.ticket_id, ticket_id)),
         Err(err) => {
-            report_automation_failure(ticket_id, "unblocked", &format!("Could not read the job that waits for the prerequisites: {err}"));
+            report_automation_failure(&storage.root_path, ticket_id, "unblocked", &format!("Could not read the job that waits for the prerequisites: {err}"));
             return false;
         }
     };
@@ -5319,6 +5320,7 @@ fn resume_parked_job(storage: &mut Storage, ticket_id: &str) -> bool {
         Ok(task) => task,
         Err(err) => {
             report_automation_failure(
+                &storage.root_path,
                 ticket_id,
                 "unblocked",
                 &format!("The job that waited for the prerequisites stays parked: the ticket can't be read ({err})"),
@@ -5329,7 +5331,7 @@ fn resume_parked_job(storage: &mut Storage, ticket_id: &str) -> bool {
     // Given to someone else meanwhile: that decides what comes next.
     if task.assignee.as_deref() != Some(format!("@{}", parked.entry.agent).as_str()) {
         if let Err(err) = AgentQueueService::take_parked(&tasks_dir, ticket_id) {
-            report_automation_failure(ticket_id, "unblocked", &format!("Could not drop the job that waited for the prerequisites: {err}"));
+            report_automation_failure(&storage.root_path, ticket_id, "unblocked", &format!("Could not drop the job that waited for the prerequisites: {err}"));
         }
         return false;
     }
@@ -5346,6 +5348,7 @@ fn resume_parked_job(storage: &mut Storage, ticket_id: &str) -> bool {
         let patch = TaskUpdate { status: Some(status), ..Default::default() };
         if let Err(err) = TaskService::update_with_context(storage, ticket_id, patch, TaskUpdateContext::automation_disabled()) {
             report_automation_failure(
+                &storage.root_path,
                 ticket_id,
                 "unblocked",
                 &format!("The job that waited for the prerequisites stays parked: the status can't be restored ({err})"),
@@ -5357,7 +5360,12 @@ fn resume_parked_job(storage: &mut Storage, ticket_id: &str) -> bool {
     // one that reopened meanwhile parks it again. Moved in one step, so a
     // worker that parks it again meanwhile isn't undone.
     if let Err(err) = AgentQueueService::unpark(&tasks_dir, ticket_id) {
-        report_automation_failure(ticket_id, "unblocked", &format!("The job that waited for the prerequisites stays parked: it can't be started ({err})"));
+        report_automation_failure(
+            &storage.root_path,
+            ticket_id,
+            "unblocked",
+            &format!("The job that waited for the prerequisites stays parked: it can't be started ({err})"),
+        );
     }
     true
 }
@@ -5428,7 +5436,7 @@ pub(crate) fn prerequisites_allow_start(tasks_dir: &Path, entry: &AgentQueueEntr
         Err(err) if last_try => {
             let message = format!("The @{agent} job didn't start: the queue could not check its prerequisites ({err}).");
             let _ = append_automation_comment(&mut storage, &task.id, &message);
-            report_automation_failure(&task.id, "agent queue", &message);
+            report_automation_failure(tasks_dir, &task.id, "agent queue", &message);
             Ok(false)
         }
         Err(err) => Err(err.to_string().into()),

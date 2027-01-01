@@ -1,0 +1,37 @@
+title: Tests for job, queue stall and sync notifications
+status: Todo
+priority: Low
+type: Chore
+reporter: claude
+created: 2027-01-01T08:12:24.329184+00:00
+modified: 2027-01-01T08:12:27.475724+00:00
+effort: 1.67pt
+relationships:
+  depends_on:
+  - DEV-2529
+  related:
+  - DEV-2529
+description: |-
+  DEV-2529 has no automated test for some of the notifications it adds. Its review saw the job, and failed sync messages arrive correctly from a running server, so this guards against later breaks. The queue stall message was only read in the code.
+
+  ## Done when
+
+  Tests in `crates/lotar-lib/tests/dev2515_push_notifications_test.rs` or `crates/lotar-lib/src/services/push/notice.rs` cover:
+
+  - [ ] A failed job on a followed and on an unfollowed ticket; a finished job on a followed ticket, and none on an unfollowed one
+  - [ ] A queue stall: title, counts, opens `/agents`
+  - [ ] A failed sync of another process, and none for a dry run
+  - [ ] More than three notifications of different kinds come as one
+tags:
+- testing
+history:
+- at: 2027-01-01T08:12:26.915882+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-2529"]}'
+- at: 2027-01-01T08:12:27.475724+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 1.67pt

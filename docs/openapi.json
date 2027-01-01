@@ -3978,7 +3978,7 @@
     "/api/push/subscribe": {
       "post": {
         "summary": "Notify a browser",
-        "description": "Sends the browser a notification from now on whenever a ticket starts waiting for the server's user, not for the tickets that wait already (DEV-2515). Subscribing again replaces its keys. 400 for keys that aren't a browser's and for an endpoint that isn't a known browser push service.",
+        "description": "Notifies the browser from now on, not about the tickets that wait already (DEV-2515). Subscribing again replaces its keys and keeps its choices. 400 for keys that aren't a browser's and for an endpoint that isn't a known browser push service.",
         "requestBody": {
           "required": true,
           "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PushSubscribeRequest" } } }
@@ -4055,6 +4055,84 @@
             "description": "The push service refused the notification or could not be reached (`PUSH_FAILED`)",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } } }
           }
+        }
+      }
+    },
+    "/api/push/options": {
+      "post": {
+        "summary": "What a browser is notified about",
+        "description": "Stores the choices of a subscribed browser; a kind left out gets its default (DEV-2529).",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PushOptionsRequest" } } }
+        },
+        "responses": {
+          "200": {
+            "description": "The browser's choices as stored",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "data": { "$ref": "#/components/schemas/PushDevice" } },
+                  "required": ["data"]
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      }
+    },
+    "/api/push/follow": {
+      "get": {
+        "summary": "Whether a ticket is followed",
+        "description": "Followed tickets belong to the server; every device that asks for them hears about their changes (DEV-2529).",
+        "parameters": [
+          { "name": "id", "in": "query", "required": true, "schema": { "type": "string" }, "description": "The ticket's ID." },
+          { "name": "project", "in": "query", "required": false, "schema": { "type": "string" }, "description": "Ignored: the followed tickets belong to the server, also on a hub." }
+        ],
+        "responses": {
+          "200": {
+            "description": "Whether the ticket is followed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "data": { "$ref": "#/components/schemas/PushFollow" } },
+                  "required": ["data"]
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      },
+      "post": {
+        "summary": "Follow or unfollow a ticket",
+        "description": "Only what happens from then on is announced (DEV-2529). 404 for a ticket that doesn't exist.",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PushFollowRequest" } } }
+        },
+        "responses": {
+          "200": {
+            "description": "Whether the ticket is followed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "data": { "$ref": "#/components/schemas/PushFollow" } },
+                  "required": ["data"]
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "500": { "$ref": "#/components/responses/InternalError" }
         }
       }
     },
@@ -12977,9 +13055,52 @@
       },
       "PushDevice": {
         "type": "object",
-        "description": "Whether this server notifies one browser (DEV-2515).",
-        "properties": { "subscribed": { "type": "boolean" } },
-        "required": ["subscribed"]
+        "description": "Whether this server notifies one browser, and of what (DEV-2515).",
+        "properties": {
+          "subscribed": { "type": "boolean" },
+          "options": { "$ref": "#/components/schemas/PushOptions" }
+        },
+        "required": ["subscribed", "options"]
+      },
+      "PushLevel": {
+        "type": "string",
+        "description": "How a device is told about a kind of event (DEV-2529).",
+        "enum": ["sound", "silent", "off"]
+      },
+      "PushOptions": {
+        "type": "object",
+        "description": "What one device is told about (DEV-2529). A field left out gets its default.",
+        "properties": {
+          "waiting": { "$ref": "#/components/schemas/PushLevel" },
+          "followed": { "$ref": "#/components/schemas/PushLevel" },
+          "assigned": { "$ref": "#/components/schemas/PushLevel" },
+          "job_failed": { "$ref": "#/components/schemas/PushLevel" },
+          "queue_stalled": { "$ref": "#/components/schemas/PushLevel" },
+          "failure": { "$ref": "#/components/schemas/PushLevel" },
+          "keep_on_screen": { "type": "boolean" }
+        }
+      },
+      "PushOptionsRequest": {
+        "type": "object",
+        "properties": {
+          "endpoint": { "type": "string" },
+          "options": { "$ref": "#/components/schemas/PushOptions" }
+        },
+        "required": ["endpoint", "options"]
+      },
+      "PushFollowRequest": {
+        "type": "object",
+        "properties": { "id": { "type": "string" }, "following": { "type": "boolean" } },
+        "required": ["id", "following"]
+      },
+      "PushFollow": {
+        "type": "object",
+        "description": "Whether a ticket is followed (DEV-2529).",
+        "properties": {
+          "following": { "type": "boolean" },
+          "devices": { "type": "boolean", "description": "Whether any device has notifications on." }
+        },
+        "required": ["following", "devices"]
       },
       "PushSubscribeRequest": {
         "type": "object",
