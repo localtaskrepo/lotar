@@ -1,0 +1,168 @@
+title: 'Flaky test: a_check_that_fails_without_a_network_waits_for_it_and_goes_on hits its 30 s wait on CI, though it runs serially'
+status: Merging
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2027-01-01T20:30:52.101364+00:00
+modified: 2027-01-01T20:45:05.278894+00:00
+effort: 2.19pt
+relationships:
+  related:
+  - DEV-2563
+  - DEV-2275
+  - DEV-2298
+comments:
+- date: 2027-01-01T20:39:41.648572+00:00
+  author: claude
+  text: |-
+    Fixed, not live yet: the test's merge could be held up by any other program on a nearby port.
+
+    - **Cause:** the test picked one free port for its check lock, but the lock takes one more port per core of the machine. With one of those taken by another program, the merge stayed queued. This is the same flaw as DEV-2275, left in this test.
+    - **Evidence:** with a port 2 further on occupied, the old test fails with CI's message after 30 s; without it, it passes in 8 s. CI's own run kept no job log, so that this happened there is very likely, not proven.
+    - **Fix:** it uses DEV-2275's `test_lock()` (one core, ports outside the range the OS hands out). The test now occupies that further port itself, as a guard.
+    - **Same flaw fixed in** `a_check_that_fails_on_an_overloaded_machine_waits_for_the_load_to_fall`.
+    - **Failure message:** it now shows the job's status, what it waits for and its progress, e.g. `queued, it is waiting for the machine's check lock, held by another check run`. Progress alone was empty in this case.
+    - **30 s limit:** unchanged; the whole test takes about 8 s, so it only catches a hang.
+    - **Changed:** only `crates/lotar-lib/tests/dev605_merge_without_agent_test.rs`. No overlap with `main`. Uncommitted: lotar commits it when this job ends (the sandbox refuses signing).
+  report:
+    checks:
+    - command: cargo nextest run (whole dev605 file, 152 tests)
+      result: passed
+    - command: cargo nextest run --stress-count 5 (the two changed tests)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches the file
+    - command: npm run lint (frontend, js, prettier, clippy, rustfmt, actionlint)
+      result: passed
+    - command: npm run lint:gates
+      result: passed
+    - command: zizmor (part of lint:workflows)
+      result: not_run
+      reason: the sandbox refuses uv's cache in ~/.cache/uv; no workflow file changed
+    next: Review, then merge
+  job: job-20270101T203149.079Z-5
+- date: 2027-01-01T20:44:57.684961+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Reviewed:** `f712cbc28`, only `crates/lotar-lib/tests/dev605_merge_without_agent_test.rs`; also `tests/common/check_lock.rs`, the lock's code in `lotar-agent` (`check_lock.rs`, `waiting_reason`) and DEV-2275.
+    - **Cause confirmed:** I ran `main`'s version of both tests in a scratch copy with the port 2 further on occupied. Both fail after 30 s, the first with CI's message `the merge never waited for the network`. With the fix, both pass with that port occupied.
+    - **Not proven:** that this is what happened in the CI run itself, as it kept no job log. The fix comment says so too.
+    - **Done when:** both items are met. The failure message now shows status, what the job waits for and its progress; the 30 s limit only catches a hang (each test takes about 8 s).
+    - **Scope:** the second test had the same flaw, so fixing it here is right. No stray files.
+    - **Findings, tickets filed:** none.
+  report:
+    checks:
+    - command: cargo nextest run (whole dev605 file, 152 tests)
+      result: passed
+    - command: cargo nextest run --retries 0 --stress-count 5 (each of the two changed tests)
+      result: passed
+    - command: npm run lint:frontend, lint:js, fmt:js:check, lint:fmt, lint:backend, lint:gates
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches the file
+    - command: npm run lint:workflows
+      result: not_run
+      reason: no workflow file changed
+    next: Merge
+  job: job-20270101T204000.645Z-9
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4baf8d28b5ec3b821ddee962edee568f40f833d2d213b8980e92a40fd0fb0e20
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adf7f94a00c793145c700c958368a7f17c6fa9b6c37778deb6239f5e7c65e2052
+description: |-
+  Found in the merge of DEV-2563, whose change (`stats/effort.rs`) doesn't touch this code.
+
+  - **Failed:** https://github.com/localtaskrepo/lotar/actions/runs/53191057316 (attempt 1, commit `7c3f37d69`): `the merge never waited for the network`, `dev605_merge_without_agent_test.rs:3106`, after 30.1 s. The failure output has no job log, so the cause is not known.
+  - **Passed:** attempt 2 on the same commit, and 5 of 5 alone on the Mac (about 8 s each).
+  - **Already tried:** the test is in nextest's serial `wall-clock` group since `b758b10cb` (DEV-2298), so joining it is no fix.
+  - **Similar, done:** DEV-2275, another dev605 test that hit its wait on CI although serial.
+
+  ## Done when
+
+  - [x] The failure message shows the job's progress, so a repeat tells what the merge was doing.
+  - [x] The cause of the long wait is found and fixed, or the limit is set so that it only catches a hang.
+tags:
+- health
+- spare
+custom_fields:
+  finding: flaky:a_check_that_fails_without_a_network_waits_for_it_and_goes_on
+history:
+- at: 2027-01-01T20:30:53.859217+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2275","DEV-2298"]}'
+- at: 2027-01-01T20:30:55.939589+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.19pt
+- at: 2027-01-01T20:31:48.027914+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2027-01-01T20:31:48.425864+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2027-01-01T20:32:09.168484+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2027-01-01T20:32:13.968679+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4baf8d28b5ec3b821ddee962edee568f40f833d2d213b8980e92a40fd0fb0e20
+- at: 2027-01-01T20:39:40.984128+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2027-01-01T20:39:41.445757+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2027-01-01T20:39:55.749550+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2027-01-01T20:40:08.702229+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adf7f94a00c793145c700c958368a7f17c6fa9b6c37778deb6239f5e7c65e2052
+- at: 2027-01-01T20:45:04.684967+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, review-passed
+- at: 2027-01-01T20:45:05.278894+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, spare, review-passed
+    new: health, spare
+fix_provider: claude

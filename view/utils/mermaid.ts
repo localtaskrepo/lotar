@@ -71,14 +71,11 @@ export async function renderMermaidBlocks(
             diagram.className = DIAGRAM_CLASS
             diagram.dataset.mode = mode
             diagram.dataset.testid = 'markdown-mermaid'
-            // Mermaid sanitizes the SVG under securityLevel strict.
+            // Mermaid escapes labels and checks links under securityLevel strict.
             diagram.innerHTML = svg
             sources.set(diagram, source)
             element.replaceWith(diagram)
         } catch (error) {
-            // A failed render can leave its scratch element in the page.
-            document.getElementById(`d${id}`)?.remove()
-            document.getElementById(id)?.remove()
             // A diagram that drew before keeps its old colors. A block whose
             // diagram type didn't download (Mermaid loads it while parsing)
             // stays code, to draw on a retry.

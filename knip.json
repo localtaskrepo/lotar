@@ -11,7 +11,5 @@
     "project": ["view/**/*.{ts,vue}!", "!view/__tests__/**!", "smoke/**/*.ts", "scripts/**/*.{mjs,mts}", "*.{mjs,mts}"],
     "ignore": ["scripts/check-lock.d.mts", "scripts/headless-browser.d.mts"],
     "ignoreBinaries": ["actionlint", "betterleaks", "ffmpeg", "img2webp", "uvx", "vhs", "vulture"],
-    // mermaid's type definitions import type-fest, but mermaid lists it only as a dev dependency
-    "ignoreDependencies": ["type-fest"],
     "ignoreExportsUsedInFile": true
 }

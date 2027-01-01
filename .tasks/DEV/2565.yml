@@ -5,13 +5,19 @@ type: Chore
 reporter: claude
 assignee: '@merge'
 created: 2027-01-01T16:28:19.946359+00:00
-modified: 2027-01-01T17:29:07.007202+00:00
+modified: 2027-01-01T20:31:15.565595+00:00
 relationships:
   blocks:
   - DEV-2567
   related:
   - DEV-123
   - DEV-2567
+  - DEV-2560
+  - DEV-2561
+  - DEV-2562
+  - DEV-2563
+  - DEV-2564
+  - DEV-2566
 comments:
 - date: 2027-01-01T17:20:37.345579+00:00
   author: claude
@@ -98,6 +104,21 @@ comments:
       result: not_run
       reason: the merge runs them
   job: job-20270101T172350.702Z-38
+- date: 2027-01-01T20:31:09.690911+00:00
+  author: automation
+  text: "lotar's merge needs the merge agent: the CI run https://github.com/localtaskrepo/lotar/actions/runs/53175572901 failed on `dbaf3d06b91a`, and again when its failed jobs reran. Failed: `Rust Quality Checks`. Its failed jobs' log (`gh run view 53175572901 --log-failed --attempt 2`):\n```\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T18:18:52.4670553Z         FAIL [   0.037s] (5056/5851) lotar-lib::integration dev892_release_merge_done_test::merge_job_waits_for_delivery_except_on_a_release_ticket\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T18:18:52.4672043Z   stdout ───\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T18:18:52.4672384Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T18:18:52.4672632Z     running 1 test\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T18:18:52.4673478Z     test dev892_release_merge_done_test::merge_job_waits_for_delivery_except_on_a_release_ticket ... FAILED\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T18:18:52.4674027Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T18:18:52.4674176Z     failures:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T18:18:52.4674378Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T18:18:52.4674515Z     failures:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T18:18:52.4675185Z         dev892_release_merge_done_test::merge_job_waits_for_delivery_except_on_a_release_ticket\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T18:18:52.4675716Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T18:18:52.4676230Z     test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 3725 filtered out; finished in 0.03s\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T18:18:52.4677175Z     \nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T18:18:52.4677732Z   stderr ───\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T18:18:52.4678063Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T18:18:52.4679937Z     thread 'dev892_release_merge_done_test::merge_job_waits_for_delivery_except_on_a_release_ticket' (295186) panicked at crates/lotar-lib/tests/dev892_release_merge_done_test.rs:33:5:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T18:18:52.4681583Z     [\"Merge agent lifecycle\", \"Merged: queue the live step\", \"Planner: a job ended\"]\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T18:18:52.4682628Z     stack backtrace:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T18:18:52.4683082Z        0: __rustc::rust_begin_unwind\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T18:18:52.4683877Z                  at /rustc/4fe83d837d4fb63f0c49e9bf5c74ea07cb8ced25/library/std/src/panicking.rs:676:5\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T18:18:52.4684659Z        1: core::panicking::panic_fmt\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T18:18:52.4685490Z                  at /rustc/4fe83d837d4fb63f0c49e9bf5c74ea07cb8ced25/library/core/src/panicking.rs:80:14\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T18:18:52.4687117Z        2: <integration::dev892_release_merge_done_test::merge_job_waits_for_delivery_except_on_a_release_ticket::{closure#0} as core::ops::function::FnOnce<()>>::call_once\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T18:18:52.4688674Z        3: <fn() -> core::result::Result<(), alloc::string::String> as core::ops::function::FnOnce<()>>::call_once\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T18:18:52.4689731Z                  at /rustc/4fe83d837d4fb63f0c49e9bf5c74ea07cb8ced25/library/core/src/ops/function.rs:250:5\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T18:18:52.4690919Z     note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T18:18:52.4691482Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T18:18:52.4692067Z   Cancelling due to test failure: 3 tests still running\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T18:18:54.9954489Z ────────────\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T18:18:54.9956230Z      Summary [ 531.482s] 5059/5851 tests run: 5058 passed (2 slow, 2 leaky), 1 failed, 0 skipped\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T18:18:54.9959012Z         FAIL [   0.037s] (5056/5851) lotar-lib::integration dev892_release_merge_done_test::merge_job_waits_for_delivery_except_on_a_release_ticket\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T18:18:54.9960949Z   stdout ───\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T18:18:54.9961491Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T18:18:54.9962177Z     running 1 test\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T18:18:54.9963042Z     test dev892_release_merge_done_test::merge_job_waits_for_delivery_except_on_a_release_ticket ... FAILED\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T18:18:54.9963466Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T18:18:54.9963590Z     failures:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T18:18:54.9963733Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T18:18:54.9963843Z     failures:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T18:18:54.9964296Z         dev892_release_merge_done_test::merge_job_waits_for_delivery_except_on_a_release_ticket\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T18:18:54.9964636Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T18:18:54.9964969Z     test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 3725 filtered out; finished in 0.03s\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T18:18:54.9965591Z     \nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T18:18:54.9965994Z   stderr ───\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T18:18:54.9966216Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T18:18:54.9967415Z     thread 'dev892_release_merge_done_test::merge_job_waits_for_delivery_except_on_a_release_ticket' (295186) panicked at crates/lotar-lib/tests/dev892_release_merge_done_test.rs:33:5:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T18:18:54.9968436Z     [\"Merge agent lifecycle\", \"Merged: queue the live step\", \"Planner: a job ended\"]\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T18:18:54.9968886Z     stack backtrace:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T18:18:54.9969203Z        0: __rustc::rust_begin_unwind\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T18:18:54.9969732Z                  at /rustc/4fe83d837d4fb63f0c49e9bf5c74ea07cb8ced25/library/std/src/panicking.rs:676:5\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T18:18:54.9970237Z        1: core::panicking::panic_fmt\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T18:18:54.9970744Z                  at /rustc/4fe83d837d4fb63f0c49e9bf5c74ea07cb8ced25/library/core/src/panicking.rs:80:14\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T18:18:54.9971638Z        2: <integration::dev892_release_merge_done_test::merge_job_waits_for_delivery_except_on_a_release_ticket::{closure#0} as core::ops::function::FnOnce<()>>::call_once\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T18:18:54.9972506Z        3: <fn() -> core::result::Result<(), alloc::string::String> as core::ops::function::FnOnce<()>>::call_once\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T18:18:54.9973235Z                  at /rustc/4fe83d837d4fb63f0c49e9bf5c74ea07cb8ced25/library/core/src/ops/function.rs:250:5\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T18:18:54.9973960Z     note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T18:18:54.9974295Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T18:18:54.9975032Z warning: 792/5851 tests were not run due to test failure (run with --no-fail-fast to run all tests, or run with --max-fail)\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T18:18:55.0182579Z error: test run failed\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-01T18:18:55.0209600Z ##[error]Process completed with exit code 100.\n```\n\n- Rebase onto `main` changed nothing (`dbaf3d06b91a`)\n- Waited 2 h 12 min after CI for the merge of DEV-2560, then DEV-2562, then DEV-2564, then DEV-2561, then DEV-2566, then DEV-2563 to land or hand off"
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53175572901'
+    - command: npm run -s test:agent
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53175572901'
+    - command: npm run -s smoke
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53175572901'
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A13e36bd116df1cc2944586e76d8a3182556009724479e776f8af0ac4bf6e2baf
 - attachment: description-after-dark-1440.2fe2c99ef25461735dbabe2b940e4e35.png
@@ -135,6 +156,7 @@ references:
 - attachment: types-v12-v13-dark.844f682941157905e7dbf4ee03277faa.png
 - attachment: types-v12-v13-light.e95c0706b4781dea613c46a4365af10b.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9845811547c93ad5c1df2a398200f868843bf8d814354a10e3070f4e3717c15e
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae4dcee5ea3e7f1824089f49c5d3ac9beaa2869d83434b59d6ee677ae0f60bed2
 description: |-
   A major version behind in this repo:
 
@@ -405,4 +427,14 @@ history:
   - field: tags
     old: health, spare, ui, review-passed
     new: health, spare, ui
+- at: 2027-01-01T20:31:10.734735+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2560","DEV-2561","DEV-2562","DEV-2563","DEV-2564","DEV-2566"]}'
+- at: 2027-01-01T20:31:15.565595+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae4dcee5ea3e7f1824089f49c5d3ac9beaa2869d83434b59d6ee677ae0f60bed2
 fix_provider: claude

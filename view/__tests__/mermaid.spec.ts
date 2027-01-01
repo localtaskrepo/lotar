@@ -83,7 +83,7 @@ describe('renderMermaidBlocks', () => {
 
     it('keeps a block as code without an error when its diagram type fails to download', async () => {
         const root = rendered('```mermaid\nflowchart LR\n  A --> B\n```\n\n```mermaid\nflowchart LR\n  A -->>> B\n```')
-        const failed = new TypeError('Failed to fetch dynamically imported module: /assets/flowDiagram-x.js')
+        const failed = new TypeError('Failed to fetch dynamically imported module: /assets/diagram-flowchart-x.js')
         const mermaid = fakeMermaid()
         mermaid.parse.mockRejectedValueOnce(failed)
 
@@ -109,15 +109,17 @@ describe('renderMermaidBlocks', () => {
         installStaleChunkReload(reload)
         try {
             const root = rendered('```mermaid\nflowchart LR\n  A --> B\n```')
-            const failed = new TypeError('Failed to fetch dynamically imported module: /assets/flowDiagram-x.js')
+            const failed = new TypeError('Failed to fetch dynamically imported module: /assets/diagram-flowchart-x.js')
+            // Mermaid 13 rejects with its own error around the load's (DEV-2565).
+            const wrapped = Object.assign(new Error(failed.message), { cause: failed })
             const mermaid = fakeMermaid()
             // As Vite's preload helper inside Mermaid: the event first, then the load rejects.
             mermaid.parse.mockImplementationOnce(() => {
                 window.dispatchEvent(Object.assign(new Event('vite:preloadError'), { payload: failed }))
-                return Promise.reject(failed)
+                return Promise.reject(wrapped)
             })
 
-            await expect(renderMermaidBlocks(root, 'light', async () => mermaid)).rejects.toBe(failed)
+            await expect(renderMermaidBlocks(root, 'light', async () => mermaid)).rejects.toBe(wrapped)
             await new Promise((resolve) => setTimeout(resolve, 10))
             expect(reload).not.toHaveBeenCalled()
         } finally {

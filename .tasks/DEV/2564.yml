@@ -4,7 +4,7 @@ priority: High
 type: Chore
 reporter: claude
 created: 2027-01-01T16:20:44.464856+00:00
-modified: 2027-01-01T19:56:00.015227+00:00
+modified: 2027-01-01T20:31:10.714456+00:00
 effort: 1.68pt
 relationships:
   depends_on:
@@ -17,6 +17,7 @@ relationships:
   - DEV-1471
   - DEV-1473
   - DEV-1523
+  - DEV-2565
 comments:
 - date: 2027-01-01T16:31:07.424188+00:00
   author: claude
@@ -604,4 +605,9 @@ history:
   - field: tags
     old: health, small-diff, live-closing
     new: health, small-diff
+- at: 2027-01-01T20:31:10.714456+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2565"]}'
 fix_provider: claude

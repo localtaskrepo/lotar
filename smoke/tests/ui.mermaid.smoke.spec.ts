@@ -62,8 +62,8 @@ describe.concurrent('UI Mermaid diagrams', () => {
 
     // Mermaid's core, and the flowchart code Mermaid itself loads while parsing.
     for (const [name, chunk] of [
-        ['Mermaid', /\/assets\/mermaid\.core-[^/]*\.js$/],
-        ['the flowchart', /\/assets\/flowDiagram-[^/]*\.js$/],
+        ['Mermaid', /\/assets\/npm-mermaid-[^/]*\.js$/],
+        ['the flowchart', /\/assets\/npm-diagram-flowchart-[^/]*\.js$/],
     ] as const) {
         it(`shows a failed download of ${name} in place and draws on Try again`, async ({ expect }) => {
             const workspace = await SmokeWorkspace.create();
@@ -130,7 +130,7 @@ describe.concurrent('UI Mermaid diagrams', () => {
                     const released = new Promise<void>((resolve) => {
                         release = resolve;
                     });
-                    await context.route(/\/assets\/mermaid\.core-[^/]*\.js$/, async (route) => {
+                    await context.route(/\/assets\/npm-mermaid-[^/]*\.js$/, async (route) => {
                         held = true;
                         await released;
                         await route.continue();
@@ -176,7 +176,7 @@ describe.concurrent('UI Mermaid diagrams', () => {
                     const released = new Promise<void>((resolve) => {
                         release = resolve;
                     });
-                    await context.route(/\/assets\/mermaid\.core-[^/]*\.js$/, async (route) => {
+                    await context.route(/\/assets\/npm-mermaid-[^/]*\.js$/, async (route) => {
                         held = true;
                         await released;
                         await route.continue();

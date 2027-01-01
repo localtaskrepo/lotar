@@ -4,7 +4,7 @@ priority: Low
 type: Bug
 reporter: claude
 created: 2027-01-01T15:18:09.416556+00:00
-modified: 2027-01-01T18:35:56.717881+00:00
+modified: 2027-01-01T20:31:10.650198+00:00
 effort: 2.21pt
 relationships:
   related:
@@ -12,6 +12,7 @@ relationships:
   - DEV-2568
   - DEV-2562
   - DEV-1523
+  - DEV-2565
 comments:
 - date: 2027-01-01T15:31:02.434911+00:00
   author: claude
@@ -266,4 +267,9 @@ history:
   - field: tags
     old: web-ui, spare, live-closing
     new: web-ui, spare
+- at: 2027-01-01T20:31:10.650198+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2565"]}'
 fix_provider: claude

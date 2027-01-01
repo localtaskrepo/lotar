@@ -301,7 +301,7 @@ EOF
 ````
 
 - Diagrams follow the light or dark mode and shrink to the page width.
-- Labels are plain text: Mermaid runs with `securityLevel: 'strict'`, so a diagram can't run scripts or open links.
+- Labels are plain text: Mermaid runs with `securityLevel: 'strict'`, so a diagram can't run scripts. A `click` link to a web page works.
 - A block Mermaid can't read stays code, with Mermaid's error below it ("Diagram not drawn: …").
 - The page loads Mermaid only when it shows a diagram.
 

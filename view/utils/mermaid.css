@@ -3,8 +3,6 @@
 .markdown-content .markdown-mermaid {
     margin: var(--space-2) 0;
     overflow-x: auto;
-    /* Mermaid measured its labels without the wrapping of the text around the diagram. */
-    overflow-wrap: normal;
 }
 
 .markdown-content .markdown-mermaid svg {

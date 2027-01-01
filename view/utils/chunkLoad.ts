@@ -3,14 +3,19 @@ const recoveredInPlace = new WeakSet()
 
 /**
  * Loads a chunk whose failure the caller shows and retries itself, so the
- * stale-chunk reload below leaves this load's error alone. Only this load's
- * error: another chunk failing meanwhile still reloads the page.
+ * stale-chunk reload below leaves this load's error alone, also when a library
+ * wrapped it as the `cause` of its own (Mermaid). Only this load's error:
+ * another chunk failing meanwhile still reloads the page.
  */
 export async function loadWithInPlaceRecovery<T>(load: () => Promise<T>): Promise<T> {
     try {
         return await load()
     } catch (error) {
-        if (typeof error === 'object' && error !== null) recoveredInPlace.add(error)
+        for (let claimed = error; typeof claimed === 'object' && claimed !== null;) {
+            if (recoveredInPlace.has(claimed)) break
+            recoveredInPlace.add(claimed)
+            claimed = 'cause' in claimed ? claimed.cause : null
+        }
         throw error
     }
 }
