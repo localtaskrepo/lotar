@@ -1,16 +1,136 @@
 title: 'Rule dialog at 390px: a long word in the "Try it" result or the manual-run hint makes the dialog scroll sideways'
-status: Todo
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@merge'
 created: 2027-01-01T22:48:43.522252+00:00
-modified: 2027-01-01T22:48:45.342832+00:00
+modified: 2027-01-01T23:39:15.837868+00:00
 effort: 2.22pt
 relationships:
   depends_on:
   - DEV-2576
   related:
   - DEV-2576
+  - DEV-2578
+comments:
+- date: 2027-01-01T23:35:03.752119+00:00
+  author: claude
+  text: |-
+    Not live yet: at 390 px the rule dialog no longer scrolls sideways for a long word in the "Try it" result or the manual-run hint.
+
+    - **Change:** `overflow-wrap: anywhere` on `.rule-dialog__hint` (`rule-section.css`) and on `.rule-dialog__try-result` (`AutomationRuleTry.vue`).
+    - **Also fixed:** the "Try it" error line, same overflow when the typed task ID is very long.
+    - **Dialog body at 390 px** (332 px wide), content before → after: result 720 → 332, hint 644 → 332, error 641 → 332.
+    - **Test:** the long-word test in `ui.phone-layout.smoke.spec.ts` now covers the result and the hint. It failed before the fix at the result check, which comes first; the hint's overflow before the fix was measured separately. The error line has no test, only the measurement.
+    - **Screenshots:** before and after, light and dark. At 1440 and 1920 px each before/after pair is byte-identical: nothing changes there.
+    - **Overlap with `main`:** none.
+
+    Screenshots:
+    - [rule-manual-hint-after-dark-1440](attachment:rule-manual-hint-after-dark-1440.d7e64ca0cb28cdb8ce7b55ea801a9ced.png)
+    - [rule-manual-hint-after-dark-1920](attachment:rule-manual-hint-after-dark-1920.7c4b60d289ccd5342d21d73491d83c93.png)
+    - [rule-manual-hint-after-dark-390](attachment:rule-manual-hint-after-dark-390.0af4a47237d37d7750f511f1b44e3332.png)
+    - [rule-manual-hint-after-light-1440](attachment:rule-manual-hint-after-light-1440.2d4a46d696e397b6ac51e3293a7e6387.png)
+    - [rule-manual-hint-after-light-1920](attachment:rule-manual-hint-after-light-1920.30e66a72a060538915c67cb7ccd65e28.png)
+    - [rule-manual-hint-after-light-390](attachment:rule-manual-hint-after-light-390.417a521450a6dc19b43feeb13a26f2bb.png)
+    - [rule-manual-hint-before-dark-1440](attachment:rule-manual-hint-before-dark-1440.d7e64ca0cb28cdb8ce7b55ea801a9ced.png)
+    - [rule-manual-hint-before-dark-1920](attachment:rule-manual-hint-before-dark-1920.7c4b60d289ccd5342d21d73491d83c93.png)
+    - [rule-manual-hint-before-dark-390](attachment:rule-manual-hint-before-dark-390.e279cc074289275154df59b19cd83058.png)
+    - [rule-manual-hint-before-light-1440](attachment:rule-manual-hint-before-light-1440.2d4a46d696e397b6ac51e3293a7e6387.png)
+    - [rule-manual-hint-before-light-1920](attachment:rule-manual-hint-before-light-1920.30e66a72a060538915c67cb7ccd65e28.png)
+    - [rule-manual-hint-before-light-390](attachment:rule-manual-hint-before-light-390.3a35a58d1e3193cf7d7c386ce0860450.png)
+    - [rule-try-result-after-dark-1440](attachment:rule-try-result-after-dark-1440.fe9f9f65033a781e78b38c641348470b.png)
+    - [rule-try-result-after-dark-1920](attachment:rule-try-result-after-dark-1920.7005ba488dfcbbb94bab45f7d341ad06.png)
+    - [rule-try-result-after-dark-390](attachment:rule-try-result-after-dark-390.325bb7cd5a97de9a62f8961e903bb46c.png)
+    - [rule-try-result-after-light-1440](attachment:rule-try-result-after-light-1440.9569364ae964244c183931ce8becb47c.png)
+    - [rule-try-result-after-light-1920](attachment:rule-try-result-after-light-1920.59a453efe70377994531a9db2b8c3841.png)
+    - [rule-try-result-after-light-390](attachment:rule-try-result-after-light-390.9d2acfe0fe68d9846fc0675f71509bf0.png)
+    - [rule-try-result-before-dark-1440](attachment:rule-try-result-before-dark-1440.fe9f9f65033a781e78b38c641348470b.png)
+    - [rule-try-result-before-dark-1920](attachment:rule-try-result-before-dark-1920.7005ba488dfcbbb94bab45f7d341ad06.png)
+    - [rule-try-result-before-dark-390](attachment:rule-try-result-before-dark-390.2429a632f31b891dfdf9ebdbd44fa017.png)
+    - [rule-try-result-before-light-1440](attachment:rule-try-result-before-light-1440.9569364ae964244c183931ce8becb47c.png)
+    - [rule-try-result-before-light-1920](attachment:rule-try-result-before-light-1920.59a453efe70377994531a9db2b8c3841.png)
+    - [rule-try-result-before-light-390](attachment:rule-try-result-before-light-390.4731f16df6bc99bdc63404c07d50eb0c.png)
+  report:
+    commits:
+    - hash: dec2f3bc1
+      what: break long words in the rule dialog's hints, Try it result and error
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: 83 unit and 70 smoke tests
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review
+  job: job-20270101T232927.926Z-3
+- date: 2027-01-01T23:35:16.048721+00:00
+  author: automation
+  text: 'Screenshot check passed: 24 shots, 2 views; the review starts (STD-1041)'
+  job: job-20270101T233512.161Z-6
+- date: 2027-01-01T23:39:08.012724+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    At 390 px the rule dialog no longer scrolls sideways in either case. Nothing blocks the merge.
+
+    - **Measured in the app at 390 px**, content width in the 332 px body, without → with the fix: "Try it" result 720 → 332, manual-run hint 644 → 332, "Try it" error 776 → 332 (82-character ID). "Without" means I switched the new wrapping off in the page.
+    - **Test:** it covers both cases. I didn't run it on the old code; by those widths both new checks would fail there.
+    - **Other hints using the same style:** same size with and without the fix in the views I opened, at 390, 1440 and 1920 px.
+    - **Placeholder preview under the comment box:** already wraps a long word.
+    - **Extra change:** the error line is the same flaw in the same component, fine to include.
+    - **Screenshots:** all 24 are there, counting the identical before/after pairs at 1440 and 1920 px. I read them and my own set, light and dark: no visible problem.
+    - **Read:** the diff of `dec2f3bc1`, DEV-2576, recent commits to the touched files. `main` has nothing newer than this branch's base.
+
+    Filed, older than this change: [DEV-2578](https://lotar.pyxzl.net/task/DEV-2578), the comment box in the dialog is only 90 px wide on a phone.
+  report:
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: 83 unit and 70 smoke tests
+    - command: ui.phone-layout.smoke.spec.ts
+      result: passed
+      reason: 5 tests
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    - command: Lighthouse and accessibility snapshot
+      result: not_run
+      reason: only text wrapping changes
+    next: Merge
+  job: job-20270101T233535.345Z-1
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2d1d93e89ea1cba8721028d390d61b5705176793c837fc00ea6b2b2b18a7734b
+- attachment: rule-manual-hint-after-dark-1440.d7e64ca0cb28cdb8ce7b55ea801a9ced.png
+- attachment: rule-manual-hint-after-dark-1920.7c4b60d289ccd5342d21d73491d83c93.png
+- attachment: rule-manual-hint-after-dark-390.0af4a47237d37d7750f511f1b44e3332.png
+- attachment: rule-manual-hint-after-light-1440.2d4a46d696e397b6ac51e3293a7e6387.png
+- attachment: rule-manual-hint-after-light-1920.30e66a72a060538915c67cb7ccd65e28.png
+- attachment: rule-manual-hint-after-light-390.417a521450a6dc19b43feeb13a26f2bb.png
+- attachment: rule-manual-hint-before-dark-1440.d7e64ca0cb28cdb8ce7b55ea801a9ced.png
+- attachment: rule-manual-hint-before-dark-1920.7c4b60d289ccd5342d21d73491d83c93.png
+- attachment: rule-manual-hint-before-dark-390.e279cc074289275154df59b19cd83058.png
+- attachment: rule-manual-hint-before-light-1440.2d4a46d696e397b6ac51e3293a7e6387.png
+- attachment: rule-manual-hint-before-light-1920.30e66a72a060538915c67cb7ccd65e28.png
+- attachment: rule-manual-hint-before-light-390.3a35a58d1e3193cf7d7c386ce0860450.png
+- attachment: rule-try-result-after-dark-1440.fe9f9f65033a781e78b38c641348470b.png
+- attachment: rule-try-result-after-dark-1920.7005ba488dfcbbb94bab45f7d341ad06.png
+- attachment: rule-try-result-after-dark-390.325bb7cd5a97de9a62f8961e903bb46c.png
+- attachment: rule-try-result-after-light-1440.9569364ae964244c183931ce8becb47c.png
+- attachment: rule-try-result-after-light-1920.59a453efe70377994531a9db2b8c3841.png
+- attachment: rule-try-result-after-light-390.9d2acfe0fe68d9846fc0675f71509bf0.png
+- attachment: rule-try-result-before-dark-1440.fe9f9f65033a781e78b38c641348470b.png
+- attachment: rule-try-result-before-dark-1920.7005ba488dfcbbb94bab45f7d341ad06.png
+- attachment: rule-try-result-before-dark-390.2429a632f31b891dfdf9ebdbd44fa017.png
+- attachment: rule-try-result-before-light-1440.9569364ae964244c183931ce8becb47c.png
+- attachment: rule-try-result-before-light-1920.59a453efe70377994531a9db2b8c3841.png
+- attachment: rule-try-result-before-light-390.4731f16df6bc99bdc63404c07d50eb0c.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A41351c14f5b7c2ac8ab16836d11d2ca0f7f1858f41524af56315401571832804
 description: |-
   Found in the review of DEV-2576, which fixed the rule list, the "Run now" preview, the dialog's summary line and the simulator. Two other places in the rule dialog still overflow; both were so before that change.
 
@@ -23,11 +143,12 @@ description: |-
 
   ## Done when
 
-  - [ ] At 390 px the dialog's body doesn't scroll sideways in either case (extend the long-word test in `smoke/tests/ui.phone-layout.smoke.spec.ts`; it fails before the fix).
-  - [ ] Before and after screenshots.
+  - [x] At 390 px the dialog's body doesn't scroll sideways in either case (extend the long-word test in `smoke/tests/ui.phone-layout.smoke.spec.ts`; it fails before the fix).
+  - [x] Before and after screenshots.
 tags:
 - ui
 - automations-page
+- spare
 custom_fields:
   provider: claudeAgent
 history:
@@ -41,3 +162,194 @@ history:
   changes:
   - field: effort
     new: 2.22pt
+- at: 2027-01-01T23:29:27.221194+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, automations-page
+    new: ui, automations-page, spare
+- at: 2027-01-01T23:29:27.576195+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2027-01-01T23:29:41.497552+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2027-01-01T23:29:46.883182+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2d1d93e89ea1cba8721028d390d61b5705176793c837fc00ea6b2b2b18a7734b
+- at: 2027-01-01T23:34:52.629905+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rule-manual-hint-after-dark-1440.d7e64ca0cb28cdb8ce7b55ea801a9ced.png
+- at: 2027-01-01T23:34:52.771542+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rule-manual-hint-after-dark-1920.7c4b60d289ccd5342d21d73491d83c93.png
+- at: 2027-01-01T23:34:52.914624+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rule-manual-hint-after-dark-390.0af4a47237d37d7750f511f1b44e3332.png
+- at: 2027-01-01T23:34:53.051751+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rule-manual-hint-after-light-1440.2d4a46d696e397b6ac51e3293a7e6387.png
+- at: 2027-01-01T23:34:53.188974+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rule-manual-hint-after-light-1920.30e66a72a060538915c67cb7ccd65e28.png
+- at: 2027-01-01T23:34:53.327432+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rule-manual-hint-after-light-390.417a521450a6dc19b43feeb13a26f2bb.png
+- at: 2027-01-01T23:34:53.459914+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rule-manual-hint-before-dark-1440.d7e64ca0cb28cdb8ce7b55ea801a9ced.png
+- at: 2027-01-01T23:34:53.594173+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rule-manual-hint-before-dark-1920.7c4b60d289ccd5342d21d73491d83c93.png
+- at: 2027-01-01T23:34:53.732378+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rule-manual-hint-before-dark-390.e279cc074289275154df59b19cd83058.png
+- at: 2027-01-01T23:34:53.864611+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rule-manual-hint-before-light-1440.2d4a46d696e397b6ac51e3293a7e6387.png
+- at: 2027-01-01T23:34:54.000957+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rule-manual-hint-before-light-1920.30e66a72a060538915c67cb7ccd65e28.png
+- at: 2027-01-01T23:34:54.140046+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rule-manual-hint-before-light-390.3a35a58d1e3193cf7d7c386ce0860450.png
+- at: 2027-01-01T23:34:54.277851+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rule-try-result-after-dark-1440.fe9f9f65033a781e78b38c641348470b.png
+- at: 2027-01-01T23:34:54.413725+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rule-try-result-after-dark-1920.7005ba488dfcbbb94bab45f7d341ad06.png
+- at: 2027-01-01T23:34:54.553181+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rule-try-result-after-dark-390.325bb7cd5a97de9a62f8961e903bb46c.png
+- at: 2027-01-01T23:34:54.691077+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rule-try-result-after-light-1440.9569364ae964244c183931ce8becb47c.png
+- at: 2027-01-01T23:34:54.832769+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rule-try-result-after-light-1920.59a453efe70377994531a9db2b8c3841.png
+- at: 2027-01-01T23:34:54.974135+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rule-try-result-after-light-390.9d2acfe0fe68d9846fc0675f71509bf0.png
+- at: 2027-01-01T23:34:55.113393+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rule-try-result-before-dark-1440.fe9f9f65033a781e78b38c641348470b.png
+- at: 2027-01-01T23:34:55.244481+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rule-try-result-before-dark-1920.7005ba488dfcbbb94bab45f7d341ad06.png
+- at: 2027-01-01T23:34:55.381681+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rule-try-result-before-dark-390.2429a632f31b891dfdf9ebdbd44fa017.png
+- at: 2027-01-01T23:34:55.516545+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rule-try-result-before-light-1440.9569364ae964244c183931ce8becb47c.png
+- at: 2027-01-01T23:34:55.652494+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rule-try-result-before-light-1920.59a453efe70377994531a9db2b8c3841.png
+- at: 2027-01-01T23:34:55.792311+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rule-try-result-before-light-390.4731f16df6bc99bdc63404c07d50eb0c.png
+- at: 2027-01-01T23:34:56.090015+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +2 -2 lines
+- at: 2027-01-01T23:35:11.663752+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2027-01-01T23:35:17.320513+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2027-01-01T23:35:40.242382+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A41351c14f5b7c2ac8ab16836d11d2ca0f7f1858f41524af56315401571832804
+- at: 2027-01-01T23:39:00.392733+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2578"]}'
+- at: 2027-01-01T23:39:15.541125+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, automations-page, spare
+    new: ui, automations-page, spare, review-passed
+- at: 2027-01-01T23:39:15.837868+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: ui, automations-page, spare, review-passed
+    new: ui, automations-page, spare
+fix_provider: claude

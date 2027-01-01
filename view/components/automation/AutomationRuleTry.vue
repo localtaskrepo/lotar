@@ -84,6 +84,7 @@ const { previewQuery, tryEvent, trying, tryError, tryResult, searchPreviewTasks,
   border-radius: var(--radius-md);
   background: var(--color-surface);
   font-size: var(--text-sm, 0.875rem);
+  overflow-wrap: anywhere;
 }
 
 .rule-dialog__try-result p,
@@ -98,5 +99,6 @@ const { previewQuery, tryEvent, trying, tryError, tryResult, searchPreviewTasks,
 .rule-dialog__error {
   color: var(--color-danger-strong);
   font-size: var(--text-sm, 0.875rem);
+  overflow-wrap: anywhere;
 }
 </style>

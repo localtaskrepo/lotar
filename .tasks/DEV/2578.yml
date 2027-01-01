@@ -1,0 +1,509 @@
+title: 'Rule dialog at 390px: the comment box is only 90 px wide, about seven letters a line'
+status: Merging
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2027-01-01T23:38:59.987983+00:00
+modified: 2027-01-01T23:47:07.950129+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2577
+comments:
+- date: 2027-01-01T23:43:36.166762+00:00
+  author: claude
+  text: |-
+    Not live yet: at 390 px the text boxes in the rule dialog's actions now use the full width of the dialog's column (292 px).
+
+    - **Box width at 390 px**, before → after: comment 90 → 292, run and agent prompt 97 → 292, "Set title" and "Set description" 97 → 292.
+    - **Layout on phones (up to 640 px):** the action's name and its remove button share the first line, the box comes below, then "Insert value". Changed in `rule-row.css` and `AutomationTemplateField.vue`.
+    - **Keyboard:** Tab still reaches the remove button after the box, although it now shows above it.
+    - **Test:** a new one in `ui.phone-layout.smoke.spec.ts` checks all five boxes; it failed before the fix (97 px).
+    - **Wide screens:** at 1440 and 1920 px every before/after pair is byte-identical, so those links open the same image.
+    - **Overlap:** none with `main`. DEV-2577 (merging) adds to the same smoke file; a trial merge with its branch has no conflict.
+
+    Screenshots:
+    - [rule-agent-prompt-after-dark-1440](attachment:rule-agent-prompt-after-dark-1440.9c42d03ee56a17ce903b8c3d1b56a894.png)
+    - [rule-agent-prompt-after-dark-1920](attachment:rule-agent-prompt-after-dark-1920.3405e480a4360ea038c2627dae265a9e.png)
+    - [rule-agent-prompt-after-dark-390](attachment:rule-agent-prompt-after-dark-390.c25ee61122c4af3488adec6df4d0ee37.png)
+    - [rule-agent-prompt-after-light-1440](attachment:rule-agent-prompt-after-light-1440.5e1c332d669f65ff5e3e8f8f248b13d1.png)
+    - [rule-agent-prompt-after-light-1920](attachment:rule-agent-prompt-after-light-1920.c086d8b3cd604e6d0e786d938ccf2a0b.png)
+    - [rule-agent-prompt-after-light-390](attachment:rule-agent-prompt-after-light-390.2b60c2c1d46fabc275fea6ccd5989934.png)
+    - [rule-agent-prompt-before-dark-1440](attachment:rule-agent-prompt-before-dark-1440.9c42d03ee56a17ce903b8c3d1b56a894.png)
+    - [rule-agent-prompt-before-dark-1920](attachment:rule-agent-prompt-before-dark-1920.3405e480a4360ea038c2627dae265a9e.png)
+    - [rule-agent-prompt-before-dark-390](attachment:rule-agent-prompt-before-dark-390.2fb56f8e171940545c39ac2a1489cc81.png)
+    - [rule-agent-prompt-before-light-1440](attachment:rule-agent-prompt-before-light-1440.5e1c332d669f65ff5e3e8f8f248b13d1.png)
+    - [rule-agent-prompt-before-light-1920](attachment:rule-agent-prompt-before-light-1920.c086d8b3cd604e6d0e786d938ccf2a0b.png)
+    - [rule-agent-prompt-before-light-390](attachment:rule-agent-prompt-before-light-390.aa7a9086ef0bf196b7595b0b199d97ce.png)
+    - [rule-comment-after-dark-1440](attachment:rule-comment-after-dark-1440.b70a48a54572214bc039f9043c7e46bb.png)
+    - [rule-comment-after-dark-1920](attachment:rule-comment-after-dark-1920.28f9bc2327ec7f776430de288af6a5db.png)
+    - [rule-comment-after-dark-390](attachment:rule-comment-after-dark-390.db063818d21313336396024061a5aac7.png)
+    - [rule-comment-after-light-1440](attachment:rule-comment-after-light-1440.ac521dfd79cb5edd3b29483e28392fd3.png)
+    - [rule-comment-after-light-1920](attachment:rule-comment-after-light-1920.5665e74235695adc2666346ea623d6a4.png)
+    - [rule-comment-after-light-390](attachment:rule-comment-after-light-390.caeff0df82773d12d84e4ef7e4e7a8f4.png)
+    - [rule-comment-before-dark-1440](attachment:rule-comment-before-dark-1440.b70a48a54572214bc039f9043c7e46bb.png)
+    - [rule-comment-before-dark-1920](attachment:rule-comment-before-dark-1920.28f9bc2327ec7f776430de288af6a5db.png)
+    - [rule-comment-before-dark-390](attachment:rule-comment-before-dark-390.50e2adfe4ec022af7aae4ca1a6ba109b.png)
+    - [rule-comment-before-light-1440](attachment:rule-comment-before-light-1440.ac521dfd79cb5edd3b29483e28392fd3.png)
+    - [rule-comment-before-light-1920](attachment:rule-comment-before-light-1920.5665e74235695adc2666346ea623d6a4.png)
+    - [rule-comment-before-light-390](attachment:rule-comment-before-light-390.09723a69ece825180f59ca28fd35abf1.png)
+    - [rule-run-after-dark-1440](attachment:rule-run-after-dark-1440.40b37c817bce296c804519c53d013b50.png)
+    - [rule-run-after-dark-1920](attachment:rule-run-after-dark-1920.9d2c253f6a6b49618c2a06f236bdd493.png)
+    - [rule-run-after-dark-390](attachment:rule-run-after-dark-390.f4e24c7681d3ac69ff6fa3dc617a0b46.png)
+    - [rule-run-after-light-1440](attachment:rule-run-after-light-1440.c3ea7b16d7f23a3aa23a6daf4e45c212.png)
+    - [rule-run-after-light-1920](attachment:rule-run-after-light-1920.e84bea009fbe476e0c71ef4eb84992d4.png)
+    - [rule-run-after-light-390](attachment:rule-run-after-light-390.440baebcdc2600243ea1250f9ef8a5bc.png)
+    - [rule-run-before-dark-1440](attachment:rule-run-before-dark-1440.40b37c817bce296c804519c53d013b50.png)
+    - [rule-run-before-dark-1920](attachment:rule-run-before-dark-1920.9d2c253f6a6b49618c2a06f236bdd493.png)
+    - [rule-run-before-dark-390](attachment:rule-run-before-dark-390.390ba99781da2939deae56d1881e66bf.png)
+    - [rule-run-before-light-1440](attachment:rule-run-before-light-1440.c3ea7b16d7f23a3aa23a6daf4e45c212.png)
+    - [rule-run-before-light-1920](attachment:rule-run-before-light-1920.e84bea009fbe476e0c71ef4eb84992d4.png)
+    - [rule-run-before-light-390](attachment:rule-run-before-light-390.9605bd1668539d7d4852159319ab310a.png)
+    - [rule-set-text-after-dark-1440](attachment:rule-set-text-after-dark-1440.4bf3aa3e6d480d553c823a82ff262acc.png)
+    - [rule-set-text-after-dark-1920](attachment:rule-set-text-after-dark-1920.c4fb3c78d3767d76b178485a6212fd39.png)
+    - [rule-set-text-after-dark-390](attachment:rule-set-text-after-dark-390.9fd65b96207b7afbe4b917eb0b877adf.png)
+    - [rule-set-text-after-light-1440](attachment:rule-set-text-after-light-1440.4961c6b6f55d71b36c93ed0ffbf5252d.png)
+    - [rule-set-text-after-light-1920](attachment:rule-set-text-after-light-1920.f420356b558792c8bc9f0b18e41f6f47.png)
+    - [rule-set-text-after-light-390](attachment:rule-set-text-after-light-390.a38def162e6a3395e212aa29d1769c10.png)
+    - [rule-set-text-before-dark-1440](attachment:rule-set-text-before-dark-1440.4bf3aa3e6d480d553c823a82ff262acc.png)
+    - [rule-set-text-before-dark-1920](attachment:rule-set-text-before-dark-1920.c4fb3c78d3767d76b178485a6212fd39.png)
+    - [rule-set-text-before-dark-390](attachment:rule-set-text-before-dark-390.342b41c2a64b2f35c5073231385fd0c8.png)
+    - [rule-set-text-before-light-1440](attachment:rule-set-text-before-light-1440.4961c6b6f55d71b36c93ed0ffbf5252d.png)
+    - [rule-set-text-before-light-1920](attachment:rule-set-text-before-light-1920.f420356b558792c8bc9f0b18e41f6f47.png)
+    - [rule-set-text-before-light-390](attachment:rule-set-text-before-light-390.fce840ef5b257c40f8393e3405aff76e.png)
+  report:
+    commits:
+    - hash: 64f543fb3
+      what: full-width text boxes in the rule dialog's actions on phones
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: 109 unit and 71 smoke tests
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review
+  job: job-20270101T233926.858Z-8
+- date: 2027-01-01T23:43:52.726504+00:00
+  author: automation
+  text: 'Screenshot check passed: 48 shots, 4 views; the review starts (STD-1041)'
+  job: job-20270101T234348.951Z-9
+- date: 2027-01-01T23:47:00.797155+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    On a phone, every text box in the rule dialog's actions now has the full 292 px. No blocking findings, no tickets filed.
+
+    - **Read:** the diff of `64f543fb3` (two style changes, one smoke test), the ticket, and the fix agent's screenshots (wide before shots are the same files as after). It merges into `main` without conflict.
+    - **Test:** the new smoke test fails on a build of the commit before the fix (97 px, needs over 282) and passes with it. `npm run test:changed`: all 71 smoke tests passed.
+    - **Own run at 390 px, light and dark:** set title, set description, comment, run and agent prompt are all 292 px. Nothing scrolls sideways, also with a long unbroken URL. "Insert value" opens and inserts. "Program and arguments" and a rule with two triggers look right.
+    - **1440 and 1920 px, light and dark:** the one-row layout is kept.
+    - **Seen, not filed:** just above the phone limit (641 px) the "Set title" and "Set description" boxes are still 88 px. The fix doesn't touch that width, and the ticket is about phones.
+  report:
+    checks:
+    - command: npm run test:changed
+      result: passed
+    - command: npm run lint:frontend, lint:js, fmt:js:check, lint:gates:js
+      result: passed
+    - command: Rust lint
+      result: not_run
+      reason: no Rust in the diff
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Merge
+  job: job-20270101T234357.971Z-3
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3a9ba70838daad283466ca6ea97f29ff4f05bf9a6d58c463724c419fa6899b8f
+- attachment: rule-agent-prompt-after-dark-1440.9c42d03ee56a17ce903b8c3d1b56a894.png
+- attachment: rule-agent-prompt-after-dark-1920.3405e480a4360ea038c2627dae265a9e.png
+- attachment: rule-agent-prompt-after-dark-390.c25ee61122c4af3488adec6df4d0ee37.png
+- attachment: rule-agent-prompt-after-light-1440.5e1c332d669f65ff5e3e8f8f248b13d1.png
+- attachment: rule-agent-prompt-after-light-1920.c086d8b3cd604e6d0e786d938ccf2a0b.png
+- attachment: rule-agent-prompt-after-light-390.2b60c2c1d46fabc275fea6ccd5989934.png
+- attachment: rule-agent-prompt-before-dark-1440.9c42d03ee56a17ce903b8c3d1b56a894.png
+- attachment: rule-agent-prompt-before-dark-1920.3405e480a4360ea038c2627dae265a9e.png
+- attachment: rule-agent-prompt-before-dark-390.2fb56f8e171940545c39ac2a1489cc81.png
+- attachment: rule-agent-prompt-before-light-1440.5e1c332d669f65ff5e3e8f8f248b13d1.png
+- attachment: rule-agent-prompt-before-light-1920.c086d8b3cd604e6d0e786d938ccf2a0b.png
+- attachment: rule-agent-prompt-before-light-390.aa7a9086ef0bf196b7595b0b199d97ce.png
+- attachment: rule-comment-after-dark-1440.b70a48a54572214bc039f9043c7e46bb.png
+- attachment: rule-comment-after-dark-1920.28f9bc2327ec7f776430de288af6a5db.png
+- attachment: rule-comment-after-dark-390.db063818d21313336396024061a5aac7.png
+- attachment: rule-comment-after-light-1440.ac521dfd79cb5edd3b29483e28392fd3.png
+- attachment: rule-comment-after-light-1920.5665e74235695adc2666346ea623d6a4.png
+- attachment: rule-comment-after-light-390.caeff0df82773d12d84e4ef7e4e7a8f4.png
+- attachment: rule-comment-before-dark-1440.b70a48a54572214bc039f9043c7e46bb.png
+- attachment: rule-comment-before-dark-1920.28f9bc2327ec7f776430de288af6a5db.png
+- attachment: rule-comment-before-dark-390.50e2adfe4ec022af7aae4ca1a6ba109b.png
+- attachment: rule-comment-before-light-1440.ac521dfd79cb5edd3b29483e28392fd3.png
+- attachment: rule-comment-before-light-1920.5665e74235695adc2666346ea623d6a4.png
+- attachment: rule-comment-before-light-390.09723a69ece825180f59ca28fd35abf1.png
+- attachment: rule-run-after-dark-1440.40b37c817bce296c804519c53d013b50.png
+- attachment: rule-run-after-dark-1920.9d2c253f6a6b49618c2a06f236bdd493.png
+- attachment: rule-run-after-dark-390.f4e24c7681d3ac69ff6fa3dc617a0b46.png
+- attachment: rule-run-after-light-1440.c3ea7b16d7f23a3aa23a6daf4e45c212.png
+- attachment: rule-run-after-light-1920.e84bea009fbe476e0c71ef4eb84992d4.png
+- attachment: rule-run-after-light-390.440baebcdc2600243ea1250f9ef8a5bc.png
+- attachment: rule-run-before-dark-1440.40b37c817bce296c804519c53d013b50.png
+- attachment: rule-run-before-dark-1920.9d2c253f6a6b49618c2a06f236bdd493.png
+- attachment: rule-run-before-dark-390.390ba99781da2939deae56d1881e66bf.png
+- attachment: rule-run-before-light-1440.c3ea7b16d7f23a3aa23a6daf4e45c212.png
+- attachment: rule-run-before-light-1920.e84bea009fbe476e0c71ef4eb84992d4.png
+- attachment: rule-run-before-light-390.9605bd1668539d7d4852159319ab310a.png
+- attachment: rule-set-text-after-dark-1440.4bf3aa3e6d480d553c823a82ff262acc.png
+- attachment: rule-set-text-after-dark-1920.c4fb3c78d3767d76b178485a6212fd39.png
+- attachment: rule-set-text-after-dark-390.9fd65b96207b7afbe4b917eb0b877adf.png
+- attachment: rule-set-text-after-light-1440.4961c6b6f55d71b36c93ed0ffbf5252d.png
+- attachment: rule-set-text-after-light-1920.f420356b558792c8bc9f0b18e41f6f47.png
+- attachment: rule-set-text-after-light-390.a38def162e6a3395e212aa29d1769c10.png
+- attachment: rule-set-text-before-dark-1440.4bf3aa3e6d480d553c823a82ff262acc.png
+- attachment: rule-set-text-before-dark-1920.c4fb3c78d3767d76b178485a6212fd39.png
+- attachment: rule-set-text-before-dark-390.342b41c2a64b2f35c5073231385fd0c8.png
+- attachment: rule-set-text-before-light-1440.4961c6b6f55d71b36c93ed0ffbf5252d.png
+- attachment: rule-set-text-before-light-1920.f420356b558792c8bc9f0b18e41f6f47.png
+- attachment: rule-set-text-before-light-390.fce840ef5b257c40f8393e3405aff76e.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad2370d936f374670d4ce15d4b2e01b79ae84185638fe44d2c1a8aabc3a14394a
+description: |-
+  Found in the review of DEV-2577; not caused by it.
+
+  On a phone the text box of a rule's "Comment" action shares one row with the word "Comment", the "Insert value" button and the remove button. At 390 px the box is 90 px wide (measured on a rule with a comment action), so a comment shows about seven letters a line and is hard to read or write.
+
+  - The row: `.rule-dialog__row` in `view/components/automation/rule-row.css`. Its phone rules (`max-width: 640px`) give selects and value inputs the full width, not the template field.
+  - The field: `.template-field__control` in `view/components/automation/AutomationTemplateField.vue` keeps the button beside the box.
+  - The same field is used by the other actions with placeholders (`run`, agent prompt); check those too.
+
+  Likely fix: at phone width, the field takes its own full-width line, with "Insert value" above or below the box.
+
+  ## Done when
+
+  - [x] At 390 px the comment box uses most of the dialog's 292 px column (smoke test that fails before the fix).
+  - [x] The other actions that use the field are checked at 390 px.
+  - [x] Before and after screenshots.
+tags:
+- ui
+- automations-page
+- spare
+custom_fields:
+  provider: claudeAgent
+history:
+- at: 2027-01-01T23:39:00.892349+00:00
+  actor: claude
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2027-01-01T23:39:01.519944+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2027-01-01T23:39:26.288908+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, automations-page
+    new: ui, automations-page, spare
+- at: 2027-01-01T23:39:26.496877+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2027-01-01T23:39:40.806470+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2027-01-01T23:39:42.141221+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3a9ba70838daad283466ca6ea97f29ff4f05bf9a6d58c463724c419fa6899b8f
+- at: 2027-01-01T23:43:20.902840+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rule-agent-prompt-after-dark-1440.9c42d03ee56a17ce903b8c3d1b56a894.png
+- at: 2027-01-01T23:43:21.080912+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rule-agent-prompt-after-dark-1920.3405e480a4360ea038c2627dae265a9e.png
+- at: 2027-01-01T23:43:21.264481+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rule-agent-prompt-after-dark-390.c25ee61122c4af3488adec6df4d0ee37.png
+- at: 2027-01-01T23:43:21.444295+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rule-agent-prompt-after-light-1440.5e1c332d669f65ff5e3e8f8f248b13d1.png
+- at: 2027-01-01T23:43:21.624056+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rule-agent-prompt-after-light-1920.c086d8b3cd604e6d0e786d938ccf2a0b.png
+- at: 2027-01-01T23:43:21.801766+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rule-agent-prompt-after-light-390.2b60c2c1d46fabc275fea6ccd5989934.png
+- at: 2027-01-01T23:43:21.965654+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rule-agent-prompt-before-dark-1440.9c42d03ee56a17ce903b8c3d1b56a894.png
+- at: 2027-01-01T23:43:22.133255+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rule-agent-prompt-before-dark-1920.3405e480a4360ea038c2627dae265a9e.png
+- at: 2027-01-01T23:43:22.308296+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rule-agent-prompt-before-dark-390.2fb56f8e171940545c39ac2a1489cc81.png
+- at: 2027-01-01T23:43:22.471644+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rule-agent-prompt-before-light-1440.5e1c332d669f65ff5e3e8f8f248b13d1.png
+- at: 2027-01-01T23:43:22.665098+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rule-agent-prompt-before-light-1920.c086d8b3cd604e6d0e786d938ccf2a0b.png
+- at: 2027-01-01T23:43:22.837055+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rule-agent-prompt-before-light-390.aa7a9086ef0bf196b7595b0b199d97ce.png
+- at: 2027-01-01T23:43:22.993639+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rule-comment-after-dark-1440.b70a48a54572214bc039f9043c7e46bb.png
+- at: 2027-01-01T23:43:23.153964+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rule-comment-after-dark-1920.28f9bc2327ec7f776430de288af6a5db.png
+- at: 2027-01-01T23:43:23.319871+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rule-comment-after-dark-390.db063818d21313336396024061a5aac7.png
+- at: 2027-01-01T23:43:23.508733+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rule-comment-after-light-1440.ac521dfd79cb5edd3b29483e28392fd3.png
+- at: 2027-01-01T23:43:23.705061+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rule-comment-after-light-1920.5665e74235695adc2666346ea623d6a4.png
+- at: 2027-01-01T23:43:23.875512+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rule-comment-after-light-390.caeff0df82773d12d84e4ef7e4e7a8f4.png
+- at: 2027-01-01T23:43:24.040905+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rule-comment-before-dark-1440.b70a48a54572214bc039f9043c7e46bb.png
+- at: 2027-01-01T23:43:24.231765+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rule-comment-before-dark-1920.28f9bc2327ec7f776430de288af6a5db.png
+- at: 2027-01-01T23:43:24.405761+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rule-comment-before-dark-390.50e2adfe4ec022af7aae4ca1a6ba109b.png
+- at: 2027-01-01T23:43:24.560299+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rule-comment-before-light-1440.ac521dfd79cb5edd3b29483e28392fd3.png
+- at: 2027-01-01T23:43:24.717365+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rule-comment-before-light-1920.5665e74235695adc2666346ea623d6a4.png
+- at: 2027-01-01T23:43:24.885780+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rule-comment-before-light-390.09723a69ece825180f59ca28fd35abf1.png
+- at: 2027-01-01T23:43:25.041525+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rule-run-after-dark-1440.40b37c817bce296c804519c53d013b50.png
+- at: 2027-01-01T23:43:25.195469+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rule-run-after-dark-1920.9d2c253f6a6b49618c2a06f236bdd493.png
+- at: 2027-01-01T23:43:25.351680+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rule-run-after-dark-390.f4e24c7681d3ac69ff6fa3dc617a0b46.png
+- at: 2027-01-01T23:43:25.508892+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rule-run-after-light-1440.c3ea7b16d7f23a3aa23a6daf4e45c212.png
+- at: 2027-01-01T23:43:25.674986+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rule-run-after-light-1920.e84bea009fbe476e0c71ef4eb84992d4.png
+- at: 2027-01-01T23:43:25.827283+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rule-run-after-light-390.440baebcdc2600243ea1250f9ef8a5bc.png
+- at: 2027-01-01T23:43:25.970532+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rule-run-before-dark-1440.40b37c817bce296c804519c53d013b50.png
+- at: 2027-01-01T23:43:26.137923+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rule-run-before-dark-1920.9d2c253f6a6b49618c2a06f236bdd493.png
+- at: 2027-01-01T23:43:26.308477+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rule-run-before-dark-390.390ba99781da2939deae56d1881e66bf.png
+- at: 2027-01-01T23:43:26.464464+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rule-run-before-light-1440.c3ea7b16d7f23a3aa23a6daf4e45c212.png
+- at: 2027-01-01T23:43:26.634734+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rule-run-before-light-1920.e84bea009fbe476e0c71ef4eb84992d4.png
+- at: 2027-01-01T23:43:26.801564+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rule-run-before-light-390.9605bd1668539d7d4852159319ab310a.png
+- at: 2027-01-01T23:43:26.965136+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rule-set-text-after-dark-1440.4bf3aa3e6d480d553c823a82ff262acc.png
+- at: 2027-01-01T23:43:27.126687+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rule-set-text-after-dark-1920.c4fb3c78d3767d76b178485a6212fd39.png
+- at: 2027-01-01T23:43:27.285812+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rule-set-text-after-dark-390.9fd65b96207b7afbe4b917eb0b877adf.png
+- at: 2027-01-01T23:43:27.452111+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rule-set-text-after-light-1440.4961c6b6f55d71b36c93ed0ffbf5252d.png
+- at: 2027-01-01T23:43:27.606953+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rule-set-text-after-light-1920.f420356b558792c8bc9f0b18e41f6f47.png
+- at: 2027-01-01T23:43:27.759743+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rule-set-text-after-light-390.a38def162e6a3395e212aa29d1769c10.png
+- at: 2027-01-01T23:43:27.933644+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rule-set-text-before-dark-1440.4bf3aa3e6d480d553c823a82ff262acc.png
+- at: 2027-01-01T23:43:28.079240+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rule-set-text-before-dark-1920.c4fb3c78d3767d76b178485a6212fd39.png
+- at: 2027-01-01T23:43:28.237812+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rule-set-text-before-dark-390.342b41c2a64b2f35c5073231385fd0c8.png
+- at: 2027-01-01T23:43:28.412390+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rule-set-text-before-light-1440.4961c6b6f55d71b36c93ed0ffbf5252d.png
+- at: 2027-01-01T23:43:28.582901+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rule-set-text-before-light-1920.f420356b558792c8bc9f0b18e41f6f47.png
+- at: 2027-01-01T23:43:28.731468+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rule-set-text-before-light-390.fce840ef5b257c40f8393e3405aff76e.png
+- at: 2027-01-01T23:43:29.321190+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +3 -3 lines
+- at: 2027-01-01T23:43:48.476993+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2027-01-01T23:43:53.993949+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2027-01-01T23:44:01.687910+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad2370d936f374670d4ce15d4b2e01b79ae84185638fe44d2c1a8aabc3a14394a
+- at: 2027-01-01T23:47:07.516249+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, automations-page, spare
+    new: ui, automations-page, spare, review-passed
+- at: 2027-01-01T23:47:07.950129+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: ui, automations-page, spare, review-passed
+    new: ui, automations-page, spare
+fix_provider: claude

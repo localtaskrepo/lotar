@@ -1,0 +1,72 @@
+title: 'Sprint review counts Örs and örs as two statuses, and the field picker offers Übung and übung: letter case is ignored only for A to Z'
+status: InProgress
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2027-01-01T23:50:30.626885+00:00
+modified: 2027-01-01T23:51:54.680653+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2579
+  - DEV-2189
+  - DEV-2193
+  - DEV-2534
+  - DEV-2540
+  - DEV-2541
+  - DEV-2546
+  - DEV-2547
+  - DEV-2558
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aff2a0669e530da74ee80d1f3fc8533a006066fb6889c8fe6e4c7bbd70a76a7f1
+description: |-
+  Two places still ignore letter case only for A to Z, where `lotar list` and `lotar stats` treat both spellings as one. Reproduced with `0.18.0-next.147` in a scratch project with the status `Örs` and the custom field `Übung`.
+
+  - **Sprint review and summary** count one status twice. With one ticket saved as `Örs` and one as `örs`, `lotar sprint review 1` prints `Örs: 1` and `örs: 1`; it should print one line with 2. Cause: `label.to_ascii_lowercase()` as the group key in `crates/lotar-tasks/src/services/sprint_reports.rs` (near line 598), and the sort of the remaining tasks near line 633. `types::status_key` is the key other code uses.
+  - **Custom field pickers** offer a field twice. Config declares `Übung`, a ticket uses `übung`: `GET /api/config/show?project=AB` answers `"custom_fields_offered":["Übung","übung"]`. The comment above the function promises one. Cause: two `eq_ignore_ascii_case` in `offered_custom_fields`, `crates/lotar-lib/src/services/config_service.rs` (near lines 459 and 485).
+
+  The same cause was fixed one place at a time in DEV-2189, DEV-2193, DEV-2534, DEV-2540, DEV-2541, DEV-2546, DEV-2547 and DEV-2558, so this ticket also reads the remaining uses once.
+
+  ## Done when
+
+  - [ ] `lotar sprint review` and `lotar sprint summary` show tickets saved as `Örs` and `örs` in one status line with the count 2, also in `--format json`
+  - [ ] The remaining tasks of a sprint review are sorted by status without letter case, also for non-English letters, then by ticket ID
+  - [ ] `custom_fields_offered` names `Übung` once when the config declares it and tickets write `übung`; the declared spelling wins. Two declared spellings are also offered once, the first one
+  - [ ] A test covers each of the three points and fails without the fix
+  - [ ] The other `eq_ignore_ascii_case` and `to_ascii_lowercase` in `crates/` outside tests were read once. Those that compare names people choose (status, type, priority, tag, member, field, project name) are fixed the same way; fixed words (providers, headers, file extensions, hashes, built-in keywords, project prefixes) stay. The closing comment lists the files changed
+tags:
+- spare
+history:
+- at: 2027-01-01T23:50:35.495036+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2189","DEV-2193","DEV-2534","DEV-2540","DEV-2541","DEV-2546","DEV-2547","DEV-2558"]}'
+- at: 2027-01-01T23:50:36.941108+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2027-01-01T23:51:29.046113+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2027-01-01T23:51:29.295032+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2027-01-01T23:51:52.513144+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2027-01-01T23:51:54.680653+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aff2a0669e530da74ee80d1f3fc8533a006066fb6889c8fe6e4c7bbd70a76a7f1

@@ -201,6 +201,18 @@ describe('Phone layout of pages without their own phone run', () => {
                         await sentence.waitFor();
                         await fits(sentence, 'rule dialog summary');
 
+                        const dialogBody = page.locator('.rule-dialog__body');
+                        await page.getByTestId('automation-try-task').fill(task.id);
+                        await page.getByTestId('automation-try').click();
+                        expect(await page.getByTestId('automation-try-result').textContent()).toContain(url);
+                        await fits(dialogBody, 'rule dialog with a "Try it" result');
+
+                        await page.goto(`${server.url}/automations`);
+                        await page.getByTestId('automation-edit-1').click();
+                        await page.getByTestId('automation-trigger-manual').click();
+                        expect(await dialogBody.textContent()).toContain(`lotar automation run "${url}"`);
+                        await fits(dialogBody, 'rule dialog with the manual-run hint');
+
                         await page.goto(`${server.url}/automations`);
                         await page.getByRole('button', { name: 'Simulator' }).click();
                         await page.getByLabel('Event type').selectOption('created');

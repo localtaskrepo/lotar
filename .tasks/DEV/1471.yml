@@ -5,7 +5,7 @@ type: Chore
 reporter: claude
 assignee: '@fix'
 created: 2026-12-19T20:21:58.039798+00:00
-modified: 2027-01-01T19:50:49.908671+00:00
+modified: 2027-01-01T23:50:44.265867+00:00
 due_date: 2026-12-30
 relationships:
   depends_on:
@@ -32,6 +32,7 @@ relationships:
   - DEV-2557
   - DEV-2559
   - DEV-2564
+  - DEV-2579
 comments:
 - date: 2026-12-28T18:36:46.986164+00:00
   author: claude
@@ -216,4 +217,9 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2564"]}'
+- at: 2027-01-01T23:50:44.265867+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2579"]}'
 fix_provider: claude
