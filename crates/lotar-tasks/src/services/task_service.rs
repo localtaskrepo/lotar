@@ -1708,6 +1708,7 @@ impl TaskService {
             cache.complete()?;
 
             if current_set != desired_set {
+                job_identity::check_sprints(&storage.root_path, &canonical).map_err(LoTaRError::ValidationError)?;
                 let old_display = Self::format_sprint_change(&current_set);
                 let new_display = Self::format_sprint_change(&desired_set);
                 record_change(&mut changes, "sprints", old_display, new_display);

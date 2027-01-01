@@ -273,6 +273,9 @@ pub fn check_change(root: &Path, id: &str, before: &Task, after: &Task) -> Resul
     same.history.clone_from(&before.history);
     same.modified.clone_from(&before.modified);
     same.archived = before.archived;
+    if job.may(JobPermission::Workspace) {
+        same.sprints.clone_from(&before.sprints);
+    }
     if same != *before || !old.difference(&new).all(|(_, target)| crate::storage::identity::aliases_match(target, &job.ticket)) {
         return Err(job.refusal(&format!("change {id}"), COMMENT_INSTEAD));
     }
@@ -289,6 +292,20 @@ pub fn check_status_and_assignee(root: &Path, id: &str, before: &Task, status: O
         return Err(job.refusal(&format!("change {id}"), COMMENT_INSTEAD));
     }
     Ok(())
+}
+
+/// Whether the caller may put `id` into sprints or take it out of them: the
+/// sprint's file holds its members, so [`check_change`] doesn't see it.
+pub fn check_sprints(root: &Path, id: &str) -> Result<(), String> {
+    let Some(job) = limited()? else { return Ok(()) };
+    let guarded = |limits: &JobLimits| !limits.allows(JobPermission::Fields) && limits.fields.iter().any(|field| field.trim().eq_ignore_ascii_case("sprints"));
+    if job.limits.as_ref().is_some_and(guarded) {
+        return Err(job.refusal(&format!("change the field sprints of {id}"), "Ask for it in a comment"));
+    }
+    if job.owns(root, id) || job.may(JobPermission::Tickets) || job.may(JobPermission::Workspace) {
+        return Ok(());
+    }
+    Err(job.refusal(&format!("change the sprints of {id}"), "Ask for it in a comment"))
 }
 
 /// What a new ticket asks for, before the project's defaults fill the rest in.
@@ -399,6 +416,22 @@ mod tests {
         assert!(change("TP-2", |task| task.tags.push("ready".into())).is_err());
         assert_eq!(check_action(Some(JobPermission::Agents), "start a job"), Ok(()));
         assert!(check_action(Some(JobPermission::Workspace), "change the config").is_err());
+    }
+
+    #[test]
+    fn a_job_plans_its_own_ticket_and_others_only_with_a_permission() {
+        let plan = |job: JobCaller, id| {
+            let _job = act_as_job(job);
+            check_sprints(Path::new("/none/.tasks"), id)
+        };
+        assert_eq!(plan(job(&[]), "TP-1"), Ok(()));
+        assert!(plan(job(&[]), "TP-2").is_err_and(|refusal| refusal.contains("the sprints of TP-2")));
+        assert!(plan(job(&[JobPermission::Fields]), "TP-2").is_err());
+        assert_eq!(plan(job(&[JobPermission::Tickets]), "TP-2"), Ok(()));
+        assert_eq!(plan(job(&[JobPermission::Workspace]), "TP-2"), Ok(()));
+        assert!(plan(JobCaller { ended: true, ..job(&[]) }, "TP-1").is_err());
+        let guarded = JobCaller { limits: Some(JobLimits { fields: vec!["Sprints".into()], ..JobLimits::default() }), ..job(&[]) };
+        assert!(plan(guarded, "TP-1").is_err_and(|refusal| refusal.contains("field sprints")));
     }
 
     #[test]

@@ -220,6 +220,9 @@ fn cleanup_under_transaction(
         }
 
         let touched = TaskService::apply_memberships_to_records(&|raw| moves.current(raw), working_records.as_mut_slice(), &task_id, &desired)?;
+        if !touched.is_empty() || !removed_for_task.is_empty() {
+            crate::utils::job_identity::check_sprints(&storage.root_path, &task_id).map_err(LoTaRError::ValidationError)?;
+        }
         touched_sprints.extend(touched);
 
         if removed_for_task.is_empty() {

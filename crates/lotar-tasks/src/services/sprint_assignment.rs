@@ -276,6 +276,10 @@ fn apply_assignment(
         }
     }
 
+    for task_id in &modified {
+        crate::utils::job_identity::check_sprints(&storage.root_path, task_id)?;
+    }
+
     // Deterministic publish order for reproducible behavior under failure.
     let mut changed: Vec<u32> = changed_sprints.iter().copied().collect();
     changed.sort_unstable();

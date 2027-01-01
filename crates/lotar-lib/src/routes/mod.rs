@@ -70,8 +70,10 @@ pub(super) fn sprint_integrity_check(
     cleanup: bool,
     target: Option<u32>,
 ) -> Result<sprint_integrity::IntegrityCheck, HttpResponse> {
-    sprint_integrity::check_missing_sprints(storage, records, cleanup, target)
-        .map_err(|err| internal_error(format!("Failed to clean up sprint references: {err}")))
+    sprint_integrity::check_missing_sprints(storage, records, cleanup, target).map_err(|err| match err {
+        err @ LoTaRError::ValidationError(_) => map_lotar_error(err),
+        err => internal_error(format!("Failed to clean up sprint references: {err}")),
+    })
 }
 
 pub(super) fn sprint_patch_from_request(payload: &SprintUpdateRequest) -> crate::services::sprint_service::SprintMetadataPatch {

@@ -470,3 +470,134 @@ fn a_running_job_has_an_identity_that_ends_with_it() {
     let (status, answer) = rest(&[("x-lotar-job-identity", token)], "/api/tasks/comment", &json!({"id": "TEST-1", "text": "late"}));
     assert!(status >= 400 && answer.contains("is over"), "{answer}");
 }
+
+/// The members of each sprint, which its file holds, not the ticket.
+fn sprints(ws: &Workspace) -> Vec<Vec<String>> {
+    let storage = lotar::storage::manager::Storage::new(&ws.fixtures.tasks_root);
+    let records = lotar::services::sprint_service::SprintService::list(&storage).unwrap();
+    records.iter().map(|record| record.sprint.tasks.iter().map(|entry| entry.id.clone()).collect()).collect()
+}
+
+/// A workspace with TEST-2 in the first of two sprints.
+fn planned() -> Workspace {
+    let ws = workspace(LIMITS);
+    for label in ["one", "two"] {
+        lotar(&ws, "ann").succeeds(&["sprint", "create", "--label", label]);
+    }
+    lotar(&ws, "ann").succeeds(&["sprint", "add", "--sprint", "1", "TEST-2"]);
+    ws
+}
+
+#[test]
+fn a_job_plans_only_its_own_ticket_over_the_cli() {
+    for place in [Place::Local, Place::T3] {
+        let ws = planned();
+        let job = job(&ws, place, "fix");
+        let before = (sprints(&ws), all_tickets(&ws));
+        for args in [
+            &["sprint", "add", "--sprint", "2", "TEST-2", "--allow-closed"][..],
+            &["sprint", "add", "--sprint", "2", "TEST-1", "TEST-2"],
+            &["sprint", "move", "--sprint", "2", "TEST-2"],
+            &["sprint", "remove", "--sprint", "1", "TEST-2"],
+        ] {
+            let (ok, text) = job.lotar().text(args);
+            assert!(!ok && text.contains("sprints of TEST-2") && text.contains("job-1"), "{place:?} {args:?}: {text}");
+        }
+        assert_eq!((sprints(&ws), all_tickets(&ws)), before, "a refused change leaves the sprints alone");
+        job.lotar().succeeds(&["sprint", "add", "--sprint", "1", "TEST-1"]);
+        job.lotar().succeeds(&["sprint", "move", "--sprint", "2", "TEST-1"]);
+        assert_eq!(sprints(&ws), [vec!["TEST-2"], vec!["TEST-1"]]);
+        job.lotar().succeeds(&["sprint", "remove", "--sprint", "2", "TEST-1"]);
+        assert_eq!(sprints(&ws), before.0);
+    }
+}
+
+#[test]
+fn a_job_plans_only_its_own_ticket_over_mcp() {
+    for place in [Place::Local, Place::T3, Place::Host] {
+        let ws = planned();
+        let job = job(&ws, place, "fix");
+        let before = (sprints(&ws), all_tickets(&ws));
+        let refused = [
+            ("sprint_add", json!({"sprint": 2, "tasks": ["TEST-2"]})),
+            ("sprint_remove", json!({"sprint": 1, "tasks": ["TEST-2"]})),
+            ("task_update", json!({"id": "TEST-2", "patch": {"sprints": [2]}})),
+            ("task_update", json!({"id": "TEST-2", "patch": {"sprints": []}})),
+        ];
+        for (answer, (tool, arguments)) in job.mcp(&refused).iter().zip(&refused) {
+            assert!(
+                answer.as_ref().is_err_and(|text| text.contains("sprints of TEST-2") && text.contains("job-1")),
+                "{place:?} {tool} {arguments}: {answer:?}"
+            );
+        }
+        assert_eq!((sprints(&ws), all_tickets(&ws)), before, "a refused change leaves the sprints alone");
+        let allowed = [
+            ("sprint_add", json!({"sprint": 1, "tasks": ["TEST-1"]})),
+            ("sprint_remove", json!({"sprint": 1, "tasks": ["TEST-1"]})),
+            ("task_update", json!({"id": "TEST-1", "patch": {"sprints": [2]}})),
+        ];
+        let answers = job.mcp(&allowed);
+        assert!(answers.iter().all(Result::is_ok), "{place:?}: {answers:?}");
+        assert_eq!(sprints(&ws), [vec!["TEST-2"], vec!["TEST-1"]]);
+    }
+}
+
+#[test]
+fn a_job_plans_only_its_own_ticket_over_rest() {
+    for place in [Place::Local, Place::T3, Place::Host] {
+        let ws = planned();
+        let job = job(&ws, place, "fix");
+        let before = (sprints(&ws), all_tickets(&ws));
+        for (path, body) in [
+            ("/api/sprints/add", json!({"sprint": 2, "tasks": ["TEST-2"]})),
+            ("/api/sprints/remove", json!({"sprint": 1, "tasks": ["TEST-2"]})),
+            ("/api/tasks/update", json!({"id": "TEST-2", "sprints": [2]})),
+            ("/api/tasks/update", json!({"id": "TEST-2", "sprints": []})),
+        ] {
+            let (status, answer) = job.rest(path, &body);
+            assert!(status == 400 && answer.contains("sprints of TEST-2") && answer.contains("job-1"), "{place:?} {path} {body}: {status} {answer}");
+        }
+        assert_eq!((sprints(&ws), all_tickets(&ws)), before, "a refused change leaves the sprints alone");
+        for (path, body) in [
+            ("/api/sprints/add", json!({"sprint": 1, "tasks": ["TEST-1"]})),
+            ("/api/sprints/remove", json!({"sprint": 1, "tasks": ["TEST-1"]})),
+            ("/api/tasks/update", json!({"id": "TEST-1", "sprints": [2]})),
+        ] {
+            let (status, answer) = job.rest(path, &body);
+            assert!(status < 300, "{place:?} {path} {body}: {status} {answer}");
+        }
+        assert_eq!(sprints(&ws), [vec!["TEST-2"], vec!["TEST-1"]]);
+    }
+}
+
+/// The cleanup of missing sprints edits every ticket that names one.
+#[test]
+fn a_job_does_not_clean_up_the_sprints_of_all_tickets() {
+    let ws = planned();
+    let ticket = ws.fixtures.tasks_root.join("TEST/2.yml");
+    std::fs::write(&ticket, format!("{}sprints: [9]\n", text(&ws, 2))).unwrap();
+    let job = job(&ws, Place::Local, "fix");
+    for args in [
+        &["sprint", "add", "--sprint", "1", "TEST-1", "--cleanup-missing"][..],
+        &["sprint", "list", "--cleanup-missing"],
+        &["sprint", "backlog", "--cleanup-missing"],
+    ] {
+        let (ok, text) = job.lotar().text(args);
+        assert!(!ok && text.contains("the sprints of TEST-2"), "{args:?}: {text}");
+    }
+    let (status, answer) = job.rest("/api/sprints/add", &json!({"sprint": 1, "tasks": ["TEST-1"], "cleanup_missing": true}));
+    assert!(status == 400 && answer.contains("the sprints of TEST-2"), "{status} {answer}");
+    let calls = [("sprint_add", json!({"sprint": 1, "tasks": ["TEST-1"], "cleanup_missing": true})), ("sprint_backlog", json!({"cleanup_missing": true}))];
+    for answer in job.mcp(&calls) {
+        assert!(answer.as_ref().is_err_and(|text| text.contains("the sprints of TEST-2")), "{answer:?}");
+    }
+    assert!(text(&ws, 2).contains("sprints: [9]"));
+    assert_eq!(sprints(&ws), [vec!["TEST-2".to_string()], vec![]]);
+}
+
+#[test]
+fn a_profile_that_may_change_other_tickets_plans_them() {
+    let ws = planned();
+    job(&ws, Place::Local, "triage").lotar().succeeds(&["sprint", "move", "--sprint", "2", "TEST-2"]);
+    assert_eq!(sprints(&ws), [vec![], vec!["TEST-2".to_string()]]);
+}

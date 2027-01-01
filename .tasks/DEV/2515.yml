@@ -1,14 +1,17 @@
 title: Install lotar as an app and get a notification when a ticket starts waiting for you
-status: InProgress
+status: Blocked
 priority: High
 type: Feature
 reporter: claude
 assignee: claude
 created: 2026-12-31T22:30:41.384460+00:00
-modified: 2027-01-01T00:20:51.365450+00:00
+modified: 2027-01-01T00:48:47.290588+00:00
+due_date: 2027-01-02
 relationships:
   related:
   - DEV-2519
+  - DEV-2513
+  - DEV-2516
 comments:
 - date: 2026-12-31T23:14:18.682162+00:00
   author: claude
@@ -37,6 +40,9 @@ comments:
 - date: 2027-01-01T00:20:51.365450+00:00
   author: claude
   text: 'mallox in the thread, 2026-12-31, on committing, merging and pushing to the public repo: "Commit, merge and push".'
+- date: 2027-01-01T00:22:16.107385+00:00
+  author: claude
+  text: Committed as `9ea1fcf07`, on main and pushed. **Waits for** the next build that contains it (after the Quality Assurance run on GitHub) and its install on this Mac. The thread that built it checks the live server then and asks mallox for the phone test; no other agent is needed.
 references:
 - attachment: mockup-on-light-1440.3885c0f9e0ad984d8cbac75a8b9ab29d.png
 - attachment: mockup-on-dark-1440.086c65c08ab5930cd7e2e14ecaedb6b3.png
@@ -91,6 +97,7 @@ description: |-
   - [ ] Received on the owner's phone from the live server.
 tags:
 - ui
+- waits
 custom_fields:
   provider: claudeAgent
 history:
@@ -259,3 +266,30 @@ history:
   changes:
   - field: description
     new: +1 -1 lines
+- at: 2027-01-01T00:22:22.780485+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, waits
+- at: 2027-01-01T00:22:31.014037+00:00
+  actor: claude
+  changes:
+  - field: due_date
+    new: 2027-01-02
+- at: 2027-01-01T00:22:34.440304+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
+- at: 2027-01-01T00:22:59.205231+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2513"]}'
+- at: 2027-01-01T00:48:47.290588+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2516"]}'

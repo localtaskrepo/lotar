@@ -1,16 +1,17 @@
 title: lotar refuses a project the tasks folder doesn't have, instead of filing a stray ticket there
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-31T22:11:13.075109+00:00
-modified: 2027-01-01T00:21:19.404013+00:00
+modified: 2027-01-01T00:26:53.116833+00:00
 effort: 2.21pt
 relationships:
   related:
   - DEV-2518
   - DEV-2516
+  - DEV-2515
+  - DEV-1523
 comments:
 - date: 2026-12-31T23:49:03.284978+00:00
   author: claude
@@ -113,10 +114,47 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53059416011, on `32d8e01ade3f` before a clean rebase'
     next: The merge agent takes over in a new session
+- date: 2027-01-01T00:22:55.880137+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `main` is at `7e6880178`.
+
+    - **Why lotar's merge stopped:** `main` held the unpushed commit `9ea1fcf07` (DEV-2515). Its own session pushed it while I waited, so my push carried only this ticket's commit.
+    - **Ticket files:** the pending changes to `DEV-2513` and `DEV-2517` went into the same commit. It replaces `d09e85ef7`, which was never pushed.
+    - **Checks:** the full suites passed on CI before the rebase onto DEV-2515. The rebase was clean, so they were not run again on the two changes together. The push hook's Rust and frontend lint passed on the merged commit.
+    - **Trust:** not needed, no automation or config file changed.
+    - **Left over:** only the job text wording, already open as DEV-2518.
+  report:
+    commits:
+    - hash: 7e6880178
+      what: lotar refuses a project the tasks folder doesn't have
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53059416011, on 32d8e01ad before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53059416011, on 32d8e01ad before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53059416011, on 32d8e01ad before a clean rebase'
+  job: job-20270101T000318.075Z-10
+- date: 2027-01-01T00:26:43.802083+00:00
+  author: automation
+  text: DEV-2513 is on main (`@localtaskrepo/lotar` at `7e6880178`, `step lotar` at `7e6880178`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 7e688017890b723d21ed4f11d82aab663452a619
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7889c5a19467cd0c69eed71a18cf23a1852e3708830d3902a24f064ead179e09
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad40cebed7b8e7720d618d95d90b5275f90238649ffe6b750a3fbaa30bd441892
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afa9fbc7b20aa4011d936b168464ed4fec6300c0048fdd4a8f5970f5427b80c63
+releases:
+- 34
 description: |-
   Agreed in retro STD-1798 (2026-W53) by the threads of STD-1587 and G-544 and the chief of staff.
 
@@ -129,6 +167,8 @@ description: |-
   - [x] A failing test shows the stray ticket first: a command for project X against a folder without X.
   - [x] That command is refused, creates no project or ticket, and the message names the folder's projects.
   - [x] Creating a new project on purpose (`lotar init`) still works.
+custom_fields:
+  provider: claudeAgent
 history:
 - at: 2026-12-31T22:11:16.321894+00:00
   actor: claude
@@ -208,4 +248,53 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afa9fbc7b20aa4011d936b168464ed4fec6300c0048fdd4a8f5970f5427b80c63
+- at: 2027-01-01T00:22:59.204840+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2515"]}'
+- at: 2027-01-01T00:23:19.326679+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ''
+    new: live-pending
+- at: 2027-01-01T00:26:42.048218+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2027-01-01T00:26:42.751425+00:00
+  actor: automation
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2027-01-01T00:26:44.836181+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2027-01-01T00:26:46.425997+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: live-pending
+    new: live-closing
+- at: 2027-01-01T00:26:48.744349+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2027-01-01T00:26:52.562195+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2027-01-01T00:26:53.116833+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: live-closing
+    new: ''
 fix_provider: claude

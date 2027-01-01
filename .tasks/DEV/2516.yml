@@ -1,11 +1,11 @@
 title: Each agent job gets an identity it can't fake, and changes only what its ticket allows
-status: InProgress
+status: Merging
 priority: High
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-31T22:53:07.814566+00:00
-modified: 2027-01-01T00:20:34.151924+00:00
+modified: 2027-01-01T00:48:57.739675+00:00
 effort: 3.28pt
 relationships:
   blocks:
@@ -19,6 +19,7 @@ relationships:
   - DEV-2520
   - DEV-2521
   - DEV-2522
+  - DEV-2515
 comments:
 - date: 2026-12-31T23:57:21.172051+00:00
   author: claude
@@ -109,9 +110,80 @@ comments:
       reason: not tried
     next: 'fix agent: refuse sprint changes to other tickets on every path, with tests over CLI, MCP and REST'
   job: job-20270101T000429.320Z-36
+- date: 2027-01-01T00:33:45.747864+00:00
+  author: claude
+  text: |-
+    Fixed: with limits on, a job can no longer move other people's tickets in or out of sprints. It can still plan its own ticket.
+
+    - **The blocking finding:** each ticket is now checked where its sprints are written, so `sprint add`, `move`, `remove` and the `sprints` field of a ticket update are covered over CLI, MCP and REST. One refused ticket stops the whole command and nothing is saved.
+    - **Who may plan other tickets:** profiles with `tickets` or `workspace` in `allow`.
+    - **Also closed, same cause:** `--cleanup-missing` could take other tickets out of sprints. It follows the same rule, and REST and MCP now answer with a plain refusal (400) instead of an internal error.
+    - **Also:** `sprints` listed in `agent.job_limits.fields` now holds for existing tickets, also the job's own. On a new ticket it doesn't yet: that is [DEV-2521](https://lotar.pyxzl.net/task/DEV-2521).
+    - **Help:** the table in `agent.md` says a job may plan its own ticket and not others. A job may also put a new ticket it files into a sprint.
+    - **Tests:** add, remove and update, each allowed and refused, over CLI, MCP and REST, for a local job, a T3 thread and a host job (no CLI there). The four that cover the gaps failed before the fix and pass now.
+    - **Not confirmed:** 5 tests that wait for live events (`sprint_changes_announce…`, `sse_project_changed…`, two `sse_streams_job_log_lines…`, `watcher_reports_config_edits…`) get none here. The sandbox is the probable cause. I ran only the first without this rework, where it fails too.
+    - **Not committed:** the sandbox refuses signing, so lotar commits this when the job ends. No conflicts with main.
+  report:
+    checks:
+    - command: nextest for dev2516, job_identity, job_actions and sprint tests
+      result: failed
+      reason: 313 of 314 pass; sprint_changes_announce_the_sprint_and_its_tasks (live events) also fails with this rework taken out
+    - command: nextest for release, bulk, mcp, task_service and instance tests
+      result: failed
+      reason: 430 of 433 pass; 3 hosted tests need /tmp, which the sandbox refuses
+    - command: nextest for web_api_integration_test and watch tests
+      result: failed
+      reason: 61 of 66 pass; the 5 wait for live events
+    - command: npm run lint, all parts but zizmor
+      result: passed
+    - command: zizmor (lint:workflows)
+      result: not_run
+      reason: the sandbox refuses its uv cache; no workflow file changed
+    - command: npm run test:changed
+      result: failed
+      reason: 2719 unit and 51 smoke tests pass; 26 smoke tests fail, as before this rework (no browser here, one /tmp)
+    - command: a real T3 thread and a real second host
+      result: not_run
+    next: review again; run the 5 live-event tests outside the sandbox
+- date: 2027-01-01T00:48:46.790528+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    With limits on, a job can no longer change the sprints of other people's tickets. I found nothing new.
+
+    - **The blocking finding is fixed** (`f4ce5729d`): `check_sprints` in `crates/lotar-core/src/utils/job_identity.rs` now runs at each place that changes an existing ticket's sprints: `sprint_assignment.rs`, `task_service.rs` and `sprint_integrity.rs`. It runs before anything is saved, so one refused ticket leaves all sprints as they were.
+    - **Tests fit the finding:** add, remove and update, each allowed and refused, over CLI, MCP and REST. They also compare the sprints and tickets before and after a refusal.
+    - **Help agrees:** the table in `docs/help/agent.md` says a job may plan its own ticket and not others.
+    - **The 5 live-event tests** the fix agent couldn't confirm pass here, as do the agent-job tests that need `/tmp`. Its sandbox was the cause.
+    - **`main` has moved** (DEV-2513, DEV-2515). A scratch merge has no conflicts, builds, and passes the identity tests and those of the code both sides touch.
+    - **Still open, filed earlier:** [DEV-2520](https://lotar.pyxzl.net/task/DEV-2520), [DEV-2521](https://lotar.pyxzl.net/task/DEV-2521), [DEV-2522](https://lotar.pyxzl.net/task/DEV-2522). All are minor and wait for this ticket.
+    - **Read:** both commits, the ticket and its comments, your decision of 2026-12-31, and the follow-up [STD-1805](https://standards.pyxzl.net/task/STD-1805).
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: nextest for identity, job_actions, sprint, web API, watch and live-event tests
+      result: passed
+      reason: 452 tests
+    - command: nextest for the other touched areas (agent jobs, automation, MCP, config, links, comments, releases)
+      result: passed
+      reason: 2060 tests
+    - command: 'scratch merge with main 7e6880178: cargo check and targeted nextest'
+      result: passed
+      reason: 263 tests
+    - command: npm run test:changed
+      result: not_run
+      reason: the merge runs the full suites
+    - command: a real T3 thread and a real second host
+      result: not_run
+      reason: the tests rebuild how those jobs find their identity
+    next: merge; then STD-1805 turns the limits on and closes direct .tasks writes
+  job: job-20270101T003402.580Z-44
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A58987ffc3a723c8326c2752918b9c7aa4ff2fb335d47ae703444942d3d6549a2
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9b091d22c0e3bf63acff07331968d72b2964775eccbcfcb868140c980e86cc1f
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A39bb8d69719ea7fa603a16427b1f4205382074d2416f3fc805dd8d95d0ca5bef
 description: |-
   An agent job can today write any ticket under any name: its name is free text (`LOTAR_DEFAULT_REPORTER`, `X-Lotar-Actor`), and it writes the `.tasks` files directly. A job that misread something, or read hostile text, can start another agent outside the sandbox, change its own `provider`, or comment as mallox, which counts as his answer.
 
@@ -263,4 +335,47 @@ history:
   - field: status
     old: Reviewing
     new: InProgress
+- at: 2027-01-01T00:34:01.664681+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2027-01-01T00:34:01.901170+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@review-critical'
+- at: 2027-01-01T00:35:29.249774+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A39bb8d69719ea7fa603a16427b1f4205382074d2416f3fc805dd8d95d0ca5bef
+- at: 2027-01-01T00:48:47.291038+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2515"]}'
+- at: 2027-01-01T00:48:56.698584+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agent-jobs, security, spare, critical-change, review-returned
+    new: agent-jobs, security, spare, critical-change, review-returned, review-passed
+- at: 2027-01-01T00:48:57.739675+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-critical'
+    new: '@merge'
+  - field: tags
+    old: agent-jobs, security, spare, critical-change, review-returned, review-passed
+    new: agent-jobs, security, spare, critical-change, review-returned
 fix_provider: claude

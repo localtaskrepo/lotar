@@ -5,11 +5,12 @@ type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-31T22:11:19.004539+00:00
-modified: 2026-12-31T23:35:01.019138+00:00
+modified: 2027-01-01T00:50:04.491246+00:00
 effort: 2.21pt
 relationships:
   depends_on:
   - local:LOCA-1707
+  - standards:STD-1807
   related:
   - DEV-2441
   - standards:STD-1797
@@ -126,6 +127,12 @@ comments:
       reason: no file changed
     next: When LOCA-1707 is done, run the loop on /opt/homebrew/bin/lotar --version through a real upgrade and tick the last box
   job: job-20261231T233315.406Z-7
+- date: 2027-01-01T00:50:04.491246+00:00
+  author: claude
+  text: |-
+    The fix is in two steps: the upgrade script (local LOCA-1707) and the hourly schedule that uses it (STD-1807).
+
+    - This ticket now also waits for STD-1807: the loop through a real upgrade only counts once the schedule runs the script.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae87df3e8d12ec16b5fe06a133385fe4f2a47f34d67128c072be7c198319e7e21
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab9ca405760fac64f90f21d92d1e0b96787a270f8644737de3e46c6df430738fe
@@ -287,4 +294,9 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2027-01-01T00:50:04.121355+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["standards:STD-1807"]}'
 fix_provider: claude

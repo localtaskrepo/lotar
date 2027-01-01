@@ -464,8 +464,11 @@ impl MembershipRequest {
         if self.cleanup_missing && !remove {
             sprint_assignment::ensure_assignable(&self.storage, &self.tasks)?;
         }
-        let integrity = sprint_integrity::check_missing_sprints(&mut self.storage, &mut self.records, self.cleanup_missing, None)
-            .map_err(|error| MembershipError::Internal(format!("Failed to clean up sprint references: {}", error)))?;
+        let integrity =
+            sprint_integrity::check_missing_sprints(&mut self.storage, &mut self.records, self.cleanup_missing, None).map_err(|error| match error {
+                error @ LoTaRError::ValidationError(_) => error.into(),
+                error => MembershipError::Internal(format!("Failed to clean up sprint references: {}", error)),
+            })?;
         let outcome = if remove {
             sprint_assignment::remove_tasks(&mut self.storage, &mut self.records, &self.tasks, self.sprint_ref.as_deref())
         } else {
@@ -768,6 +771,7 @@ pub(crate) fn handle_sprint_backlog(req: JsonRpcRequest) -> JsonRpcResponse {
 
     let integrity = match sprint_integrity::check_missing_sprints(&mut storage, &mut records, cleanup_missing, None) {
         Ok(check) => check,
+        Err(LoTaRError::ValidationError(message)) => return err(req.id, -32602, &message, None),
         Err(error) => {
             return internal_error(req.id, format!("Failed to clean up sprint references: {}", error));
         }

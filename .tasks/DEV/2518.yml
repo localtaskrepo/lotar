@@ -1,13 +1,80 @@
 title: 'Job text: pass the tasks folder "for this ticket", not to every lotar command'
-status: Todo
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
+assignee: '@merge'
 created: 2026-12-31T23:21:23.570855+00:00
+modified: 2027-01-01T01:01:11.153599+00:00
 relationships:
   related:
   - DEV-2513
   - standards:STD-1799
+comments:
+- date: 2027-01-01T00:58:31.387509+00:00
+  author: claude
+  text: |-
+    T3 jobs are now told to use the tasks folder for this ticket and others in its repo, not for every lotar command.
+
+    - **Prompt** (`crates/lotar-agent-t3/src/lib.rs`): "for this ticket and others in its repo, add `--tasks-dir …` to the lotar command … For a ticket in another repo, pass that repo's tasks folder instead." The `LOTAR_DEFAULT_REPORTER` line is unchanged.
+    - **Help**: `docs/help/agent.md` says the same.
+    - **Test**: `t3_thread_notes_name_the_tasks_folder_for_this_ticket` failed on the old text and passes now.
+    - **Also changed**: `a_handshake_that_times_out_once_is_retried` failed once while other checks ran ("Connection reset by peer"), then passed in 5 reruns. As `AGENTS.md` asks, it joins the serial `wall-clock` group in `.config/nextest.toml`. I didn't look for the cause of the reset.
+    - **Not proven here**: the browser tests and the full T3 job test can't run in this sandbox; the merge runs them.
+    - **Commit**: none yet, the sandbox refuses signing; lotar commits when the job ends. No overlap with `main`.
+
+    Predicts: no more stray tickets from a T3 thread passing this folder for another repo's ticket.
+    Must not change: this ticket's commands still reach the main checkout, and every command still carries the agent's name.
+    Check on: the next T3 job that files a ticket in another repo.
+  report:
+    checks:
+    - command: cargo nextest run -p lotar-agent-t3
+      result: passed
+    - command: cargo nextest run -p lotar-lib --test nextest_guard_test
+      result: passed
+    - command: npm run lint (all parts but lint:workflows)
+      result: passed
+    - command: npm run lint:workflows
+      result: not_run
+      reason: the sandbox refuses uv's folders; no workflow changed
+    - command: a_t3_jobs_prompt_names_the_reporter_to_set
+      result: not_run
+      reason: the sandbox refuses /tmp/harnessmux-*
+    - command: npm run test:changed
+      result: failed
+      reason: 51 passed, 25 failed; 24 on the browser start, 1 on a refused /tmp folder
+    next: review
+- date: 2027-01-01T01:01:03.063660+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    The T3 job text now ties the tasks folder to this ticket and its repo, and says what another repo's ticket takes. No findings, no tickets filed.
+
+    - **Read**: commit `fdfc0f79f`, this ticket, DEV-2513, STD-1799 (your "all (Yes, all five)"), `t3_thread_notes` and the recent commits on `main` to the touched files.
+    - **Done when**: both points hold. `crates/lotar-agent-t3/src/lib.rs:123` and `docs/help/agent.md:292` say the same, and no "to every lotar command" is left in the code or docs for the tasks folder.
+    - **Must not change**: kept. This ticket's commands still get the main checkout's folder, and the `LOTAR_DEFAULT_REPORTER` line is untouched.
+    - **Test**: the new one checks the wording. I didn't rerun it on the old text; by reading, it fails there, since it refuses "every lotar command".
+    - **Extra change**: `a_handshake_that_times_out_once_is_retried` joins the `wall-clock` group, as `AGENTS.md` asks for a test that fails only under load.
+    - **Now proven**: the full T3 job prompt test (`a_t3_jobs_prompt_names_the_reporter_to_set`) and `npm run lint:workflows`, which the fix agent's sandbox blocked, pass here.
+  report:
+    checks:
+    - command: cargo nextest run -p lotar-agent-t3
+      result: passed
+    - command: cargo nextest run (T3 job prompt test, nextest guard, handshake test)
+      result: passed
+    - command: cargo clippy -p lotar-agent-t3 --all-targets
+      result: passed
+    - command: npm run lint:workflows
+      result: passed
+    - command: npm run test:changed
+      result: not_run
+      reason: the merge runs the smoke suite
+    next: merge
+  job: job-20270101T005843.463Z-57
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0d468e44368867d3b71b339b192ba1e35158bce443bc5b2c2beaa789c5cd84a4
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad28f77dd6f8c9ffd72ffeef915b72b6d3503f21498d07a33868ac5206c076dd5
 description: |-
   A T3 job's "This job" section tells the agent to add the ticket's `--tasks-dir` "to every lotar command". Followed literally, it also goes on commands for another repo's tickets: STD-1587's thread filed stray `DEV-1` and `STAF-1` in standards that way. Agreed in retro STD-1798; the owner approved it on 2026-12-31 (STD-1799: "all (Yes, all five)").
 
@@ -21,5 +88,68 @@ description: |-
 
   ## Done when
 
-  - [ ] A job's prompt names the tasks folder for this ticket, not for every lotar command, and says what another repo's ticket takes; a test checks the text.
-  - [ ] `docs/help/agent.md` says the same.
+  - [x] A job's prompt names the tasks folder for this ticket, not for every lotar command, and says what another repo's ticket takes; a test checks the text.
+  - [x] `docs/help/agent.md` says the same.
+tags:
+- spare
+history:
+- at: 2027-01-01T00:51:14.296586+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2027-01-01T00:51:14.641474+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2027-01-01T00:51:30.724934+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2027-01-01T00:51:32.225928+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0d468e44368867d3b71b339b192ba1e35158bce443bc5b2c2beaa789c5cd84a4
+- at: 2027-01-01T00:58:17.129226+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +2 -2 lines
+- at: 2027-01-01T00:58:42.382984+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2027-01-01T00:58:53.314924+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad28f77dd6f8c9ffd72ffeef915b72b6d3503f21498d07a33868ac5206c076dd5
+- at: 2027-01-01T01:01:10.528559+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2027-01-01T01:01:11.153599+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
+fix_provider: claude

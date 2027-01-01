@@ -1,0 +1,45 @@
+title: 'An upgrade of lotar throws away a running merge check: let it finish, or start the upgrade exit after it'
+status: Todo
+priority: Medium
+type: Feature
+reporter: claude
+created: 2027-01-01T00:38:27.408325+00:00
+modified: 2027-01-01T00:38:28.555850+00:00
+relationships:
+  related:
+  - DEV-1178
+  - DEV-2224
+description: |-
+  **Found** (standards STD-1801): when `lotar serve --exit-on-upgrade` restarts, the next process ends the merge check that is running (`Ended the job's merge step (pid N) that the exited lotar process left running`) and runs the merge again from the start, first in the queue (DEV-1178, `docs/help/agent.md` "Jobs whose process died"). That works as documented, but the check's time is lost.
+
+  Six standards merges from 2026-12-30 to 12-31, each with the time its check had run:
+
+  - STD-1674 `job-20261230T165043.754Z-32`: 2.5 min
+  - STD-1656 `job-20261231T041348.001Z-100`: 1 min
+  - STD-1692 `job-20261231T071228.786Z-8`: 8 min
+  - STD-1694 `job-20261231T083301.438Z-9`: 5 min
+  - STD-1706 `job-20261231T100924.941Z-3`: 11 min (two merges in one check)
+  - STD-1768 `job-20261231T165149.848Z-26`: 10 min
+
+  Each rerun completed. The upgrade comes hourly here, and a merge runs again at most 3 times, so a check near an hour long could be handed off without a fault of its own (inferred, not seen).
+
+  **Code:** `end_orphaned_processes` in `crates/lotar-agent/src/services/agent_job_service/orphans.rs`; `exit_when_binary_replaced` and `leave_jobs_for_exit` in `agent_job_service/api.rs`.
+
+  **Options (proposal):** wait with the upgrade exit, up to a limit, while a merge check runs; or let the next process follow the check that still runs and take its result, as it does for a CI run (DEV-2224).
+
+  **Check:** start a merge with a slow check, replace the binary, read the job log.
+
+  ## Done when
+
+  - [ ] A merge check running when lotar upgrades counts: its result is used and it doesn't start over, up to a documented limit.
+  - [ ] A test covers it, and `docs/help/agent.md` says so.
+tags:
+- health
+custom_fields:
+  finding: merge-check:lost-on-upgrade
+history:
+- at: 2027-01-01T00:38:28.555850+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1178","DEV-2224"]}'

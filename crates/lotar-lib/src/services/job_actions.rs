@@ -132,7 +132,7 @@ fn sprint_needs(action: &SprintAction) -> (Needs, &'static str) {
         | SprintAction::Backlog(_)
         | SprintAction::List(_)
         | SprintAction::Show(_) => (Needs::Nothing, ""),
-        // The ticket's own check decides whose ticket it may plan.
+        // Decided per ticket, where its sprints change (`job_identity::check_sprints`).
         SprintAction::Add(_) | SprintAction::Move(_) | SprintAction::Remove(_) => (Needs::RunningJob, "plan tickets"),
         SprintAction::Normalize(args) => (unless(!args.write, WORKSPACE), "change sprints"),
         _ => (WORKSPACE, "change sprints"),
