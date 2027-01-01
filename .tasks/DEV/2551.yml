@@ -1,0 +1,162 @@
+title: The reporter-only guard on reviews goes by the status names NeedsReview and Review, so a renamed review status has no guard
+status: HelpNeeded
+priority: Medium
+type: Bug
+reporter: claude
+assignee: mallox
+created: 2027-01-01T11:54:16.481398+00:00
+modified: 2027-01-01T12:11:15.493944+00:00
+effort: 2.19pt
+relationships:
+  related:
+  - DEV-1495
+  - DEV-1480
+  - DEV-1747
+  - DEV-2548
+comments:
+- date: 2027-01-01T12:09:20.174606+00:00
+  author: claude
+  text: |-
+    Not built yet: one choice about who may change tickets in review needs your answer first.
+
+    - **Today:** in a status named `NeedsReview` or `Review`, only the ticket's reporter or someone in `review.reviewers` may change status or assignee. Any other name has no guard.
+    - **Planned:** a new config key, `review.states`, names the guarded statuses. `[]` turns the guard off. Projects with the default statuses keep the guard on `NeedsReview`.
+    - **Open:** a project that has a status `Review` and hasn't set the key. If `Review` isn't in the default, its guard disappears with the update, without an error.
+    - **Who that affects:** lotar's own template `agent-reviewed` uses `Review` for the human review, so projects made from it have this status. I found no status `Review` in the ticket configs under `~/Development`. New projects from the template would get the key set either way.
+    - **Why I recommend keeping it:** nobody loses a guard unnoticed. The cost is one more status name in the built-in default, which the config can override.
+    - **Your earlier decision** (2026-12-19, DEV-1480: statuses come from config, never from a name) covers the new key, but not whether existing projects may lose a guard.
+  job: job-20270101T120718.432Z-21
+- date: 2027-01-01T12:09:23.808181+00:00
+  author: claude
+  text: |-
+    A project has a status Review and hasn't set the new key review.states. After the update, should only the reporter and named reviewers still be able to move its tickets out of Review?
+
+    Options:
+    - keep: Yes, guard NeedsReview and Review by default (recommended)
+    - drop: No, guard only NeedsReview by default; the release notes say to set the key
+  question:
+    options:
+    - key: keep
+      label: Yes, guard NeedsReview and Review by default
+    - key: drop
+      label: No, guard only NeedsReview by default; the release notes say to set the key
+    recommended: keep
+  job: job-20270101T120718.432Z-21
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A451b1328941664e731e8226b87998453c28660403bce807680c156dff841812f
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A02343785d64ca630ce1ffbe72d176f072e9b658e7fd965ff19b7b53cfabac7d7
+description: |-
+  While a ticket waits for review, only its reporter or a name in `review.reviewers` may change its status or assignee. lotar decides "waits for review" from two fixed names: `matches_review_state` in `crates/lotar-tasks/src/services/task_service.rs` (line 3452), used by `enforce_review_owner_transition`.
+
+  That breaks the rule in `AGENTS.md` (owner 2026-12-19, DEV-1480): a feature that needs a status role "reads the statuses from a config key", never from a name. DEV-1495 moved the other roles to config and missed this one.
+
+  ## Reproduced (0.18.0-next.138, scratch project)
+
+  States `Todo, Review, NeedsReview, Abnahme, Done`, `issue.review_states: [Abnahme]`, one ticket reported by `ann` in each review status, then `lotar status <ID> Done` as someone else:
+
+  - `Review` and `NeedsReview`: refused, "is awaiting review. Only reporter 'ann' can change status or assignee"
+  - `Abnahme`: changed to Done
+
+  `docs/help/status.md` ("Review resolution") says "a review state such as `NeedsReview`" and doesn't say which names count.
+
+  ## Proposal (not decided)
+
+  - A key of its own, for example `review.states`. Don't reuse `issue.review_states`: it names the statuses an *agent* reviews in. This repo sets it to `Reviewing`, so the guard would stop agents from moving those tickets.
+  - Resolved like `issue.review_states`: project over global, checked against `issue.states`, `[]` turns the guard off.
+  - Unset: the built-in default is `NeedsReview`, next to the built-in default statuses, where the project has that status.
+  - Effect on existing projects: one with a status `Review` and no key loses the guard. That loosens a permission, so ask the owner (one question, with options) before building it.
+
+  ## Done when
+
+  - [ ] The owner has answered what happens to a project with a status `Review` and no key set.
+  - [ ] The guard reads its statuses from config only; `matches_review_state` and its two names are gone.
+  - [ ] A project that sets the key to `Abnahme` refuses a status or assignee change by anyone but the reporter and `review.reviewers`, over CLI, REST and MCP; `[]` refuses nothing.
+  - [ ] A project value wins over the global one; a status that isn't in `issue.states` is refused, as for `issue.review_states`.
+  - [ ] A project with the default statuses and no key behaves as today (`smoke/tests/api.review-policy.smoke.spec.ts` and `task_noop_update_test.rs` pass unchanged).
+  - [ ] `lotar init` templates and `--copy-from` keep the key, as they do the other status roles (DEV-1747).
+  - [ ] A test that fails before the fix covers the renamed status.
+  - [ ] `docs/openapi.json`, `view/api/types.ts`, `config.md`, `config-reference.md`, `environment.md` and `status.md` name the key and its default.
+tags:
+- critical-change
+- spare
+- triaged
+history:
+- at: 2027-01-01T11:54:17.607976+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1480","DEV-1747"]}'
+- at: 2027-01-01T11:54:18.603227+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.19pt
+- at: 2027-01-01T11:54:27.132+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2548"]}'
+- at: 2027-01-01T12:06:21.758797+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: critical-change
+    new: critical-change, spare
+- at: 2027-01-01T12:06:23.002660+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2027-01-01T12:08:22.158173+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2027-01-01T12:08:32.054794+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A451b1328941664e731e8226b87998453c28660403bce807680c156dff841812f
+- at: 2027-01-01T12:09:55.561237+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2027-01-01T12:10:08.677579+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: critical-change, spare
+    new: critical-change, spare, triage-start
+- at: 2027-01-01T12:10:20.546674+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@triage'
+  - field: tags
+    old: critical-change, spare, triage-start
+    new: critical-change, spare
+- at: 2027-01-01T12:10:38.206393+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: critical-change, spare
+    new: critical-change, spare, triaged
+- at: 2027-01-01T12:10:40.062756+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A02343785d64ca630ce1ffbe72d176f072e9b658e7fd965ff19b7b53cfabac7d7
+- at: 2027-01-01T12:11:15.493944+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@triage'
+    new: mallox
+fix_provider: claude

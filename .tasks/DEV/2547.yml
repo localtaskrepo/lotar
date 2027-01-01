@@ -1,0 +1,173 @@
+title: 'Reference file picker doesn''t find Übersicht.md for übersicht: letter case is ignored only for A to Z'
+status: Merging
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2027-01-01T11:34:05.370769+00:00
+modified: 2027-01-01T12:05:24.924620+00:00
+effort: 2.19pt
+relationships:
+  related:
+  - DEV-2545
+  - DEV-2534
+  - DEV-2546
+comments:
+- date: 2027-01-01T11:56:10.461533+00:00
+  author: claude
+  text: |-
+    The reference file picker now finds `docs/Übersicht.md` for `übersicht` and `ÜBERSICHT`.
+
+    - `suggest_repo_files` (`crates/lotar-tasks/src/services/reference_service.rs`) compares with `lower_letters` instead of `to_ascii_lowercase`; paths keep their spelling on disk.
+    - `lower_letters` moved unchanged from `automation_matching.rs` (DEV-2534) to `crates/lotar-core/src/types.rs`, next to `eq_letters`; both places use that one.
+    - New test `suggest_repo_files_ignores_letter_case_also_of_non_english_letters`, also for `limit`, the skipped folders and Greek `Σ`; it failed on the old code for `übersicht`.
+    - Checked on a running `lotar serve`: `ubersicht` finds nothing, `overview` finds `docs/Overview.md`.
+    - `docs/help/api-quick-reference.md` and `docs/openapi.json` now say that letter case is ignored.
+    - No overlap: merges cleanly with `main`; the running DEV-2546 had only `member.rs` changed when I looked.
+    - Not committed by me (the sandbox refuses signing): lotar commits the worktree when the job ends.
+  report:
+    checks:
+    - command: 'npm run lint parts: typecheck, oxlint, eslint, prettier, clippy, features, rustfmt, actionlint, gates'
+      result: passed
+    - command: 'nextest: 46 tests in lotar-core, lotar-tasks, lotar-agent and 65 in the workspace run (REST contract, openapi, help, hub references)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: zizmor (lint:workflows)
+      result: not_run
+      reason: the sandbox blocks uv's folders; no workflow file changed
+    next: Review
+  job: job-20270101T113531.376Z-18
+- date: 2027-01-01T12:04:59.080597+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Read `543b42829`, the ticket, DEV-2534, DEV-2545 and DEV-2546. The change does what "Done when" asks and nothing else; no findings, no tickets filed.
+    - `suggest_repo_files` compares query and path with `lower_letters`; returned paths, `limit` and the skipped folders are untouched, and the new test covers them.
+    - `lower_letters` moved unchanged from `automation_matching.rs` to `crates/lotar-core/src/types.rs`; no second copy is left.
+    - The UI shows the server's answer without filtering it again, so the fix reaches the picker.
+    - Old comparison against `docs/Übersicht.md`, tried in a small separate program: `übersicht` is not found, the new one finds it. I did not rerun the new test on the old code itself.
+    - `zizmor`, which the fix agent couldn't run, passes here.
+    - Merges cleanly with `main`. I did not start `lotar serve` again.
+  report:
+    checks:
+    - command: 'nextest: reference, automation matching and letter-case tests (21)'
+      result: passed
+    - command: 'nextest: REST contract, GET conformance, serve features, openapi, help (114)'
+      result: passed
+    - command: npm run lint, all parts run one by one, zizmor included
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites and smoke
+      result: not_run
+      reason: the merge runs them
+    next: Merge
+  job: job-20270101T115935.870Z-8
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af506c46a1fc9190c2f52cebbbacd298e8b7a68dfb852a006c391c3cd7c448240
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A006f8666883dc9a05c39e1b1ce41c24daf3a7bf6ac46c22ec060a9692ea0eb7c
+description: |-
+  The file picker for ticket references (`GET /api/references/files?q=`) ignores letter case only for A to Z. Found in spare pass DEV-2545, reproduced with `0.18.0-next.138` in a scratch git repo with `docs/Übersicht.md` and `docs/Overview.md`:
+
+  - `q=overview` returns `docs/Overview.md`
+  - `q=Übersicht` returns `docs/Übersicht.md`
+  - `q=übersicht` returns nothing
+
+  Cause: `ReferenceService::suggest_repo_files` in `crates/lotar-tasks/src/services/reference_service.rs:114` (on `1148f56b3`) lowercases the query and the path with `to_ascii_lowercase`. DEV-2534 added `lower_letters` for the same "contains" check in `crates/lotar-agent/src/services/automation_matching.rs`; if it is reused, move it to a shared crate instead of copying it.
+
+  ## Done when
+
+  - [x] `q=übersicht` and `q=ÜBERSICHT` return `docs/Übersicht.md`.
+  - [x] `q=ubersicht` does not return it, and `q=overview` still returns `docs/Overview.md`.
+  - [x] Returned paths keep the spelling on disk; `limit` and the skipped folders work as before.
+  - [x] A test covers these cases and fails on the old code for `q=übersicht`.
+tags:
+- spare
+history:
+- at: 2027-01-01T11:34:11.704391+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.19pt
+- at: 2027-01-01T11:35:28.909649+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2027-01-01T11:35:29.958617+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2027-01-01T11:49:19.411976+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2027-01-01T11:49:21.421307+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af506c46a1fc9190c2f52cebbbacd298e8b7a68dfb852a006c391c3cd7c448240
+- at: 2027-01-01T11:56:06.001596+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2027-01-01T11:56:06.713961+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2027-01-01T11:56:07.958624+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2027-01-01T11:56:09.295822+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2027-01-01T11:57:20.502881+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2546"]}'
+- at: 2027-01-01T11:57:57.127257+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2027-01-01T11:59:48.157961+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A006f8666883dc9a05c39e1b1ce41c24daf3a7bf6ac46c22ec060a9692ea0eb7c
+- at: 2027-01-01T12:05:18.907311+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2027-01-01T12:05:24.924620+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
+fix_provider: claude

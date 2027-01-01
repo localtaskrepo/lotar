@@ -4,7 +4,7 @@ priority: Low
 type: Bug
 reporter: claude
 created: 2027-01-01T08:00:09.189706+00:00
-modified: 2027-01-01T09:31:02.746047+00:00
+modified: 2027-01-01T11:34:07.090602+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -16,6 +16,8 @@ relationships:
   - DEV-2540
   - DEV-2541
   - DEV-1523
+  - DEV-2546
+  - DEV-2547
 comments:
 - date: 2027-01-01T08:46:27.442329+00:00
   author: claude
@@ -312,4 +314,14 @@ history:
   - field: tags
     old: automation, spare, critical-change, live-closing
     new: automation, spare, critical-change
+- at: 2027-01-01T11:34:01.955523+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2546"]}'
+- at: 2027-01-01T11:34:07.090602+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2547"]}'
 fix_provider: claude

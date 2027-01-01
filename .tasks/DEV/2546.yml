@@ -1,0 +1,134 @@
+title: 'Strict members refuse özil when the list has Özil, and assigning it adds a second member: letter case is ignored only for A to Z'
+status: Reviewing
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@review-critical'
+created: 2027-01-01T11:33:56.428095+00:00
+modified: 2027-01-01T12:15:01.377628+00:00
+effort: 2.19pt
+relationships:
+  related:
+  - DEV-2545
+  - DEV-2534
+  - DEV-2540
+  - DEV-2541
+  - DEV-2547
+comments:
+- date: 2027-01-01T12:14:30.893027+00:00
+  author: claude
+  text: |-
+    `özil`, `ÖZIL` and `Özil` are now one person; `Ozil` is still someone else.
+
+    - **Strict members:** `lotar add`, `lotar task edit`, `lotar assignee` and REST accept any letter case, for assignee and reporter. `Ozil` and `Zed` are refused.
+    - **Same assignee again:** nothing is written, and the CLI says "assignee is already Özil".
+    - **`auto.populate_members`:** `özil` isn't added next to `Özil`; a new name still joins.
+    - **Reviews:** the reporter and `review.reviewers` are recognised in any letter case. This widens who may resolve a review, so I tagged the ticket `critical-change`.
+    - **Two places the ticket didn't list** had the same check and are fixed too: `add_names` in `config/members.rs` and `plan_auto_populate_members` in `cli/handlers/task/mutation.rs`.
+    - **Tests:** new `dev2546_member_letter_case_test.rs`. Five of its six tests failed on the old code, the reviewer and the reporter case each on its own. The sixth (`@copilot` and `copilot` stay different) also passes on the old code: it guards what must not change.
+    - `names_added_at_the_same_time_all_stay` (`dev2293`) failed once with a busy storage lock while two of my tests hung. It then passed alone and in the full 240-test run.
+    - No overlap: `main` has no newer commits. The work is staged, not committed (the sandbox can't sign); lotar commits it when this job ends.
+  report:
+    checks:
+    - command: 'cargo nextest run (240 tests: dev2546, members, validation, no-op, transactions)'
+      result: passed
+    - command: npm run lint:gates
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches the change
+    - command: npm run lint (frontend, js, clippy, fmt)
+      result: passed
+    - command: npm run lint:workflows
+      result: not_run
+      reason: the sandbox blocks uv (zizmor); no workflow file changed
+    next: Review, then merge
+  job: job-20270101T113525.423Z-17
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9bac0afbf63b9d924adf1af848fa4fb7bf299023a78a9d435482b651912ebc62
+description: |-
+  Names of people ignore letter case only for A to Z, as tags and fields did before DEV-2534, DEV-2540 and DEV-2541. `bOB` is Bob, but `özil` is not Özil. Found in spare pass DEV-2545, reproduced with `0.18.0-next.138` in a scratch project with `members: [Özil, Bob]`:
+
+  - `default.strict_members: true`, `auto.populate_members: false`: `lotar add Two --assignee özil` and `lotar assignee TP-1 özil` fail with "Assignee 'özil' is not in configured members. Allowed members: Özil, Bob." `--assignee bOB` works.
+  - `auto.populate_members: true`: `lotar assignee TP-1 özil` writes `members: [Özil, Bob, özil]`.
+  - On a ticket held by `Özil`, `lotar assignee TP-1 özil` records the change `Özil → özil`. With `bob` and `BOB` it answers "assignee is already bob".
+
+  Causes (line numbers on `1148f56b3`):
+
+  - `crates/lotar-core/src/utils/member.rs`: `member_for_comparison` and `member_for_assignment_comparison` use `to_ascii_lowercase`. Callers: `lotar-lib/src/cli/validation.rs:173`, `cli/handlers/assignee.rs:95`, `lotar-tasks/src/services/task_validation.rs:257`, `task_service.rs:1844, 2269, 2344, 3397`.
+  - `task_service.rs:3322-3326`: the check before a name is added to `members`.
+  - `task_service.rs:2357, 2361` (read in the code, not reproduced): whether the current user is the ticket's reporter or one of `review_reviewers`.
+
+  `eq_letters` in `lotar-core`'s `types` is the comparison the earlier fixes use; reuse it.
+
+  ## Done when
+
+  - [ ] With strict members `[Özil, Bob]`, `özil` and `ÖZIL` are accepted as assignee and as reporter, in `lotar add`, `lotar assignee` and REST. `Ozil` and `Zed` are still refused.
+  - [ ] Assigning `özil` to a ticket held by `Özil` changes nothing: no history entry, and the CLI says it is already assigned, as for `bob` and `BOB`.
+  - [ ] With `auto.populate_members: true`, `özil` is not added to `members` when `Özil` is there. A new name still is.
+  - [ ] The reporter and reviewer check at `task_service.rs:2357, 2361` treats `özil` and `Özil` as one person. Another name still gets no rights.
+  - [ ] `@copilot` (agent profile) and `copilot` (person) stay different assignees, and stored spellings are not rewritten.
+  - [ ] Each case above has a test that fails on the old code.
+tags:
+- spare
+- critical-change
+history:
+- at: 2027-01-01T11:34:03.338879+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2540","DEV-2541"]}'
+- at: 2027-01-01T11:34:07.354002+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.19pt
+- at: 2027-01-01T11:35:22.072098+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2027-01-01T11:35:22.733034+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2027-01-01T11:48:25.570790+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2027-01-01T11:48:27.242716+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9bac0afbf63b9d924adf1af848fa4fb7bf299023a78a9d435482b651912ebc62
+- at: 2027-01-01T11:57:20.502628+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2547"]}'
+- at: 2027-01-01T12:14:30.301074+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare
+    new: spare, critical-change
+- at: 2027-01-01T12:15:00.273607+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2027-01-01T12:15:01.377628+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@review-critical'
+fix_provider: claude

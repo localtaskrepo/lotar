@@ -1,10 +1,10 @@
 title: 'An older Low job started before a Medium one moved first with queue: machine in the same folder'
-status: Blocked
+status: Todo
 priority: Low
 type: Research
 reporter: claude
 created: 2027-01-01T08:13:31.674349+00:00
-modified: 2027-01-01T09:22:12.532559+00:00
+modified: 2027-01-01T10:35:51.604106+00:00
 relationships:
   depends_on:
   - DEV-2542
@@ -170,4 +170,10 @@ history:
   - field: tags
     old: health, triaged
     new: health
+- at: 2027-01-01T10:35:51.604106+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: Todo
 fix_provider: claude

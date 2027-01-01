@@ -1,16 +1,118 @@
 title: 'Agents page: Stop all stays disabled while jobs only wait in the queue'
-status: Todo
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@merge'
 created: 2027-01-01T10:11:28.879477+00:00
-modified: 2027-01-01T10:11:30.607716+00:00
+modified: 2027-01-01T12:00:33.665865+00:00
 effort: 2.19pt
 relationships:
   depends_on:
   - DEV-2542
   related:
   - DEV-2542
+comments:
+- date: 2027-01-01T11:36:38.483915+00:00
+  author: claude
+  text: |-
+    **Stop all on the Agents page now works when jobs only wait in the queue.**
+
+    - `hasCancelableJobs` in `view/features/agents/AgentJobs.vue` also counts `queue.pending`. The button and the check in `confirmStopAll` both use it.
+    - Reading the queue again after the stop needed no change: `confirmStopAll` already calls `refreshActive`, and the new test covers it.
+    - Tickets that wait for a prerequisite alone don't enable the button: `cancel-all` leaves those in place.
+    - Two new tests in `view/__tests__/AgentJobs.spec.ts`. The one with a waiting job failed before the fix. The one with an empty queue passed before and after.
+    - Live run on a throwaway workspace with a real server, no job running and two held by a Claude usage hold: disabled before, enabled after. Confirming Stop all emptied the queue and the button was disabled again.
+    - No overlap with `main`. No other running thread in this project. No guidance problem found.
+
+    **Screenshots** (`agents` full page, `viewport-agents` one phone screen)
+    - [agents-after-dark-1440](attachment:agents-after-dark-1440.641b61b0bb39ec14ea82106a2821c284.png)
+    - [agents-after-dark-1920](attachment:agents-after-dark-1920.e0badc80ac5bbf335ea0858b7aa0c6db.png)
+    - [agents-after-dark-390](attachment:agents-after-dark-390.70d09e78defb30435cacb41bb5d94539.png)
+    - [agents-after-light-1440](attachment:agents-after-light-1440.8755afbd08874832f89e1b51290a54ca.png)
+    - [agents-after-light-1920](attachment:agents-after-light-1920.461b5de563007d3ecfd735b63f77c117.png)
+    - [agents-after-light-390](attachment:agents-after-light-390.ea396412b2005bf555127b15a4409ec6.png)
+    - [agents-before-dark-1440](attachment:agents-before-dark-1440.60fd08f3588681bcf0744b167b36198e.png)
+    - [agents-before-dark-1920](attachment:agents-before-dark-1920.e79831a2531e2b1b993e89e5a465b100.png)
+    - [agents-before-dark-390](attachment:agents-before-dark-390.35b57420c1bb2646ffbfa445de01348d.png)
+    - [agents-before-light-1440](attachment:agents-before-light-1440.a73f73a122799dbf4d4d8f2ce4305b8b.png)
+    - [agents-before-light-1920](attachment:agents-before-light-1920.6a75baec062cc0c53f4f2acc169e6a1f.png)
+    - [agents-before-light-390](attachment:agents-before-light-390.ba982167f12ae33fc98e836dfc5aae5f.png)
+    - [viewport-agents-after-dark-390](attachment:viewport-agents-after-dark-390.26f954a53b5a1106b7e9e4eddf20a28d.png)
+    - [viewport-agents-after-light-390](attachment:viewport-agents-after-light-390.449e335bdab0a00ef8ecd0f2cef1c263.png)
+    - [viewport-agents-before-dark-390](attachment:viewport-agents-before-dark-390.cdc784ede653d1a1d93ac3e25f58d4cc.png)
+    - [viewport-agents-before-light-390](attachment:viewport-agents-before-light-390.f7181399c1fb4a3c9c3de6df400fb2b2.png)
+  report:
+    commits:
+    - hash: ffd89e775
+      what: Stop all counts waiting jobs, with tests
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: full suite runs at the merge; test:changed ran the 10 spec files it picked
+    - command: npx lighthouse agentic-browsing
+      result: not_run
+      reason: no new or renamed control
+    next: Review
+  job: job-20270101T112948.675Z-5
+- date: 2027-01-01T11:51:24.238283+00:00
+  author: automation
+  text: 'Screenshot check passed: 16 shots, 2 views; the review starts (STD-1041)'
+  job: job-20270101T113735.118Z-23
+- date: 2027-01-01T12:00:23.978131+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    **Stop all works when jobs only wait in the queue. No findings, no tickets filed.**
+
+    - **Read:** `ffd89e775` (two files), DEV-2542, and the server code behind `POST /api/jobs/cancel-all`. `main` has no newer commits.
+    - **Scope:** one condition changed in `view/features/agents/AgentJobs.vue`. The button and `confirmStopAll` both use it, and `confirmStopAll` already read the queue again after the stop.
+    - **Claim checked in the code:** tickets that only wait for a prerequisite don't enable the button, and `cancel-all` takes only the waiting and just-taken jobs.
+    - **Test fails first:** with the old `AgentJobs.vue` in a scratch copy, the waiting-job test fails and the empty-queue test passes. With the fix all 75 tests in the spec pass.
+    - **Reruns:** lint; 17 unit specs (448 tests) and 10 smoke specs (38 tests) that `test:changed` picks. Smoke used the build already in the worktree, which contains the fix.
+    - **Live run:** real server in a throwaway workspace, two jobs held, none running. Stop all was enabled in light and dark at 1920, 1440 and 390 px, with no sideways scroll. Confirming it emptied the queue and disabled the button.
+    - **Screenshots:** read all 16 on the ticket and my own 8; nothing wrong in either set.
+  report:
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:changed -- --no-build
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs the full suite; the 10 picked specs passed
+    next: Merge
+  job: job-20270101T115441.109Z-4
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae70528b29609416af50a69bee4bdb12d6c5a28828f30d22d547b44996e6ea4e8
+- attachment: agents-after-dark-1440.641b61b0bb39ec14ea82106a2821c284.png
+- attachment: agents-after-dark-1920.e0badc80ac5bbf335ea0858b7aa0c6db.png
+- attachment: agents-after-dark-390.70d09e78defb30435cacb41bb5d94539.png
+- attachment: agents-after-light-1440.8755afbd08874832f89e1b51290a54ca.png
+- attachment: agents-after-light-1920.461b5de563007d3ecfd735b63f77c117.png
+- attachment: agents-after-light-390.ea396412b2005bf555127b15a4409ec6.png
+- attachment: agents-before-dark-1440.60fd08f3588681bcf0744b167b36198e.png
+- attachment: agents-before-dark-1920.e79831a2531e2b1b993e89e5a465b100.png
+- attachment: agents-before-dark-390.35b57420c1bb2646ffbfa445de01348d.png
+- attachment: agents-before-light-1440.a73f73a122799dbf4d4d8f2ce4305b8b.png
+- attachment: agents-before-light-1920.6a75baec062cc0c53f4f2acc169e6a1f.png
+- attachment: agents-before-light-390.ba982167f12ae33fc98e836dfc5aae5f.png
+- attachment: viewport-agents-after-dark-390.26f954a53b5a1106b7e9e4eddf20a28d.png
+- attachment: viewport-agents-after-light-390.449e335bdab0a00ef8ecd0f2cef1c263.png
+- attachment: viewport-agents-before-dark-390.cdc784ede653d1a1d93ac3e25f58d4cc.png
+- attachment: viewport-agents-before-light-390.f7181399c1fb4a3c9c3de6df400fb2b2.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa25a61101239bd536ec7376a275b16e5f1f8d5acc80db13dd4aecc89d9d29e39
 description: |-
   **Found** in the review of DEV-2542 (read in the code, not tried in a browser): with no job running and jobs waiting in the queue (a memory or provider hold, for example), **Stop all** on the Agents page can't be clicked.
 
@@ -22,11 +124,12 @@ description: |-
   Count `queue.pending` too, in the button and in `confirmStopAll`, and read the queue again after the stop.
 
   ## Done when
-  - [ ] A test in `view/__tests__/AgentJobs.spec.ts` with no active job and one `queue.pending` entry fails first, then passes: Stop all is enabled and calls `cancelAllAgentJobs`.
-  - [ ] With neither, the button stays disabled.
+  - [x] A test in `view/__tests__/AgentJobs.spec.ts` with no active job and one `queue.pending` entry fails first, then passes: Stop all is enabled and calls `cancelAllAgentJobs`.
+  - [x] With neither, the button stays disabled.
 tags:
 - agent-jobs
 - ui
+- spare
 custom_fields:
   provider: claudeAgent
 history:
@@ -45,3 +148,149 @@ history:
   changes:
   - field: effort
     new: 2.19pt
+- at: 2027-01-01T11:29:48.114155+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent-jobs, ui
+    new: agent-jobs, ui, spare
+- at: 2027-01-01T11:29:48.329028+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2027-01-01T11:30:04.042705+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2027-01-01T11:30:09.376064+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae70528b29609416af50a69bee4bdb12d6c5a28828f30d22d547b44996e6ea4e8
+- at: 2027-01-01T11:36:21.794517+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-dark-1440.641b61b0bb39ec14ea82106a2821c284.png
+- at: 2027-01-01T11:36:21.997330+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-dark-1920.e0badc80ac5bbf335ea0858b7aa0c6db.png
+- at: 2027-01-01T11:36:22.186612+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-dark-390.70d09e78defb30435cacb41bb5d94539.png
+- at: 2027-01-01T11:36:22.416730+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-light-1440.8755afbd08874832f89e1b51290a54ca.png
+- at: 2027-01-01T11:36:22.656291+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-light-1920.461b5de563007d3ecfd735b63f77c117.png
+- at: 2027-01-01T11:36:22.861143+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-light-390.ea396412b2005bf555127b15a4409ec6.png
+- at: 2027-01-01T11:36:23.046142+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-dark-1440.60fd08f3588681bcf0744b167b36198e.png
+- at: 2027-01-01T11:36:23.251269+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-dark-1920.e79831a2531e2b1b993e89e5a465b100.png
+- at: 2027-01-01T11:36:23.490176+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-dark-390.35b57420c1bb2646ffbfa445de01348d.png
+- at: 2027-01-01T11:36:23.768316+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-light-1440.a73f73a122799dbf4d4d8f2ce4305b8b.png
+- at: 2027-01-01T11:36:24.101059+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-light-1920.6a75baec062cc0c53f4f2acc169e6a1f.png
+- at: 2027-01-01T11:36:24.416752+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-light-390.ba982167f12ae33fc98e836dfc5aae5f.png
+- at: 2027-01-01T11:36:24.654724+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-agents-after-dark-390.26f954a53b5a1106b7e9e4eddf20a28d.png
+- at: 2027-01-01T11:36:24.900817+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-agents-after-light-390.449e335bdab0a00ef8ecd0f2cef1c263.png
+- at: 2027-01-01T11:36:25.110609+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-agents-before-dark-390.cdc784ede653d1a1d93ac3e25f58d4cc.png
+- at: 2027-01-01T11:36:25.318601+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:viewport-agents-before-light-390.f7181399c1fb4a3c9c3de6df400fb2b2.png
+- at: 2027-01-01T11:36:25.957364+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +2 -2 lines
+- at: 2027-01-01T11:37:27.688692+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2027-01-01T11:51:27.500477+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2027-01-01T11:54:54.196155+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa25a61101239bd536ec7376a275b16e5f1f8d5acc80db13dd4aecc89d9d29e39
+- at: 2027-01-01T12:00:32.829466+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agent-jobs, ui, spare
+    new: agent-jobs, ui, spare, review-passed
+- at: 2027-01-01T12:00:33.665865+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: agent-jobs, ui, spare, review-passed
+    new: agent-jobs, ui, spare
+fix_provider: claude

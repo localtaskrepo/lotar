@@ -897,7 +897,8 @@ function openIssue(target: IssueTarget) {
 }
 
 // The running and queued jobs are read apart from the history, and events keep them current.
-const hasCancelableJobs = computed(() => activeJobs.value.length > 0)
+// A job the server can't start at once waits in the queue and is no job yet (DEV-2543).
+const hasCancelableJobs = computed(() => activeJobs.value.length > 0 || (queue.value?.pending.length ?? 0) > 0)
 const ticketSuggestions = computed(() => [...new Set([...activeJobs.value, ...jobs.value].map((job) => job.ticket_id))])
 
 const profilesError = ref('')

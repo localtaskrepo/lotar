@@ -1,0 +1,165 @@
+title: 'lotar show: print only a ticket''s description, so agents stop cutting it out with sed and grep'
+status: Reviewing
+priority: Low
+type: Feature
+reporter: claude
+assignee: '@review'
+created: 2027-01-01T11:37:59.019101+00:00
+modified: 2027-01-01T12:10:35.490265+00:00
+effort: 3.31pt
+relationships:
+  blocks:
+  - DEV-2552
+  related:
+  - DEV-2484
+  - DEV-2532
+  - DEV-2544
+comments:
+- date: 2027-01-01T12:09:40.981309+00:00
+  author: claude
+  text: |-
+    `lotar show <ID>... --description` prints only a ticket's title line and its whole description.
+
+    - **Text**: the description is printed as stored, not indented and with every attachment link in full, so it can be copied. Without one: `No description for DEV-12.`, exit 0.
+    - **JSON**: only `id`, `title` and `description` (`null` when there is none).
+    - **Refused** with `--fields`, `--brief`, `--last` or `--comment`; the error names both options.
+    - `--fields description` now points to `--description`.
+    - Acceptance criteria are a separate field and are left out; `docs/help/task.md` says so.
+    - Built-in job instructions: they have a 2950-character limit, so I shortened "another project's values, which can differ" to "another project's values" to make room.
+    - Code: `crates/lotar-lib/src/cli/handlers/task/show.rs`, `crates/lotar-lib/src/cli/args/task.rs`; new tests in `crates/lotar-lib/tests/dev2549_show_description_test.rs`.
+    - No conflict with `main`, and no running thread works on these files. No commit hash yet: the sandbox refuses signing.
+
+    **Predicts**: fewer calls that pipe `lotar show` into `sed` or `grep` for the description or `Done when` (35 in two days before).
+    **Must not change**: what plain `lotar show`, `--brief`, `--fields`, `--last` and `--comment` print, and the rest of the job instructions.
+    **Check on**: 2027-01-08, in DEV-2552.
+  report:
+    checks:
+    - command: 'nextest: show, help, docs, prompt and instruction tests (118)'
+      result: passed
+    - command: cargo clippy, cargo fmt, oxlint, eslint, typechecks, lint:gates
+      result: passed
+    - command: standards gate pre-commit
+      result: passed
+    - command: npm run lint:workflows
+      result: not_run
+      reason: uvx can't write its cache in the sandbox; no workflow changed
+    - command: npm run test:changed
+      result: not_run
+      reason: 25 agent and browser smoke specs can't start in the sandbox, 51 others passed
+    - command: dev503_harness_jobs_test, 2 prompt tests
+      result: not_run
+      reason: they start agent jobs, which the sandbox refuses
+    next: Review the staged change; lotar commits it when this job ends
+  job: job-20270101T115438.477Z-3
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A740dc2eb4914df169d63b39d73f3996af38153a61cce2eddbe9ba2c63eeef8db
+description: |-
+  Agents re-read a ticket's description to check its `## Done when` list before they tick boxes or review. No `lotar show` option prints just that, so they print the whole ticket and cut it with `sed`, `grep` or `rg`. The filters depend on the text layout, and the checkbox ones also catch comments with checkboxes.
+
+  Evidence (spare pass DEV-2544, Claude session files changed in the two days before 2027-01-01 11:40 UTC, calls since 2026-12-30 12:00 UTC; counted by pattern, so approximate): 35 calls in 30 sessions filter `lotar show` for the description, `Done when` or checkboxes. Examples:
+
+  ```
+  lotar show STD-1779 --brief | sed -n '/Done when/,/References/p'
+  lotar show STD-1738 --brief | sed -n '/^Description/,/^References/p'
+  lotar show G-567 | rg -n '\[[ x]\]|^Status|^Tags|^Assignee'
+  ```
+
+  What exists: `--fields` prints no description, only the checkbox count. `--fields description` is refused and points to `--brief`, which also prints relationships, references and one line per comment.
+
+  Proposal: `lotar show <ID>... --description`, a plain switch.
+
+  ## Done when
+  - [x] `lotar show <ID> --description` prints the ID and title line and the whole description, and leaves out field lines, relationships, references and comments. A ticket without a description says so and exits 0.
+  - [x] Several IDs, old IDs of moved tickets, deleted tickets and tickets of another registered repo work as in plain `lotar show`. An ID that isn't found prints its error on stderr after the other tickets and exits 1.
+  - [x] `--description` with `--fields`, `--brief`, `--last` or `--comment` is refused, and the error names both options.
+  - [x] `--format json` with `--description` gives the ID, the title and the description only.
+  - [x] The error for `--fields description` names `--description` instead of `--brief`.
+  - [x] Plain `lotar show` and its other options print as before.
+  - [x] `docs/help/task.md`, the option help and the agent texts that name `--fields` (`docs/help/agent-instructions.md`, `docs/help/skills/lotar-workflow/SKILL.md`) agree. Tests cover each case above, in text and JSON.
+tags:
+- spare
+- job-paused
+history:
+- at: 2027-01-01T11:38:14.893880+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 3.31pt
+- at: 2027-01-01T11:41:51.113588+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2027-01-01T11:41:52.095263+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2027-01-01T11:53:58.582028+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, job-paused
+- at: 2027-01-01T11:55:04.532086+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2027-01-01T11:55:07.922248+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A740dc2eb4914df169d63b39d73f3996af38153a61cce2eddbe9ba2c63eeef8db
+- at: 2027-01-01T12:09:17.950172+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-2552"]}'
+- at: 2027-01-01T12:09:19.900624+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2027-01-01T12:09:21.651123+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2027-01-01T12:09:23.344350+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2027-01-01T12:09:24.748737+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2027-01-01T12:09:26.457151+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2027-01-01T12:09:27.989171+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2027-01-01T12:09:38.161551+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2027-01-01T12:10:35.490265+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

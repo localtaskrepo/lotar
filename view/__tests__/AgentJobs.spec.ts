@@ -536,6 +536,54 @@ describe('AgentJobs stop-all confirmation', () => {
         wrapper.unmount()
     })
 
+    describe('with no active job (DEV-2543)', () => {
+        const waiting = {
+            ticket_id: 'DEV-7',
+            agent: 'fix',
+            kind: 'fix',
+            priority: 'High',
+            pinned: false,
+            starting: false,
+            queued_at: '2026-10-08T09:00:00.000Z',
+            attempts: 0,
+            waits_for: 'waiting for memory',
+        } satisfies AgentQueuedTicket
+        const serveQueue = (pending: AgentQueuedTicket[]) =>
+            serve([completedJob], { queue: { worker_state: 'active', pending, waiting_for_prerequisites: [] } })
+
+        it('stops the jobs that only wait in the queue and reads the queue again', async () => {
+            serveQueue([waiting])
+            ;(api.cancelAllAgentJobs as any).mockImplementation(async () => {
+                serveQueue([])
+                return { cancelled: 1, jobs: [] } satisfies AgentJobCancelAllResponse
+            })
+            const wrapper = await mountAgentJobs()
+            try {
+                expect(stopAllButton(wrapper).attributes('disabled')).toBeUndefined()
+                await openStopAllDialog(wrapper)
+                await dialogButton(wrapper, 'Stop all').trigger('click')
+                await flushPromises()
+
+                expect(api.cancelAllAgentJobs).toHaveBeenCalledTimes(1)
+                expect(dialog(wrapper).exists()).toBe(false)
+                expect(wrapper.findAll('[data-testid="agent-queue-entry"]')).toHaveLength(0)
+                expect(stopAllButton(wrapper).attributes('disabled')).toBeDefined()
+            } finally {
+                wrapper.unmount()
+            }
+        })
+
+        it('stays disabled when nothing waits in the queue either', async () => {
+            serveQueue([])
+            const wrapper = await mountAgentJobs()
+            try {
+                expect(stopAllButton(wrapper).attributes('disabled')).toBeDefined()
+            } finally {
+                wrapper.unmount()
+            }
+        })
+    })
+
     it('keeps single-job cancel immediate without any confirmation dialog', async () => {
         const wrapper = await mountAgentJobs()
 
