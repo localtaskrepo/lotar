@@ -19,7 +19,7 @@
 //! worktree and MCP connection there for the answer; a headless agent's turn
 //! is over then, so all of it comes back (DEV-931).
 
-use crate::config::types::AgentHostConfig;
+use crate::config::types::{AgentCheckSandbox, AgentHostConfig};
 use crate::errors::AgentResult;
 use crate::services::agent_hosts::{Check, Probe, Ssh, quote, stop_child};
 use std::collections::BTreeMap;
@@ -146,6 +146,8 @@ pub struct Hosted {
     branch: String,
     head_before: String,
     bridge: Option<Bridge>,
+    /// Where the hooks of this machine's worktree run (DEV-2517).
+    pub check_sandbox: Option<AgentCheckSandbox>,
 }
 
 /// What the host's thread gets: the profile's deny rules and env. It
@@ -210,6 +212,7 @@ impl Hosted {
             branch: branch.to_string(),
             head_before,
             bridge: None,
+            check_sandbox: None,
         };
         let mut notes = Vec::new();
         let (repo, tree) = (hosted.remote(repo_root), hosted.remote(worktree));
@@ -444,6 +447,7 @@ impl Hosted {
             branch: branch.to_string(),
             head_before: git(worktree, &["rev-parse", "HEAD"])?,
             bridge: None,
+            check_sandbox: None,
         })
     }
 
@@ -490,6 +494,7 @@ impl Hosted {
     /// Commit the leftovers (when given a message), fetch the host's branch,
     /// fast-forward this machine's worktree to it and sign its new commits here.
     fn collect(&mut self, leftovers: Option<&str>) -> AgentResult<Vec<String>> {
+        let _hooks = super::check_sandbox::hooks(self.check_sandbox.as_ref(), &self.worktree)?;
         let mut notes = Vec::new();
         let tree = self.remote(&self.worktree);
         let status = self.ssh.run(&format!("git -C {tree} status --porcelain"))?;

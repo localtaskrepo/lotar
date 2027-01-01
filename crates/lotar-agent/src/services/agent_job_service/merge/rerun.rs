@@ -92,7 +92,8 @@ impl Merge<'_> {
     /// Run a check, and note the machine's load meanwhile.
     pub(super) fn run_measured(&mut self, command: &str, dir: &Path) -> Result<(Ran, Option<PathBuf>, Option<PeakLoad>), Stop> {
         let tasks_dir = self.tasks_dir;
-        let (ran, load) = measured(tasks_dir, || run_check(self.job_id, command, dir, self.check_env(), self.watch.as_mut()));
+        let command = check_sandbox::wrapped(self.sandbox.as_ref(), command);
+        let (ran, load) = measured(tasks_dir, || run_check(self.job_id, &command, dir, self.check_env(), self.watch.as_mut()));
         let (ran, file) = ran?;
         Ok((ran, file, load))
     }

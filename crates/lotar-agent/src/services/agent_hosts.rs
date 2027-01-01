@@ -16,6 +16,7 @@
 use crate::config::AgentConfigExt;
 use crate::config::types::{AgentHostConfig, AgentProfileDetail, HostHours};
 use crate::errors::{AgentError, AgentResult};
+pub use crate::services::process_runner::quote;
 use jiff::{SignedDuration, Timestamp, tz::TimeZone};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -146,11 +147,6 @@ pub fn stop_child(child: &mut std::process::Child) {
     }
     let _ = child.kill();
     let _ = child.wait();
-}
-
-/// `text` quoted for a POSIX shell.
-pub fn quote(text: &str) -> String {
-    format!("'{}'", text.replace('\'', r"'\''"))
 }
 
 /// The last line of a command's output that isn't Electron's noise.

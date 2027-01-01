@@ -78,6 +78,33 @@ pub(super) fn commit_leftover_work(job_id: &str) -> AgentResult<Option<String>> 
     commit_leftovers(&worktree, &leftover_commit_message(&tasks_dir, &ticket_id), job_git)
 }
 
+/// Name on the ticket the hooks, CI and check files the job's branch changes
+/// (DEV-2517), once per list. A merge names them in its own comment.
+fn comment_guard_files(job_id: &str, ticket_id: &str, tasks_dir: &std::path::Path, config: &ResolvedConfig) {
+    let Some(worktree) = JOB_REGISTRY.lock().ok().and_then(|registry| {
+        let record = &registry.jobs.get(job_id)?.record;
+        record.worktree_path.clone().filter(|_| !record.is_merge_job)
+    }) else {
+        return;
+    };
+    let Some(main) = resolve_repo_root(tasks_dir).and_then(|root| rev_parse(&root, "HEAD")) else { return };
+    let note = match guard_files::changed(std::path::Path::new(&worktree), tasks_dir, config, &main, "HEAD") {
+        Ok(files) => guard_files::note(&files),
+        Err(err) => Some(format!("Could not list the hooks, CI and check files the branch changes: {err}")),
+    };
+    let Some(note) = note else { return };
+    let mut storage = Storage::new(tasks_dir);
+    if TaskService::get(&storage, ticket_id, None).is_ok_and(|task| task.comments.iter().any(|comment| comment.text == note)) {
+        return;
+    }
+    let context = crate::services::task_service::CommentContext::automation();
+    if let Err(err) = TaskService::add_comment_with_context(&mut storage, ticket_id, &note, context) {
+        update_job(job_id, |state| {
+            record_and_emit(state, "agent_job_progress", Some(format!("Could not comment on {ticket_id}: {err}. {note}")));
+        });
+    }
+}
+
 /// The message of the commit LoTaR makes of what an agent left uncommitted:
 /// `<ID> <title>`, the title on one line. A ticket that can't be read, or has
 /// no title, doesn't hold the commit back.
@@ -402,13 +429,23 @@ pub(super) fn finalize_job(
     // git metadata read-only, signing may be unreachable) is committed here,
     // so the next phase and the merge see it. Failing to commit fails the job.
     let mut commit_failure = None;
+    // The hooks of the gits below run where the profile says (DEV-2517).
+    let sandbox = check_sandbox::of_job(job_id, config).filter(|_| success);
+    let mut hooks = None;
     if success {
-        match commit_leftover_work(job_id) {
+        let repo = resolve_repo_root(tasks_dir).unwrap_or_else(|| tasks_dir.to_path_buf());
+        match check_sandbox::hooks(sandbox.as_ref(), &repo).and_then(|set| {
+            hooks = set;
+            commit_leftover_work(job_id)
+        }) {
             Ok(Some(message)) => update_job(job_id, |state| {
                 record_and_emit(state, "agent_job_progress", Some(message.clone()));
             }),
             Ok(None) => {}
             Err(error) => commit_failure = Some(error.to_string()),
+        }
+        if sandbox.is_some() && commit_failure.is_none() {
+            comment_guard_files(job_id, ticket_id, tasks_dir, config);
         }
     }
     // A retry of that commit only can't fail later than the commit (DEV-604).
@@ -444,6 +481,7 @@ pub(super) fn finalize_job(
     } else {
         commit_failure
     };
+    drop(hooks);
     if failure_note.is_some() {
         success = false;
     }

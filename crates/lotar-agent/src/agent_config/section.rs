@@ -27,6 +27,7 @@ fn value_shape(field: &str, is_global: bool) -> Shape {
                 .with("usage_fallback", Shape::of::<AgentUsageFallback>())
                 .with("tools", Shape::of::<AgentToolsConfig>())
                 .with("mcp", Shape::of::<AgentMcpConfig>())
+                .with("check_sandbox", Shape::of::<AgentCheckSandbox>())
                 .with("instructions", instructions_shape()),
         ),
         "agent_worktree" if is_global => Shape::of::<AgentWorktreeConfig>(),

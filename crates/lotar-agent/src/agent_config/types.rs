@@ -366,9 +366,29 @@ pub struct AgentProfileDetail {
     /// this machine has no free slot. Only T3 profiles; never command or merge.
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub host: Option<String>,
+    /// Runs the repository's code that LoTaR itself starts for the profile's
+    /// jobs, its checks and git hooks, in a sandbox (DEV-2517). Unset: it runs
+    /// as LoTaR does.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub check_sandbox: Option<AgentCheckSandbox>,
     /// The keys the config file writes (DEV-1369).
     #[serde(skip)]
     pub written_keys: WrittenKeys,
+}
+
+/// `check_sandbox` of a profile (DEV-2517): what a job's agent wrote must not
+/// run with more rights than the agent had.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
+pub struct AgentCheckSandbox {
+    /// The program, with its arguments, that runs the command after them in
+    /// the sandbox: `<command> /bin/sh -c '<check>'`. Empty: no sandbox, for a
+    /// profile that takes its parent's back.
+    #[serde(default)]
+    pub command: String,
+    /// What runs outside the sandbox all the same: a git hook's name, or an
+    /// install, check or finding check as `agent.merge` writes it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub outside: Vec<String>,
 }
 
 /// The keys a profile's config file writes, in its order, also those at

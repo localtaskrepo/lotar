@@ -180,6 +180,24 @@ mod profile_inheritance_tests {
         assert_eq!(written, "extends: base\nabstract: false\nlight: false\nargs: []\nenv: {}\noptions: {}\n");
     }
 
+    /// DEV-2517: one setting on a shared parent covers its profiles, and a
+    /// child can take it back.
+    #[test]
+    fn check_sandbox_is_inherited_written_back_and_can_be_emptied() {
+        let yaml = concat!(
+            "agents:\n",
+            "  base:\n    abstract: true\n    runner: claude\n    check_sandbox:\n      command: box --strict\n      outside:\n      - pre-push\n",
+            "  fix:\n    extends: base\n",
+            "  free:\n    extends: base\n    check_sandbox:\n      command: ''\n",
+        );
+        let config = resolved(yaml);
+        let fix = config.agent().agent_profiles["fix"].check_sandbox.clone().unwrap();
+        assert_eq!((fix.command.as_str(), fix.outside), ("box --strict", vec!["pre-push".to_string()]));
+        assert_eq!(config.agent().agent_profiles["free"].check_sandbox.clone().unwrap().command, "");
+        let written = serde_yaml_ng::to_string(&parse_global_from_yaml_str(yaml).unwrap().agent().agents).unwrap();
+        assert!(yaml.ends_with(&written.replace('\n', "\n  ").trim_end_matches(' ').to_string()), "{written}");
+    }
+
     /// `config set` writes the profile back as written, not resolved.
     #[test]
     fn extends_is_written_back_as_written() {

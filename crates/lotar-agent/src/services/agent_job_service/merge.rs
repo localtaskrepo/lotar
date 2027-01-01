@@ -30,11 +30,11 @@ use self::load::{Loads, PeakLoad};
 use self::rerun::{FailedRun, Failures};
 use super::check_watch::{Limits, Watch};
 use super::{
-    JOB_REGISTRY, finish_checkout, git_command, landing, linked_worktrees, merged_landed, prepare_worktree, record_and_emit, resolve_repo_root, rev_parse,
-    should_stop_job, update_job,
+    JOB_REGISTRY, check_sandbox, finish_checkout, git_command, guard_files, landing, linked_worktrees, merged_landed, prepare_worktree, record_and_emit,
+    resolve_repo_root, rev_parse, should_stop_job, update_job,
 };
 use crate::config::AgentConfigExt;
-use crate::config::types::{AgentMergeCiConfig, AgentMergeConfig, ResolvedConfig};
+use crate::config::types::{AgentCheckSandbox, AgentMergeCiConfig, AgentMergeConfig, ResolvedConfig};
 use crate::errors::AgentResult;
 use crate::services::agent_active_jobs::{self, MergeCiPush};
 use crate::services::agent_log_service::{AgentLogService, OutputOf};
@@ -154,7 +154,6 @@ fn sentence(why: &str) -> String {
 /// Merge `ticket_id`'s branch as the merge agent would, for a merge job of
 /// a repository with `agent.merge`.
 pub(super) fn run(job_id: &str, tasks_dir: &Path, ticket_id: &str, config: &ResolvedConfig, settings: &AgentMergeConfig) -> Outcome {
-    let branch = super::build_worktree_branch(&config.agent().agent_worktree.branch_prefix, &super::sanitize_worktree_token(ticket_id));
     let Some(repo_root) = resolve_repo_root(tasks_dir) else {
         return Outcome::HandOff(Summary {
             text: "lotar's merge needs the merge agent: no git repository found.".to_string(),
@@ -162,28 +161,11 @@ pub(super) fn run(job_id: &str, tasks_dir: &Path, ticket_id: &str, config: &Reso
             ci_note: None,
         });
     };
-    let mut merge = Merge {
-        job_id,
-        tasks_dir,
-        ticket_id,
-        config,
-        settings,
-        repo_root,
-        branch,
-        main: String::new(),
-        done: Vec::new(),
-        checks: Vec::new(),
-        landed: Vec::new(),
-        lock: None,
-        watch: None,
-        past_run: None,
-        installed_for: None,
-        lock_held: false,
-        wait_stop: false,
-    };
+    let mut merge = Merge::new(job_id, tasks_dir, ticket_id, config, settings, repo_root);
     // A cancelled job's step that found no free process stops the merge, it
     // hands nothing off (DEV-2493).
-    let result = merge.land().map_err(|stop| if should_stop_job(job_id) { Stop::Cancelled } else { stop });
+    let hooks = check_sandbox::hooks(merge.sandbox.as_ref(), &merge.repo_root).map_err(hand_off);
+    let result = hooks.and_then(|_hooks| merge.land()).map_err(|stop| if should_stop_job(job_id) { Stop::Cancelled } else { stop });
     // The merge agent takes over: its own runs count from now on.
     if matches!(result, Err(Stop::HandOff(_))) {
         agent_active_jobs::clear_merge_ci_push(tasks_dir, ticket_id);
@@ -238,26 +220,7 @@ pub(super) fn after_fast_forward(
     let Some(repo_root) = resolve_repo_root(tasks_dir) else {
         return Ok("Fast-forwarded the main checkout; no git repository found for lotar's steps after landing".to_string());
     };
-    let branch = super::build_worktree_branch(&config.agent().agent_worktree.branch_prefix, &super::sanitize_worktree_token(ticket_id));
-    let mut merge = Merge {
-        job_id,
-        tasks_dir,
-        ticket_id,
-        config,
-        settings,
-        repo_root,
-        branch,
-        main: String::new(),
-        done: Vec::new(),
-        checks: Vec::new(),
-        landed: Vec::new(),
-        lock: None,
-        watch: None,
-        past_run: None,
-        installed_for: None,
-        lock_held: false,
-        wait_stop: false,
-    };
+    let mut merge = Merge::new(job_id, tasks_dir, ticket_id, config, settings, repo_root);
     let root = merge.repo_root.clone();
     merge.main = git(&root, &["symbolic-ref", "--quiet", "--short", "HEAD"]).unwrap_or_else(|_| "HEAD".to_string());
     let merged = rev_parse(&root, "HEAD").unwrap_or_default();
@@ -303,7 +266,7 @@ pub(super) fn after_fast_forward(
 
 /// What the merge agent reads before its prompt when lotar's merge hands
 /// off: what lotar did and where it stopped.
-pub(super) fn hand_off_prompt(summary: &Summary, settings: &AgentMergeConfig) -> String {
+pub(super) fn hand_off_prompt(summary: &Summary, settings: &AgentMergeConfig, sandbox: Option<&AgentCheckSandbox>) -> String {
     let landed = if summary.report.commits.is_empty() {
         String::new()
     } else {
@@ -311,9 +274,10 @@ pub(super) fn hand_off_prompt(summary: &Summary, settings: &AgentMergeConfig) ->
             .to_string()
     };
     format!(
-        "LoTaR started this merge itself and stopped where it needs your judgment. Its comment on the ticket:\n\n{}\n{landed}{}{}\nContinue from there with the steps below.\n\n",
+        "LoTaR started this merge itself and stopped where it needs your judgment. Its comment on the ticket:\n\n{}\n{landed}{}{}{}\nContinue from there with the steps below.\n\n",
         summary.text.trim(),
         checks_note(&settings.checks),
+        sandbox_note(settings, sandbox),
         summary.ci_note.as_deref().unwrap_or_default()
     )
 }
@@ -521,6 +485,25 @@ fn checks_note(checks: &[String]) -> String {
     )
 }
 
+/// What the hand-off tells the agent about the sandbox lotar runs the
+/// repository's checks in (DEV-2517); empty without one.
+fn sandbox_note(settings: &AgentMergeConfig, sandbox: Option<&AgentCheckSandbox>) -> String {
+    let commands = settings.install.iter().chain(&settings.checks).chain(&settings.finding_check).map(|command| command.trim());
+    let wrapped: Vec<_> = commands
+        .filter(|command| !command.is_empty())
+        .map(|command| (command, check_sandbox::wrapped(sandbox, command)))
+        .filter(|(command, wrapped)| command != wrapped)
+        .map(|(_, wrapped)| format!("\n- `{wrapped}`"))
+        .collect();
+    if wrapped.is_empty() {
+        return String::new();
+    }
+    format!(
+        "\nLoTaR runs this repository's commands in a sandbox, as the branch can change what they do. Run them the same way, unless your own shell is sandboxed already, and report them under their usual names:{}\n",
+        wrapped.concat()
+    )
+}
+
 struct Merge<'a> {
     job_id: &'a str,
     tasks_dir: &'a Path,
@@ -529,6 +512,8 @@ struct Merge<'a> {
     settings: &'a AgentMergeConfig,
     repo_root: PathBuf,
     branch: String,
+    /// Where the repository's checks and hooks run (DEV-2517).
+    sandbox: Option<AgentCheckSandbox>,
     /// The main checkout's current branch.
     main: String,
     /// What lotar did, for the comment.
@@ -571,6 +556,32 @@ fn instant_of(pushed_at: &str) -> std::time::Instant {
     let now = std::time::Instant::now();
     let ago = pushed_at.parse::<jiff::Timestamp>().ok().and_then(|at| Duration::try_from(jiff::Timestamp::now().duration_since(at)).ok());
     ago.and_then(|ago| now.checked_sub(ago)).unwrap_or(now)
+}
+
+impl<'a> Merge<'a> {
+    fn new(job_id: &'a str, tasks_dir: &'a Path, ticket_id: &'a str, config: &'a ResolvedConfig, settings: &'a AgentMergeConfig, repo_root: PathBuf) -> Self {
+        let branch = super::build_worktree_branch(&config.agent().agent_worktree.branch_prefix, &super::sanitize_worktree_token(ticket_id));
+        Self {
+            job_id,
+            tasks_dir,
+            ticket_id,
+            config,
+            settings,
+            repo_root,
+            branch,
+            sandbox: check_sandbox::of_job(job_id, config),
+            main: String::new(),
+            done: Vec::new(),
+            checks: Vec::new(),
+            landed: Vec::new(),
+            lock: None,
+            watch: None,
+            past_run: None,
+            installed_for: None,
+            lock_held: false,
+            wait_stop: false,
+        }
+    }
 }
 
 impl Merge<'_> {
@@ -626,6 +637,13 @@ impl Merge<'_> {
         let (worktree, fresh) = self.worktree()?;
         self.installed_for = if fresh { None } else { rev_parse(&worktree, "HEAD") };
         let main_before = rev_parse(&root, "HEAD").ok_or_else(|| hand_off("the main checkout has no commit"))?;
+        if self.sandbox.is_some() {
+            let note = match guard_files::changed(&worktree, self.tasks_dir, self.config, &main_before, "HEAD") {
+                Ok(files) => guard_files::note(&files),
+                Err(err) => Some(format!("Could not list the changed hooks, CI and check files: {err}")),
+            };
+            self.done.extend(note);
+        }
         // Main's tip right before the fast-forward: while this merge waited
         // on CI, another may have landed and amended its commit, so
         // `main_before` can be a copy main no longer holds (DEV-1792).
@@ -944,7 +962,7 @@ impl Merge<'_> {
     fn install(&mut self, command: &str, dir: &Path, place: &str) -> Result<(), Stop> {
         self.progress(&format!("Running the install `{command}` in {}", dir.display()));
         let mut watch = Watch::without_lock(Limits::from_env());
-        match run_shell(self.job_id, command, dir, &[], Some(&mut watch))? {
+        match run_shell(self.job_id, &check_sandbox::wrapped(self.sandbox.as_ref(), command), dir, &[], Some(&mut watch))? {
             Ok((true, _)) => {
                 self.done.push(format!("The install `{command}`{place} passed"));
                 Ok(())
@@ -1792,7 +1810,8 @@ impl Merge<'_> {
         for key in keys.iter().map(|key| key.trim()).filter(|key| !key.is_empty()) {
             self.progress(&format!("Running the finding check `{command}` for `[{key}]`"));
             let mut watch = Watch::without_lock(Limits::from_env());
-            let ran = run_process_status(Some(self.job_id), shell_command(command, &root, &[("LOTAR_FINDING", key)]), None, Some(&mut watch), None)?;
+            let check = shell_command(&check_sandbox::wrapped(self.sandbox.as_ref(), command), &root, &[("LOTAR_FINDING", key)]);
+            let ran = run_process_status(Some(self.job_id), check, None, Some(&mut watch), None)?;
             let listed = format!("[{key}]");
             // A health check exits 0 or 1 (findings left) and prints its
             // findings; any other exit, or no output, is a check that didn't

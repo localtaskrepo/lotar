@@ -1,3 +1,4 @@
+use std::cell::RefCell;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Output, Stdio};
@@ -41,6 +42,33 @@ pub fn clear_repository_env(command: &mut Command) {
     }
 }
 
+thread_local! {
+    static EXTRA_CONFIG: RefCell<Vec<(String, String)>> = const { RefCell::new(Vec::new()) };
+}
+
+/// While it lives, every [`git_command`] of this thread runs with these config
+/// entries over those of the config files, and so do the gits that one starts
+/// (DEV-2517). A `-c` of the command itself still wins. Other threads are not
+/// affected.
+#[must_use]
+pub struct ExtraGitConfig {
+    outer: Vec<(String, String)>,
+    /// Belongs to the thread that made it.
+    _thread: std::marker::PhantomData<*const ()>,
+}
+
+impl ExtraGitConfig {
+    pub fn set(entries: Vec<(String, String)>) -> Self {
+        Self { outer: EXTRA_CONFIG.replace(entries), _thread: std::marker::PhantomData }
+    }
+}
+
+impl Drop for ExtraGitConfig {
+    fn drop(&mut self) {
+        EXTRA_CONFIG.set(std::mem::take(&mut self.outer));
+    }
+}
+
 /// A git child in `root`. Its [`GitCommand::output`] and
 /// [`GitCommand::status`] stop it after [`GIT_TIMEOUT`], or
 /// [`GIT_LONG_TIMEOUT`] for the subcommands in [`LONG_SUBCOMMANDS`], unless
@@ -49,6 +77,14 @@ pub fn git_command(root: &Path) -> GitCommand {
     let mut command = Command::new("git");
     command.current_dir(root);
     clear_repository_env(&mut command);
+    EXTRA_CONFIG.with_borrow(|entries| {
+        if !entries.is_empty() {
+            command.env("GIT_CONFIG_COUNT", entries.len().to_string());
+        }
+        for (index, (key, value)) in entries.iter().enumerate() {
+            command.env(format!("GIT_CONFIG_KEY_{index}"), key).env(format!("GIT_CONFIG_VALUE_{index}"), value);
+        }
+    });
     GitCommand { command, timeout: None, retry: None }
 }
 
@@ -1184,6 +1220,30 @@ mod timeout_tests {
             assert!(child.try_wait().expect("try_wait").is_some(), "the child still runs");
             assert_eq!(lock.exists(), stale_lock.is_none());
         }
+    }
+
+    /// The extra config reaches this thread's gits only, and the outer one is
+    /// back once the inner is dropped (DEV-2517).
+    #[test]
+    fn extra_config_holds_for_its_thread_while_it_lives() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        let read = |root: &std::path::Path| {
+            let output = super::git_command(root).args(["config", "--get", "lotar.test"]).output().expect("git config");
+            String::from_utf8_lossy(&output.stdout).trim().to_string()
+        };
+        let entry = |value: &str| vec![("lotar.test".to_string(), value.to_string())];
+        assert_eq!(read(dir.path()), "");
+        {
+            let _outer = super::ExtraGitConfig::set(entry("outer"));
+            assert_eq!(read(dir.path()), "outer");
+            {
+                let _inner = super::ExtraGitConfig::set(entry("in ner"));
+                assert_eq!(read(dir.path()), "in ner");
+            }
+            assert_eq!(read(dir.path()), "outer");
+            assert_eq!(std::thread::scope(|scope| scope.spawn(|| read(dir.path())).join().expect("thread")), "");
+        }
+        assert_eq!(read(dir.path()), "");
     }
 
     #[test]

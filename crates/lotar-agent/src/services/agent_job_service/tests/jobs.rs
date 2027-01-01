@@ -1454,10 +1454,10 @@ fn a_commit_retry_counts_the_checks_its_paused_run_reported() {
 fn the_merge_hand_off_names_the_checks_lotar_waits_for() {
     let summary = merge::Summary { text: "lotar's merge needs the merge agent: rebasing conflicts.".to_string(), report: Default::default(), ci_note: None };
     let settings = crate::config::types::AgentMergeConfig { checks: vec!["npm run -s lint".to_string(), "npm run -s smoke".to_string()], ..Default::default() };
-    let prompt = merge::hand_off_prompt(&summary, &settings);
+    let prompt = merge::hand_off_prompt(&summary, &settings, None);
     assert!(prompt.contains(r#"`--check "npm run -s lint=passed" --check "npm run -s smoke=passed"`"#), "{prompt}");
     assert!(prompt.contains("Don't end your turn while a check still runs"), "{prompt}");
-    assert!(!merge::hand_off_prompt(&summary, &Default::default()).contains("--check"));
+    assert!(!merge::hand_off_prompt(&summary, &Default::default(), None).contains("--check"));
     assert!(!prompt.contains("GitHub Actions"), "{prompt}");
 }
 
@@ -1473,7 +1473,7 @@ fn a_ci_merge_hand_off_reruns_the_checks_on_ci_without_the_lock() {
         ci_note: Some(merge::ci_rerun_note(&ci, "origin", "DEV-7")),
     };
     let settings = crate::config::types::AgentMergeConfig { checks: vec!["npm run -s lint".to_string()], ci: Some(ci), ..Default::default() };
-    let prompt = merge::hand_off_prompt(&summary, &settings);
+    let prompt = merge::hand_off_prompt(&summary, &settings, None);
     for part in [
         "`git push --force origin HEAD:refs/heads/merge/DEV-7`",
         "`gh run list --workflow ci.yml --branch merge/DEV-7 --commit <sha>`",

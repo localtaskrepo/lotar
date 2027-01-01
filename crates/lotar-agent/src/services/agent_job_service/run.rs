@@ -261,7 +261,7 @@ pub(super) fn run_job(
                 merge::Outcome::HandOff(summary) => summary,
             };
             comment_merge(&job_id, &tasks_dir, &ticket_id, &summary);
-            let hand_off = merge::hand_off_prompt(&summary, settings);
+            let hand_off = merge::hand_off_prompt(&summary, settings, check_sandbox::of_job(&job_id, &config).as_ref());
             prompt.prepend("Merge hand-off", &hand_off);
             user_prompt.insert_str(0, &hand_off);
             profile.session = Some(AgentSession::Fresh);
@@ -410,7 +410,13 @@ pub(super) fn run_job(
     // A commit retry runs where the paused job's work waits (DEV-604). A
     // continued session stays where it ran. Every other job, a t3 job's too
     // (DEV-652), runs in the ticket's worktree.
-    let prepared = if let Some(retry) = commit_retry.as_ref() {
+    // A checkout runs the branch's hooks where the profile says (DEV-2517).
+    let repo = resolve_repo_root(&tasks_dir).unwrap_or_else(|| tasks_dir.clone());
+    let sandbox = check_sandbox::of_job(&job_id, &config);
+    let hooks = check_sandbox::hooks(sandbox.as_ref(), &repo);
+    let prepared = if let Err(err) = &hooks {
+        Err(LoTaRError::ValidationError(err.to_string()))
+    } else if let Some(retry) = commit_retry.as_ref() {
         let mut context = worktree_context_at(&tasks_dir, std::path::Path::new(&retry.worktree_path));
         context.worktree_branch = retry.worktree_branch.clone().or(context.worktree_branch);
         context.note = Some(format!(
@@ -442,6 +448,7 @@ pub(super) fn run_job(
         }
         Ok(context)
     });
+    drop(hooks);
     let worktree_context = match prepared {
         Ok(context) => {
             update_job(&job_id, |state| {
@@ -566,7 +573,8 @@ pub(super) fn run_job(
             _ => Err("the job has no worktree to push there".into()),
         };
         match set_up {
-            Ok((hosted, notes)) => {
+            Ok((mut hosted, notes)) => {
+                hosted.check_sandbox = sandbox;
                 for note in notes {
                     update_job(&job_id, |state| {
                         record_and_emit(state, "agent_job_progress", Some(note.clone()));

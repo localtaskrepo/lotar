@@ -505,7 +505,7 @@ pub(super) fn resumed_on_host(
         }
         hosted
     });
-    let hosted = waited.or_else(|| {
+    let mut hosted = waited.or_else(|| {
         let name = host?;
         let host = config.agent().agent_hosts.get(name)?;
         let (worktree, branch) =
@@ -520,6 +520,7 @@ pub(super) fn resumed_on_host(
             })
             .ok()
     })?;
+    hosted.check_sandbox = check_sandbox::of_job(job_id, config);
     crate::services::agent_hosts::assign_resumed(job_id, &hosted.name);
     let workspace_root = tasks_dir.parent().map(|p| p.to_path_buf()).unwrap_or_else(|| tasks_dir.to_path_buf());
     let logs_dir = crate::services::agent_log_service::effective_logs_dir(tasks_dir, config.agent().agent_logs_dir.as_deref());

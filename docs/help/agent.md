@@ -767,7 +767,7 @@ LoTaR writes the "This job" section itself (a `read-only` job is only told that 
 - With worktrees on, it names the branch (`agent/<TICKET>`) and tells the agent to commit its work there. A T3 Code thread is also told where earlier jobs on the ticket left uncommitted changes in other worktrees: those of thread branches T3 Code made from the ticket branch before DEV-652, or detached from it. Those changes stay there after a job carried them over or dropped them, so the note says only a job that takes the work over (a fix or rework) carries over what it still needs, after checking the ticket's commits and comments, and a review leaves them alone. A merge job doesn't get the note. Without worktrees the agent works in the main checkout and leaves its changes uncommitted unless asked to commit.
 - If an automation rule moves the ticket when the job ends (a rule that matches the ticket and has a `job_completed` action), the agent is told not to change the status or assignee when it finished, only to comment, and to hand the ticket back when it could not finish. Otherwise it is told to set a fitting status when it finishes.
 
-When a worktree job succeeds with changes still uncommitted, LoTaR commits them to the ticket branch with the ticket's ID and title as the message (`<TICKET> <title>`; `<TICKET> Changes the agent left uncommitted` when it has no title or can't be read), so the next phase and the merge see them. Agents can't always commit themselves: Codex's `workspace-write` sandbox keeps git metadata read-only, and commit signing may be out of reach. LoTaR commits as you, outside the sandbox, so your hooks and signing apply; if that commit fails, the job fails with git's error, unless signing or a full disk failed it: then it [pauses the queue](#paused-queue) and its retry makes only the commit. LoTaR doesn't commit more than 100 deleted tracked files: such a deletion is a worktree that lost its files, and a merge would delete them from main. The job fails instead (`The agent left <n> tracked files deleted and uncommitted in <path> …`), so its `job_failed` rules hand the ticket back; an agent that means to delete that many commits the deletion itself.
+When a worktree job succeeds with changes still uncommitted, LoTaR commits them to the ticket branch with the ticket's ID and title as the message (`<TICKET> <title>`; `<TICKET> Changes the agent left uncommitted` when it has no title or can't be read), so the next phase and the merge see them. Agents can't always commit themselves: Codex's `workspace-write` sandbox keeps git metadata read-only, and commit signing may be out of reach. LoTaR commits as you, outside the agent's sandbox, so your hooks and signing apply ([`check_sandbox`](#a-jobs-code-in-a-sandbox) puts the hooks in one); if that commit fails, the job fails with git's error, unless signing or a full disk failed it: then it [pauses the queue](#paused-queue) and its retry makes only the commit. LoTaR doesn't commit more than 100 deleted tracked files: such a deletion is a worktree that lost its files, and a merge would delete them from main. The job fails instead (`The agent left <n> tracked files deleted and uncommitted in <path> …`), so its `job_failed` rules hand the ticket back; an agent that means to delete that many commits the deletion itself.
 
 Changes that were uncommitted in the worktree before the job started, such as those of a job that was killed, aren't that job's work. LoTaR moves them (new files too, ignored ones not) to a commit on no branch, kept as the git ref `refs/lotar/left/<branch>/<commit>`, and the job starts on the branch as committed. The job log names the commit and the ticket's last job, and the prompt of this job and each later one on the ticket names every such commit: a job that takes the work over (a fix or rework) brings back what the ticket still needs (`git show --format= --binary <commit> -- <path> | git apply`), others leave it. The changes stay in place when the job goes on from the one that left them (it retries that paused job, or continues its session); its prompt then says so, as LoTaR commits them when it succeeds. A worktree without a branch (a detached `HEAD`) and a job that retries only a commit keep theirs too. LoTaR never deletes these refs: `git for-each-ref refs/lotar/left` lists them, `git update-ref -d <ref>` removes one.
 
@@ -965,6 +965,57 @@ Every merge job takes the machine's check lock above, its repository's share of 
 - lotar's own merge takes it around each round's checks, as above, and frees it when it hands off to the merge agent, also from its checks (a check that fails on its rerun too), so the next merge's checks run while the agent reads and edits (DEV-1077).
 - A merge agent holds it only while one of its checks runs, in any repository, also one without `agent.merge` (DEV-1077). Its prompt's Check lock note tells it to run each check through `lotar agent check-lock -- <check>` (with `--cores <n>` when the repository sets `agent.merge.check_cores`), which waits in line for the lock, runs the check with `LOTAR_CHECK_LOCK_HELD=1` (so a repository script that takes the same lock, as lotar's do, doesn't wait again) and frees it when the check ends; the wait shows in the job's log. It reads, edits and lands without the lock, and starts without waiting for it, as does a merge job another process takes over (DEV-867). A job that only commits (no agent) runs no checks.
 - A merge that would wait for the lock as it starts waits in the queue instead, holding no job slot (`agent.worktree.max_parallel_jobs`) and no provider slot (`agent.provider_gate.max_parallel_jobs`), so other jobs take them meanwhile (DEV-1076). It would wait while other runs hold more of the lock than its share leaves, or another run waits in its line, or while another merge job of the tasks directory runs on this machine (it takes the lock between its rebase and its checks). Its `waits_for` in `lotar agent queue` (and the job's waiting reason in `lotar serve`) says `waiting for the machine's check lock, held by <holder>`, `waiting for the machine's check lock, <run> waits for it first`, `waiting for the merge job <job> of <TICKET> to end: one merge at a time takes the machine's check lock`, or, behind a merge that starts first, `waiting for the machine's check lock: the merge of <TICKET> starts before it`. The first merge that only the lock holds (no slot, memory, CPU or disk hold, queue pause or running merge job keeps it) keeps its place in the lock's line (DEV-1192): a file `<ms>-0000000000-merge-<TICKET>` in `/tmp/lotar-check-lock-<port>/`, made once and touched every few seconds until the merge starts, leaves the queue or is held by something else too, also while a hold on another provider or a slow round delays the worker's next look at the queue (DEV-1791), so check runs that start waiting later wait behind it, also those that need fewer cores, and its `waits_for` names only the runs ahead of it. The place is the tasks directory's, one file at a time (DEV-1800): when another of its queued merges becomes the first that only the lock holds, such as one queued later with a higher priority, that merge takes the file over under its own ticket, with the same `<ms>`. A merge that starts or leaves the queue passes nothing on: the next merge joins at the end of the line. When its worker ends, the file goes stale after 30 s. Its job takes that place over while the file is fresh (touched in the last 30 s); a stale or missing file, as after a long rebase and install, puts the job at the end of the line. A merge whose agent runs the checks (`lotar agent check-lock`) doesn't take it over, and the file goes stale. Once the lock is free, the first merge in [Queue order](#queue-order) starts, one a round, still before fixes and reviews. A merge started meanwhile by another tasks directory's worker, or one of another repository, can still take the lock first; lotar's merge then waits for it in the job before its checks, as above, and holds its slots while it waits. Under `LOTAR_CHECK_LOCK_HELD=1` merges don't wait for the lock, in the queue or the job. A merge that goes to an [agent host](#agent-hosts) instead (this machine's slots full or held) doesn't wait for this machine's lock, nor for a merge job running on this machine: its checks take the host's own lock, and its agent's prompt names the host and the `lotar` on the host's PATH for `lotar agent check-lock` (DEV-1137). It waits for this machine's lock as above when [lotar's own merge](#lotars-own-merge) runs `agent.merge.checks` here first (without `agent.merge.ci`). A lock wait alone doesn't send a merge to the host while this machine has room.
+
+### A job's code in a sandbox
+
+LoTaR itself starts code an agent wrote: the repository's git hooks when it commits what a job left or pushes a merge, and its checks when it merges. Without a setting that code runs as LoTaR does, with your files, logins and network. `check_sandbox` on the job's profile names a program that runs it instead (DEV-2517):
+
+```yaml
+agents:
+  headless:
+    abstract: true
+    check_sandbox:
+      command: /opt/tools/job-sandbox
+      outside: [node /opt/tools/health.js]
+```
+
+LoTaR puts the command in front of what it runs: `/opt/tools/job-sandbox /bin/sh -c '<check>'`. Git itself stays outside: it signs the commit and reaches the remote as before, and only the hooks it starts go through the program, so a hook that fails still stops its commit or push. `outside` lists what runs as without the setting: a hook by name (`pre-push`, or the `<name>` of a `hook.<name>.command` in the git config), or a command exactly as `agent.merge` writes it, for one that needs what the sandbox refuses. A check that can run on neither side of it belongs on [CI](#merge-checks-on-ci). A profile without the key, or with an empty `command`, runs as before. The `merge` profile's setting counts for a merge, the fix profile's for its leftover commit.
+
+| What LoTaR runs | In the sandbox |
+| --- | --- |
+| git hooks of the leftover commit, the worktree's checkout, and a merge's rebase, landing and push | yes |
+| `agent.merge`'s `install`, `checks` and `finding_check` | yes |
+| The same checks run by the merge agent after a hand-off | the agent is told the wrapped commands |
+| `agent.merge.ci` | no: GitHub runs them |
+| The agent, with its own commits and pushes | no: its runner's [permissions](#permissions) apply |
+| A leftover commit on an [agent host](#agent-hosts) | no: its hooks run on that host; those of the local checkout are in the sandbox |
+| `run` of automation rules, `waiting_run` | no: they are your commands from trusted config. One that runs a file of the repository runs the version on main |
+| Cleaning up worktrees and branches | no |
+
+A branch that changes a hook, a CI file, LoTaR's config, a `package.json`'s `scripts` or a file a check command names is named on the ticket when its job ends and in the merge's comment, as its own checks can't vouch for that change. This needs the setting too.
+
+The program must:
+
+- run its arguments with the same folder, environment, standard input and output, and exit with their exit code;
+- lie outside the repository, as must what it reads to decide. When it is missing, the commit, push or check fails;
+- refuse writes to the git directory's `config` and `hooks`, and to LoTaR's state folder (`LOTAR_AGENT_QUEUE_DIR`, else `$XDG_RUNTIME_DIR/lotar`, else `lotar` in your cache folder), which holds the scripts git starts as hooks. Code that can write there can have git run it outside. A hook may need to write the index and the commit message in the git directory;
+- drop logins from the environment itself. LoTaR passes its own on.
+
+On macOS a script around `sandbox-exec` does it:
+
+```sh
+#!/bin/sh
+# /opt/tools/job-sandbox
+git=$(cd "$(git rev-parse --git-common-dir)" && pwd -P) || exit 1
+exec env -u GH_TOKEN -u SSH_AUTH_SOCK /usr/bin/sandbox-exec -D WORK="$(pwd -P)" -D GIT="$git" -D HOME="$HOME" -p '(version 1)
+(allow default)
+(deny file-write*)
+(allow file-write* (subpath (param "WORK")) (subpath (param "GIT")) (subpath "/private/tmp") (subpath "/private/var/folders") (subpath "/dev"))
+(deny file-write* (literal (string-append (param "GIT") "/config")) (subpath (string-append (param "GIT") "/hooks")))
+(deny file-read* (subpath (string-append (param "HOME") "/.ssh")) (subpath (string-append (param "HOME") "/.config/gh")))' "$@"
+```
+
+Add the folders your build writes to (`~/.npm`, `~/.cargo`), what else it must not read, and `(deny network*)` if the checks run without a network. On Linux, `bwrap` does the same. The hooks need a POSIX shell, so on Windows a profile with the setting fails its commits and merges.
 
 ### Managing worktrees
 

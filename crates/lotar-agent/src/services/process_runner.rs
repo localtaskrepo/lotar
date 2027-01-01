@@ -62,6 +62,11 @@ pub(crate) fn shell_argv(script: &str) -> (String, Vec<String>) {
     if cfg!(windows) { ("cmd".to_string(), vec!["/C".to_string(), script.to_string()]) } else { ("sh".to_string(), vec!["-c".to_string(), script.to_string()]) }
 }
 
+/// `text` quoted for a POSIX shell.
+pub fn quote(text: &str) -> String {
+    format!("'{}'", text.replace('\'', r"'\''"))
+}
+
 /// A command that runs `script` through the shell.
 pub(crate) fn shell_command(script: &str) -> Command {
     let (program, args) = shell_argv(script);

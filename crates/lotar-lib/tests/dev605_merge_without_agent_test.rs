@@ -3786,3 +3786,96 @@ fn a_branch_that_moved_during_the_wait_for_the_load_hands_off() {
     assert!(prompt.expect("the merge agent ran").contains("moved during the wait for the load to fall"));
     assert!(!repo.on_main("feature.txt"));
 }
+
+/// DEV-2517: a repository whose `merge` and `fix` profiles run its checks
+/// and hooks in a sandbox that refuses them the file `secret`.
+fn sandboxed(merge_config: &str) -> Repo {
+    let repo = Repo::new(merge_config);
+    let at = repo.outside.path().display().to_string();
+    fs::write(repo.outside.path().join("secret"), "token\n").expect("write secret");
+    let sandbox = repo.outside.path().join("box");
+    fs::write(&sandbox, format!("#!/bin/sh\necho in >> '{at}/boxed'\nchmod 000 '{at}/secret'\n\"$@\"\ncode=$?\nchmod 600 '{at}/secret'\nexit $code\n"))
+        .expect("write sandbox");
+    fs::set_permissions(&sandbox, fs::Permissions::from_mode(0o755)).expect("chmod");
+    let path = repo.fixtures.tasks_root.join("config.yml");
+    let config = fs::read_to_string(&path).expect("config");
+    let with = config.replace("    runner: command\n", &format!("    runner: command\n    check_sandbox: {{ command: '{}' }}\n", sandbox.display()));
+    assert_ne!(config, with);
+    fs::write(&path, with).expect("write config");
+    repo
+}
+
+/// The repository's `hook`, for its worktrees too.
+fn repo_hook(repo: &Repo, hook: &str, script: &str) {
+    let path = repo.root().join(".git/hooks").join(hook);
+    fs::create_dir_all(path.parent().expect("hooks")).expect("hooks folder");
+    fs::write(&path, format!("#!/bin/sh\n{script}\n")).expect("write hook");
+    fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).expect("chmod");
+}
+
+fn read_secret(repo: &Repo) -> String {
+    format!("cat \"{}/secret\"", repo.outside.path().display())
+}
+
+fn all_comments(repo: &Repo) -> String {
+    repo.comments().into_iter().map(|comment| comment.text).collect::<Vec<_>>().join("\n")
+}
+
+#[test]
+fn a_check_that_reads_outside_the_worktree_is_refused_in_the_sandbox() {
+    let repo = sandboxed("  merge:\n    checks: ['sh check.sh']\n");
+    repo.commit_fix("check.sh", &read_secret(&repo));
+
+    let (_, prompt) = repo.merge();
+
+    let prompt = prompt.expect("the merge agent got it");
+    assert!(prompt.contains("Permission denied"), "{prompt}");
+    assert!(prompt.contains("/box /bin/sh -c 'sh check.sh'"), "the agent is told to run it there too: {prompt}");
+    assert!(all_comments(&repo).contains("look at them: `check.sh`"), "{}", all_comments(&repo));
+    assert!(!repo.on_main("check.sh"));
+}
+
+#[test]
+fn a_pre_push_that_reads_outside_the_worktree_is_refused_in_the_sandbox() {
+    let repo = sandboxed(CHECKS);
+    repo.commit_fix("feature.txt", "feature\n");
+    repo_hook(&repo, "pre-push", &read_secret(&repo));
+    let pushed = repo.remote_head();
+
+    repo.merge();
+
+    assert!(all_comments(&repo).contains("Permission denied"), "{}", all_comments(&repo));
+    assert_eq!(repo.remote_head(), pushed, "nothing was pushed");
+}
+
+#[test]
+fn a_pre_commit_that_reads_outside_the_worktree_is_refused_in_the_sandbox() {
+    let repo = sandboxed(CHECKS);
+    repo_hook(&repo, "pre-commit", &read_secret(&repo));
+    let before = git(repo.fix_worktree(), &["rev-parse", "HEAD"]);
+    fs::write(repo.outside.path().join("merge-agent.sh"), "#!/bin/sh\necho left > feature.txt\n").expect("write agent");
+
+    let (progress, status, _) = repo.job_of("fix");
+
+    assert_eq!(git(repo.fix_worktree(), &["rev-parse", "HEAD"]), before, "nothing was committed; {status}: {progress:?}");
+    assert!(repo.fix_worktree().join("feature.txt").exists(), "the work is still there");
+    assert_eq!(status, "failed", "{progress:?}");
+}
+
+#[test]
+fn a_branch_lands_through_the_sandbox_with_every_check_and_hook_run() {
+    let repo = sandboxed(CHECKS);
+    repo.commit_fix("feature.txt", "feature\n");
+    let ran = repo.outside.path().join("pushed");
+    repo_hook(&repo, "pre-push", &format!("echo ran > '{}'", ran.display()));
+
+    let (status, prompt) = repo.merge();
+
+    assert_eq!((status.as_str(), prompt), ("completed", None), "{}", all_comments(&repo));
+    assert!(repo.on_main("feature.txt") && ran.exists());
+    assert_eq!(repo.remote_head(), git(repo.root(), &["rev-parse", "HEAD"]));
+    let boxed = fs::read_to_string(repo.outside.path().join("boxed")).expect("the sandbox ran");
+    assert!(boxed.lines().count() >= 2, "the check and the hook: {boxed}");
+    let report = repo.comments().into_iter().find_map(|comment| comment.report).expect("a report");
+    assert_eq!(report.checks.iter().map(|check| (check.command.as_str(), check.result.as_str())).collect::<Vec<_>>(), vec![("test -f feature.txt", "passed")]);
+}

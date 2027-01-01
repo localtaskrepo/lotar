@@ -46,10 +46,12 @@ mod check_lock;
 pub(crate) use check_lock::MachineLock;
 #[cfg(all(test, feature = "machine"))]
 pub(crate) use check_lock::free_test_port;
+mod check_sandbox;
 pub(crate) mod check_watch;
 pub(crate) use process::resolve_wrapper_program;
 mod end_work;
 mod follow;
+mod guard_files;
 #[cfg(feature = "machine")]
 mod host_placement;
 #[cfg(feature = "machine")]
