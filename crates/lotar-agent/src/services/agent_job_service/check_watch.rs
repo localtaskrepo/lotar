@@ -20,7 +20,7 @@ pub(super) const MAX_ENV: &str = "LOTAR_CHECK_LOCK_MAX";
 /// How long a check may run without CPU progress, read as [`MAX_ENV`].
 pub(super) const STALL_ENV: &str = "LOTAR_CHECK_LOCK_STALL";
 /// [`MAX_ENV`] when unset: well above a full suite.
-const MAX: Duration = Duration::from_secs(90 * 60);
+pub(super) const MAX: Duration = Duration::from_secs(90 * 60);
 /// [`STALL_ENV`] when unset.
 const STALL: Duration = Duration::from_secs(10 * 60);
 /// The least stall time of a merge's push (DEV-2228): a slow upload uses

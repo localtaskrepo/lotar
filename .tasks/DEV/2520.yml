@@ -1,16 +1,72 @@
 title: Job limits set only in a project's config don't refuse a REST write by an ended job
-status: Todo
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@merge'
 created: 2027-01-01T00:19:54.018348+00:00
-modified: 2027-01-01T00:20:03.963079+00:00
+modified: 2027-01-01T01:50:52.371317+00:00
 effort: 2.22pt
 relationships:
   depends_on:
   - DEV-2516
   related:
   - DEV-2516
+comments:
+- date: 2027-01-01T01:47:33.952372+00:00
+  author: claude
+  text: |-
+    An ended job's REST write is now refused when only its project's config sets `agent.job_limits`.
+
+    - **Cause:** a job's record is deleted when it ends, so the server no longer knew the job's project and read only the global config.
+    - **Fix:** the job's secret now also holds its ticket ID (hex, after the random part), in `crates/lotar-agent/src/services/job_identity.rs`. The server takes the project from there and applies that project's limits. The ID is used only for an ended job or a wrong secret; a running job is still proven by its record.
+    - **Compatible:** the token is still `<job>.<secret>`. Tokens of jobs started before the update have no ticket ID, so for them only the global limits hold, as before.
+    - **Not covered:** the limits are looked up in the tasks folder being written. An ended job that writes to another folder of the same server meets that folder's config, as before.
+    - **Test:** `an_ended_job_is_refused_over_rest_by_its_own_projects_limits` failed first (status 200, title changed) and passes now. It also checks that another project's limits don't hold for the job.
+    - **Overlap with main:** none; `git merge-tree` is clean.
+    - Left uncommitted: this sandbox can't sign, LoTaR commits it when the job ends. Tagged `critical-change`, as it touches permissions.
+  report:
+    checks:
+    - command: cargo nextest run --cargo-profile dev -E 'test(/dev2516_job_identity_test::/) + test(/services::job_identity::/)'
+      result: passed
+      reason: 31 tests
+    - command: npm run lint
+      result: not_run
+      reason: every step passed except zizmor in lint:workflows; the sandbox blocks uv's folders (Operation not permitted). lint:gates ran on its own. No workflow file changed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches the change
+    next: Critical review, then merge
+- date: 2027-01-01T01:50:43.300767+00:00
+  author: codex
+  text: |-
+    Review: passed
+
+    - Reviewed `754dbc636` against `main` at `a626336e7`, DEV-2516 and `docs/help/agent.md` (Limits). No findings or follow-ups.
+    - In `crates/lotar-agent/src/services/job_identity.rs`, the server uses the ticket ID to look up limits after revocation. Only a matching live record verifies a job. Older tokens still get global limits only.
+    - Confirmed the earlier HTTP 200 with title `late` in the fix log. The regression in `crates/lotar-lib/tests/dev2516_job_identity_test.rs:355` now shows the write is refused and nothing changes. Limits on another project alone still allow the write.
+    - All 31 targeted tests and `npm run lint` passed, including `zizmor`. `npm run test:changed` found no matching UI or smoke specs. Full suites run at merge.
+  report:
+    commits:
+    - hash: 754dbc636
+      what: reviewed project limits for ended jobs
+    checks:
+    - command: cargo nextest run --cargo-profile dev -E 'test(/dev2516_job_identity_test::/) + test(/services::job_identity::/)'
+      result: passed
+      reason: 31 tests
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no matching UI or smoke specs
+    - command: Full suites
+      result: not_run
+      reason: reserved for merge
+    next: Merge through the normal checks. Not live yet.
+  job: job-20270101T014747.700Z-86
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae940504c66a5b6a977023abb2d07fb3c72327cc015b69d501e7d5550827f86a7
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4bfe5e39d19159cc8ac1dd9893a3b2a1abd487d86430aac81455a7e11c5caf09
 description: |-
   Found in the review of DEV-2516 (commit `82543cddb`).
 
@@ -20,11 +76,13 @@ description: |-
   - **Impact:** small. Without any identity the same write also goes through, as unverified.
 
   ## Done when
-  - [ ] A test with limits only in the project config fails first: an ended job's identity is refused over REST.
-  - [ ] The server finds the limits of the ended job's project, or of the project being written.
+  - [x] A test with limits only in the project config fails first: an ended job's identity is refused over REST.
+  - [x] The server finds the limits of the ended job's project, or of the project being written.
 tags:
 - agent-jobs
 - security
+- spare
+- critical-change
 history:
 - at: 2027-01-01T00:19:55.630202+00:00
   actor: claude
@@ -36,3 +94,72 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-2516"]}'
+- at: 2027-01-01T01:40:35.671229+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent-jobs, security
+    new: agent-jobs, security, spare
+- at: 2027-01-01T01:40:36.180104+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2027-01-01T01:41:02.044370+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2027-01-01T01:41:04.817831+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae940504c66a5b6a977023abb2d07fb3c72327cc015b69d501e7d5550827f86a7
+- at: 2027-01-01T01:47:33.711599+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +2 -2 lines
+  - field: tags
+    old: agent-jobs, security, spare
+    new: agent-jobs, security, spare, critical-change
+- at: 2027-01-01T01:47:46.827400+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2027-01-01T01:47:47.028651+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@review-critical'
+- at: 2027-01-01T01:47:53.820126+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4bfe5e39d19159cc8ac1dd9893a3b2a1abd487d86430aac81455a7e11c5caf09
+- at: 2027-01-01T01:50:51.401713+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agent-jobs, security, spare, critical-change
+    new: agent-jobs, security, spare, critical-change, review-passed
+- at: 2027-01-01T01:50:52.371317+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-critical'
+    new: '@merge'
+  - field: tags
+    old: agent-jobs, security, spare, critical-change, review-passed
+    new: agent-jobs, security, spare, critical-change
+fix_provider: claude

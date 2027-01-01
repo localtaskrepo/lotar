@@ -1,15 +1,16 @@
 title: Hooks and tests of a job's code run in the sandbox or on CI, not freely on the Mac
-status: Merging
+status: Done
 priority: High
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-31T22:53:09.696344+00:00
-modified: 2027-01-01T01:16:48.156339+00:00
+modified: 2027-01-01T01:23:34.196408+00:00
 effort: 3.28pt
 relationships:
   related:
   - DEV-2516
+  - DEV-1523
+  - DEV-2523
 comments:
 - date: 2026-12-31T23:57:21.910155+00:00
   author: claude
@@ -262,11 +263,23 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53065686649, on `bada39bdd865` before a clean rebase'
+- date: 2027-01-01T01:22:47.787292+00:00
+  author: automation
+  text: DEV-2517 is on main (`@localtaskrepo/lotar` at `3450e3663`, `step lotar` at `a626336e7`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 3450e36635690a20a865f61ae7c337828783d727
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2a4994472c70924cdfe5c389662fc39031837dca706975863ef66b5544dbaefe
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa5dc995eb484e444ab3fbe691c7cc87f53ad562a9a37623258a0252020b03047
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A78910a546a8856ed84b317239f9a41de4bed2b8f01d22cadc2e6bdf4d2a1383a
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aee457040dbcfd91db248d75edf6871d798cb21794955a06eda15de849c9c36a3
+releases:
+- 34
 description: |-
   What runs after a sandboxed job runs outside the sandbox: lotar commits the leftover changes with the repo's git hooks, and the merge and push run hooks and tests. The job may have changed those files, so its code runs with the owner's logins, minutes after the sandbox kept it away from them. Listed as a known gap in standards `configs/claude-sandbox/README.md`.
 
@@ -293,7 +306,8 @@ tags:
 - security
 - spare
 - critical-change
-- live-pending
+custom_fields:
+  provider: claudeAgent
 history:
 - at: 2026-12-31T22:53:11.791785+00:00
   actor: claude
@@ -467,4 +481,47 @@ history:
   - field: tags
     old: agent-jobs, security, spare, critical-change
     new: agent-jobs, security, spare, critical-change, live-pending
+- at: 2027-01-01T01:22:46.494225+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2027-01-01T01:22:47.218862+00:00
+  actor: automation
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2027-01-01T01:22:48.446364+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2027-01-01T01:22:49.870286+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agent-jobs, security, spare, critical-change, live-pending
+    new: agent-jobs, security, spare, critical-change, live-closing
+- at: 2027-01-01T01:22:52.603364+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2027-01-01T01:22:58.776071+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2027-01-01T01:22:59.582219+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agent-jobs, security, spare, critical-change, live-closing
+    new: agent-jobs, security, spare, critical-change
+- at: 2027-01-01T01:23:34.196408+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2523"]}'
 fix_provider: claude

@@ -88,6 +88,7 @@ mod run;
 mod runner_backend;
 mod saved;
 mod session;
+mod upgrade_wait;
 mod verdict;
 mod worktree;
 pub(crate) use api::*;

@@ -77,6 +77,7 @@ pub fn unit_job_state(id: &str) -> AgentJobState {
         handed_back: false,
         queue_entry: None,
         merge_slot_freed: false,
+        checks_begun: false,
     }
 }
 

@@ -1688,6 +1688,34 @@ fn an_exit_leaves_started_jobs_for_the_next_process_and_queues_held_ones() {
     assert_eq!(AgentJobService::events_for("job-release").len(), events.len(), "no second note");
 }
 
+/// DEV-2523: an upgrade exit waits for the merge whose checks began, up to its
+/// limit, and no other merge begins its checks meanwhile.
+#[test]
+fn an_upgrade_exit_waits_for_begun_merge_checks_up_to_a_limit() {
+    for id in ["job-checks", "job-late"] {
+        let mut state = super::unit_job_state(id);
+        state.worker_running = true;
+        JOB_REGISTRY.lock().unwrap().jobs.insert(id.to_string(), state);
+    }
+    assert!(upgrade_wait::begin_checks("job-checks"));
+
+    let started = Instant::now();
+    upgrade_wait::wait_for_merge_checks(Duration::from_millis(300));
+    assert!(started.elapsed() >= Duration::from_millis(300), "gave up before the limit");
+    let notes = AgentJobService::events_for("job-checks");
+    assert!(notes.iter().any(|event| event.message.as_deref().is_some_and(|message| message.contains("waits up to"))), "{notes:?}");
+    assert!(AgentJobService::events_for("job-late").is_empty());
+
+    assert!(upgrade_wait::begin_checks("job-checks"), "its next round still runs");
+    assert!(!upgrade_wait::begin_checks("job-late"), "checks the exit would cut off don't begin");
+
+    // The merge handed off and its agent's session runs: nothing to wait for.
+    upgrade_wait::session_runs("job-checks");
+    let started = Instant::now();
+    upgrade_wait::wait_for_merge_checks(Duration::from_secs(60));
+    assert!(started.elapsed() < Duration::from_secs(30));
+}
+
 /// DEV-1386: a queue that stays blocked was looked at every 500 ms, each pass
 /// resolving every waiting job's config and rewriting the provider ledger.
 #[test]

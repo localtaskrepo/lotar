@@ -625,6 +625,7 @@ fn adopt(
                 handed_back: false,
                 queue_entry: None,
                 merge_slot_freed: false,
+                checks_begun: false,
             },
         );
         // It counts toward max_parallel_jobs, so queued jobs wait for it.

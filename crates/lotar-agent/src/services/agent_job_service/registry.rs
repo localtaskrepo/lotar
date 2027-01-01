@@ -18,6 +18,7 @@ pub static JOB_REGISTRY: LazyLock<Registry> = LazyLock::new(|| {
         running_count: 0,
         max_parallel_jobs: None,
         exiting: false,
+        upgrading: false,
     }))
 });
 
@@ -223,6 +224,9 @@ pub struct AgentJobState {
     /// start and check at once. It takes the slot back before it lands or
     /// hands off.
     pub merge_slot_freed: bool,
+    /// The merge job's checks began, and neither the job has ended nor its
+    /// agent's session runs: an upgrade exit waits for it (DEV-2523).
+    pub checks_begun: bool,
 }
 
 /// Data needed to start a queued job when a slot becomes available
@@ -318,6 +322,9 @@ pub struct JobRegistry {
     /// This process handed its jobs over and exits: a new one goes to the
     /// agent queue (DEV-2296).
     pub exiting: bool,
+    /// An upgrade exit waits for the merges whose checks began: no other
+    /// merge begins its checks here (DEV-2523).
+    pub upgrading: bool,
 }
 
 pub struct AgentJobService;

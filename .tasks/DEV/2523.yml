@@ -1,17 +1,77 @@
 title: 'An upgrade of lotar throws away a running merge check: let it finish, or start the upgrade exit after it'
-status: InProgress
+status: Merging
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2027-01-01T00:38:27.408325+00:00
-modified: 2027-01-01T01:08:49.207961+00:00
+modified: 2027-01-01T01:32:27.061300+00:00
 relationships:
   related:
   - DEV-1178
   - DEV-2224
+  - DEV-2517
+  - DEV-2518
+comments:
+- date: 2027-01-01T01:23:33.532643+00:00
+  author: claude
+  text: |-
+    An upgrade no longer throws away a running merge check: lotar waits for that merge to finish, then exits.
+
+    - **Wait:** `lotar serve --exit-on-upgrade` and an MCP session's reload keep working until each merge that began its local checks has ended (push, comment and rules included) or its merge agent's session runs. The job log says so.
+    - **Limit:** `LOTAR_CHECK_LOCK_MAX`, 90 minutes by default (also when it is `0`), from when the upgrade is noticed. After that it exits as before and the next process runs the merge again.
+    - **Other merges:** they begin no checks in the old process meanwhile, so they can't prolong the wait; they start again in the next one, which still counts toward the 3 reruns.
+    - **Effect:** the new version can start up to 90 minutes later while a merge checks. A stop by signal doesn't wait.
+    - **Why not follow the running check from the next process:** its exit code would be lost.
+    - **Test:** a real server with a slow check, upgraded by moving the symlink: the check runs once, the branch lands and is pushed, the server exits 0. Without the wait the test fails.
+    - **Docs:** `docs/help/agent.md`, `docs/help/serve.md`.
+    - **Main:** has moved (DEV-2517, DEV-2518); the trial merge has no conflict. Work is uncommitted for lotar to commit.
+  report:
+    checks:
+    - command: 'cargo nextest: dev2523 and an_upgrade_exit_waits'
+      result: passed
+    - command: 'cargo nextest: agent_job_service, lotar-agent-t3, dev305, dev361, dev605, dev1188, dev2208'
+      result: not_run
+      reason: 554 of 581 passed; the other 27 (hosted, load_pause, one verdict, one dev1188) stop on sandbox refusals of ps, /tmp and ~/.local/state
+    - command: npm run test:changed
+      result: not_run
+      reason: 51 of 76 passed; 24 need a browser and 1 writes to /tmp, both refused by the sandbox
+    - command: npm run lint
+      result: not_run
+      reason: every step passed except zizmor, which can't write the uv cache in the sandbox; no workflow file changed
+    next: Merge; its checks run the suites outside the sandbox
+- date: 2027-01-01T01:32:16.946265+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Does what was asked:** a merge whose local checks began finishes before the upgrade exit, for at most `LOTAR_CHECK_LOCK_MAX` (90 minutes by default). Test and docs (`docs/help/agent.md`, `docs/help/serve.md`) are there.
+    - **Read:** the diff of `8c1d13471`, and the code it relies on: taking the check lock, reruns, group checks, freeing the merge slot, job end, and the exit itself.
+    - **No way around it found:** every local check round goes through `check_lock` in `merge.rs`, where the job is marked. The wait ends only after the merge's comment and rules, or once its agent's session runs.
+    - **No deadlock found:** a merge held back meanwhile gives up the check lock and the merge slot, so the one that checks can land.
+    - **The test is real:** it upgrades a running server. By reading, it fails without the wait, as it needs the "Waiting up to" line; I didn't rerun it that way.
+    - **Checks the fix agent's sandbox stopped now ran:** 578 Rust tests, lint, and the 80 tests of `test:changed` all pass.
+    - **Main:** has moved (DEV-2517, DEV-2518). `git merge-tree` shows no conflict, and both check rounds still go through `check_lock` in the merged code. I didn't build that merged code.
+    - **Findings:** none, so no tickets filed.
+  report:
+    checks:
+    - command: 'cargo nextest: dev2523, an_upgrade_exit, dev305, an_exit_leaves_started'
+      result: passed
+    - command: 'cargo nextest: agent_job_service, lotar-agent-t3, dev361/605/1188/2208 and related'
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: same specs and build, smoke run in two halves side by side
+    - command: tests on the branch merged with main
+      result: not_run
+      reason: the merge's checks do that
+    next: Merge
+  job: job-20270101T012408.607Z-74
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6dea54d39f6fb5f19ce25355c4e4532819c3b5be17cc52e54092799f4f4f008b
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae1a4e6d72377868ae1c1d3d0619c6504622a37dce2fc666a7808e05d2a635452
 description: |-
   **Found** (standards STD-1801): when `lotar serve --exit-on-upgrade` restarts, the next process ends the merge check that is running (`Ended the job's merge step (pid N) that the exited lotar process left running`) and runs the merge again from the start, first in the queue (DEV-1178, `docs/help/agent.md` "Jobs whose process died"). That works as documented, but the check's time is lost.
 
@@ -34,8 +94,8 @@ description: |-
 
   ## Done when
 
-  - [ ] A merge check running when lotar upgrades counts: its result is used and it doesn't start over, up to a documented limit.
-  - [ ] A test covers it, and `docs/help/agent.md` says so.
+  - [x] A merge check running when lotar upgrades counts: its result is used and it doesn't start over, up to a documented limit.
+  - [x] A test covers it, and `docs/help/agent.md` says so.
 tags:
 - health
 - spare
@@ -69,3 +129,46 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6dea54d39f6fb5f19ce25355c4e4532819c3b5be17cc52e54092799f4f4f008b
+- at: 2027-01-01T01:23:33.216596+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +2 -2 lines
+- at: 2027-01-01T01:23:34.198053+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2517","DEV-2518"]}'
+- at: 2027-01-01T01:24:01.522918+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2027-01-01T01:24:45.695933+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae1a4e6d72377868ae1c1d3d0619c6504622a37dce2fc666a7808e05d2a635452
+- at: 2027-01-01T01:32:25.555048+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, review-passed
+- at: 2027-01-01T01:32:27.061300+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, spare, review-passed
+    new: health, spare
+fix_provider: claude

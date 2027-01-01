@@ -209,6 +209,8 @@ pub(super) fn run_session(
         return RunEnd::Stopped;
     }
     mark_starting(tasks_dir, job_id, false);
+    // The next lotar process can follow the session from here on.
+    upgrade_wait::session_runs(job_id);
     // Settling the earlier jobs' threads runs beside the first prompt: the
     // open session stops after its idle TTL without one, and a slow T3 Code
     // server took longer than that (DEV-1128).

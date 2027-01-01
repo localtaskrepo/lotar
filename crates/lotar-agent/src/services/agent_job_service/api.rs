@@ -517,6 +517,7 @@ impl AgentJobService {
                     handed_back: false,
                     queue_entry,
                     merge_slot_freed: false,
+                    checks_begun: false,
                 },
             );
 
@@ -1165,7 +1166,8 @@ impl AgentJobService {
     }
 
     /// The one upgrade reaction for long-running commands (`lotar mcp`, `lotar
-    /// serve --exit-on-upgrade`): once the binary is replaced, finish the open
+    /// serve --exit-on-upgrade`): once the binary is replaced, let the merges
+    /// whose checks run finish (DEV-2523), finish the open
     /// requests, hand the agent jobs to the next lotar process
     /// ([`Self::finish_for_exit`]) and exit with status 0, so whatever started
     /// this process runs the new version. The note goes to stderr; stdout may
@@ -1174,6 +1176,7 @@ impl AgentJobService {
     pub fn exit_when_binary_replaced() -> bool {
         crate::utils::binary_watch::spawn_watcher(|| {
             eprintln!("The lotar binary changed; exiting so the new version can start");
+            upgrade_wait::wait_for_merge_checks(upgrade_wait::limit());
             Self::finish_for_exit("exits for an upgrade");
             std::process::exit(0);
         })

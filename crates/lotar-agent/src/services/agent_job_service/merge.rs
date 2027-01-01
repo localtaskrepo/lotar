@@ -1430,7 +1430,24 @@ impl Merge<'_> {
             self.start_watch();
         }
         self.lock_held = held?;
+        if !super::upgrade_wait::begin_checks(self.job_id) {
+            return self.leave_checks_to_the_upgrade();
+        }
         Ok(())
+    }
+
+    /// This process exits for an upgrade once the merges that check already
+    /// are done: wait for that exit without the check lock and the merge
+    /// slot, which those merges may need, instead of beginning checks it
+    /// would cut off (DEV-2523). Ends only when the job is cancelled.
+    fn leave_checks_to_the_upgrade(&mut self) -> Result<(), Stop> {
+        self.lock = None;
+        self.watch = None;
+        super::free_merge_slot(self.job_id);
+        self.progress("lotar was upgraded: this merge's checks start in the next lotar process, once this one exits");
+        loop {
+            self.pause(Duration::from_secs(1))?;
+        }
     }
 
     /// What a check's scripts are told about the check lock (DEV-784).

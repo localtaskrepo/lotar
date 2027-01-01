@@ -50,7 +50,7 @@ lotar serve --web-ui-embedded
 - `--open` - Automatically open browser after starting server
 - `--web-ui-path <PATH>` - Path to a directory containing custom web UI assets. When set and the directory exists, files are served from here first, falling back to the bundled UI if not found. When omitted, the `web_ui_path` that `lotar config show` prints applies: `--config web_ui_path=...`, then `LOTAR_WEB_UI_PATH`, then the tasks folder's config, then the home config.
 - `--web-ui-embedded` - Force serving only the embedded/bundled UI assets, ignoring any custom web UI path. Useful for CI testing to ensure the bundled UI works correctly.
-- `--exit-on-upgrade` - Stop (exit status 0) when the `lotar` binary is replaced, for example by `brew upgrade`, so a service manager starts the new version. It first [finishes the requests it accepted](#stopping-the-server). Its started agent jobs keep running, and the restarted server [takes them over](agent.md#jobs-whose-process-died); a job it held for a free slot goes to the agent queue. Use it only when something restarts the server; see [Run as a service](#run-as-a-service).
+- `--exit-on-upgrade` - Stop (exit status 0) when the `lotar` binary is replaced, for example by `brew upgrade`, so a service manager starts the new version. It first waits, for at most 90 minutes by default, until a merge that runs its checks has [finished](agent.md#jobs-whose-process-died), serving as usual meanwhile, then [finishes the requests it accepted](#stopping-the-server). Its started agent jobs keep running, and the restarted server [takes them over](agent.md#jobs-whose-process-died); a job it held for a free slot goes to the agent queue. Use it only when something restarts the server; see [Run as a service](#run-as-a-service).
 - `--format <FORMAT>` - Output format: text or json
 - `--verbose` - Enable verbose output
 - `--tasks-dir <PATH>` - Override tasks directory resolution
@@ -219,7 +219,7 @@ When the connection breaks after the request was sent (the server crashed, or st
 
 ### Stopping the server
 
-On SIGTERM, SIGINT (Ctrl+C) or SIGHUP, and on an upgrade exit (`--exit-on-upgrade`), the server:
+On SIGTERM, SIGINT (Ctrl+C) or SIGHUP, and on an upgrade exit (`--exit-on-upgrade`, once no merge runs its checks or [the wait for them](agent.md#jobs-whose-process-died) is over), the server:
 
 1. Closes its port. A `lotar` command or MCP server that writes from then on writes the files itself, or goes through the next server once that listens.
 2. Finishes and answers the requests it already accepted, including the automation rules they run, for at most 15 seconds after the stop. Open event streams (`/api/events`) and connections that sent no request don't hold it up.

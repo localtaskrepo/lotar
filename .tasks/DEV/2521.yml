@@ -1,16 +1,19 @@
 title: Job limits don't guard built-in fields such as priority on a new ticket
-status: Todo
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@fix'
 created: 2027-01-01T00:19:55.153592+00:00
-modified: 2027-01-01T00:20:04.561524+00:00
+modified: 2027-01-01T01:41:50.558235+00:00
 effort: 2.22pt
 relationships:
   depends_on:
   - DEV-2516
   related:
   - DEV-2516
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A97784ec32e016f7798b674f16c2a9abb8cdf62a60bce99abb7549b8b855d2493
 description: |-
   Found in the review of DEV-2516 (commit `82543cddb`).
 
@@ -24,6 +27,7 @@ description: |-
 tags:
 - agent-jobs
 - security
+- spare
 history:
 - at: 2027-01-01T00:19:56.710072+00:00
   actor: claude
@@ -35,3 +39,25 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-2516"]}'
+- at: 2027-01-01T01:41:32.385801+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent-jobs, security
+    new: agent-jobs, security, spare
+- at: 2027-01-01T01:41:32.626200+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2027-01-01T01:41:49.115029+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2027-01-01T01:41:50.558235+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A97784ec32e016f7798b674f16c2a9abb8cdf62a60bce99abb7549b8b855d2493
