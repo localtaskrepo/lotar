@@ -1,11 +1,10 @@
 title: 'Task panel: a pasted screenshot''s link is lost when it arrives while an input method is composing'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2027-01-01T14:25:34.183520+00:00
-modified: 2027-01-01T15:31:05.396298+00:00
+modified: 2027-01-01T15:52:21.061640+00:00
 effort: 2.19pt
 relationships:
   depends_on:
@@ -13,6 +12,7 @@ relationships:
   related:
   - DEV-2554
   - DEV-2560
+  - DEV-1523
 comments:
 - date: 2027-01-01T15:18:24.937577+00:00
   author: claude
@@ -76,9 +76,45 @@ comments:
 
     - It touches `useTaskDescriptionEditor.ts` and `TaskPanel.attachFiles.spec.ts`, and gives the description field a `:key` per ticket.
     - Checked against `82bce01dd`: no merge conflict, and the combined spec file passes (33 tests).
+- date: 2027-01-01T15:46:25.671024+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2556` is in `main`.
+
+    - Rebase onto `main` changed nothing (`82bce01ddeef`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 18 min on `82bce01ddeef`: https://github.com/localtaskrepo/lotar/actions/runs/53158788498
+    - Fast-forwarded `main` to `82bce01ddeef`
+    - Amended the pending `.tasks` changes into the merged commit: `2bdd0e1ac0d9`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 2bdd0e1ac
+      what: 'DEV-2556 Task panel: a pasted screenshot''s link is lost when it arrives while an input method is composing'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53158788498'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53158788498'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53158788498'
+- date: 2027-01-01T15:52:10.484497+00:00
+  author: automation
+  text: DEV-2556 is on main (`@localtaskrepo/lotar` at `2bdd0e1ac`, `step lotar` at `2bdd0e1ac`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 2bdd0e1ac0d9c06081e2df141518a571a1189700
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adee2c9097df4b3169e406eb84bd90f270132eee633d41772c960b8f1782da44c
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A98213c4f91a5679bd17f3ff204d8cbae99983dd7c9e759fef3fc8db35c424261
+releases:
+- 34
 description: |-
   Paste a screenshot into the description of a saved ticket, then type with an input method (Japanese, Chinese, a dead-key accent; probably also phone keyboards that compose each word). If the upload ends while a word is being composed, its link disappears. The file stays attached and the typed text stays.
 
@@ -93,6 +129,8 @@ description: |-
 tags:
 - web-ui
 - spare
+custom_fields:
+  provider: claudeAgent
 history:
 - at: 2027-01-01T14:25:42.940708+00:00
   actor: claude
@@ -167,5 +205,49 @@ history:
     new: '@merge'
   - field: tags
     old: web-ui, spare, review-passed
+    new: web-ui, spare
+- at: 2027-01-01T15:46:27.511974+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: web-ui, spare
+    new: web-ui, spare, live-pending
+- at: 2027-01-01T15:52:09.926800+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2027-01-01T15:52:10.138080+00:00
+  actor: automation
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2027-01-01T15:52:10.762572+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2027-01-01T15:52:11.291327+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: web-ui, spare, live-pending
+    new: web-ui, spare, live-closing
+- at: 2027-01-01T15:52:12.280737+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2027-01-01T15:52:20.799162+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2027-01-01T15:52:21.061640+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: web-ui, spare, live-closing
     new: web-ui, spare
 fix_provider: claude

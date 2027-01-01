@@ -133,7 +133,7 @@ pub fn infer_task_type_from_branch(config: &ResolvedConfig) -> Option<TaskType> 
     }
 
     for tt in &config.issue_types.values {
-        let name_lower = tt.as_str().to_ascii_lowercase();
+        let name_lower = tt.as_str().to_lowercase();
         if name_lower == ctx.first_segment
             || name_lower == ctx.primary_token
             || ctx.branch_lower.starts_with(&(name_lower.clone() + "-"))

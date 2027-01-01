@@ -120,4 +120,38 @@ mod git_required {
         on_branch(tmp.path(), "lab/idea");
         assert_eq!(created_types(tmp.path(), &tasks_dir, None), ["Feature"; 3]);
     }
+
+    const UMLAUT: &str = "[Feature, Bug, Übung]";
+
+    /// The types created on `branch` with the types of [`UMLAUT`], where the
+    /// global config ends in `extra` and the project's own is `project`.
+    fn types_on(branch: &str, extra: &str, project: &str, explicit: Option<&str>) -> [String; 3] {
+        let (tmp, tasks_dir, _env) = workspace(UMLAUT, extra);
+        fs::write(tasks_dir.join("DEMO/config.yml"), project).unwrap();
+        on_branch(tmp.path(), branch);
+        created_types(tmp.path(), &tasks_dir, explicit)
+    }
+
+    /// DEV-2558: letter case is ignored, also of non-English letters.
+    #[test]
+    fn a_branch_names_a_type_in_any_letter_case() {
+        for branch in ["übung/foo", "Übung/foo", "ÜBUNG/foo", "übung-12", "übung_12", "übung"] {
+            assert_eq!(types_on(branch, "", "", None), ["Übung"; 3], "{branch}");
+        }
+        assert_eq!(types_on("bug/foo", "", "", None), ["Bug"; 3]);
+        for branch in ["ubung/foo", "übungen/foo", "other/foo"] {
+            assert_eq!(types_on(branch, "", "", None), ["Feature"; 3], "{branch}");
+        }
+    }
+
+    #[test]
+    fn an_alias_the_switch_and_an_explicit_type_win_over_a_type_name() {
+        let alias = "branch.type_aliases:\n  Übung: Bug\n";
+        for branch in ["übung/foo", "Übung-12"] {
+            assert_eq!(types_on(branch, alias, "", None), ["Bug"; 3], "global alias, {branch}");
+            assert_eq!(types_on(branch, "", alias, None), ["Bug"; 3], "project alias, {branch}");
+        }
+        assert_eq!(types_on("übung/foo", "auto.branch_infer_type: false\n", "", None), ["Feature"; 3]);
+        assert_eq!(types_on("übung/foo", "", "", Some("Bug")), ["Bug"; 3]);
+    }
 }
