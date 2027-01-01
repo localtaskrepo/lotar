@@ -9,6 +9,8 @@ use crate::config::resolution::config_for_project_strict;
 use crate::config::types::ResolvedConfig;
 use crate::config::validation::errors::{ValidationError, ValidationResult};
 use crate::services::automation_matching::{CHANGE_FIELDS, condition_fields, is_change_field, is_effort_field, prefixed_custom_field};
+use crate::services::automation_service::CheckedField;
+use crate::services::automation_validation::is_configured;
 use crate::storage::layout::ArchiveFilter;
 use crate::storage::{TaskFilter, manager::Storage};
 use crate::utils::custom_fields::{FINDING_BUNDLE_FIELD, FINDING_FIELD, FINDING_SEEN_FIELD};
@@ -38,7 +40,7 @@ pub(crate) fn warn_conditions_that_never_match<'a>(
     }
 }
 
-/// The custom fields the rules of a scope can name.
+/// The custom fields, statuses, priorities and types the rules of a scope can name.
 pub(crate) struct Scope<'a> {
     project: Option<&'a str>,
     /// The task folders whose tickets the rules run for.
@@ -50,13 +52,16 @@ pub(crate) struct Scope<'a> {
     open: bool,
     /// The custom fields the tickets have, in lowercase; read when needed.
     used: OnceCell<BTreeSet<String>>,
+    /// The readable configs of the projects and served folders a repository's rules also run for.
+    others: Vec<ResolvedConfig>,
 }
 
 impl<'a> Scope<'a> {
     /// The scope of `project`'s rules, else of the repository's, which run for every project.
     pub(crate) fn new(tasks_dir: &Path, project: Option<&'a str>, config: &ResolvedConfig) -> Self {
         let own = [FINDING_FIELD, FINDING_SEEN_FIELD, FINDING_BUNDLE_FIELD].map(str::to_string);
-        let mut scope = Self { project, folders: vec![tasks_dir.to_path_buf()], declared: BTreeSet::from(own), open: false, used: OnceCell::new() };
+        let mut scope =
+            Self { project, folders: vec![tasks_dir.to_path_buf()], declared: BTreeSet::from(own), open: false, used: OnceCell::new(), others: Vec::new() };
         scope.declare(config);
         if project.is_some() {
             return scope;
@@ -79,7 +84,10 @@ impl<'a> Scope<'a> {
 
     fn declare_from(&mut self, tasks_dir: &Path, project: Option<&str>) {
         match config_for_project_strict(tasks_dir, project) {
-            Ok(config) => self.declare(&config),
+            Ok(config) => {
+                self.declare(&config);
+                self.others.push(config);
+            }
             Err(_) => self.open = true,
         }
     }
@@ -87,6 +95,12 @@ impl<'a> Scope<'a> {
     fn declare(&mut self, config: &ResolvedConfig) {
         self.open |= config.custom_fields.has_wildcard();
         self.declared.extend(config.custom_fields.values.iter().filter(|name| *name != "*").cloned());
+    }
+
+    /// Whether a project the scope's rules also run for lists `value` as a
+    /// status, priority or type (DEV-2533). A config that can't be read lists none.
+    pub(crate) fn lists(&self, field: CheckedField, value: &str) -> bool {
+        self.others.iter().any(|config| is_configured(config, field, value))
     }
 
     fn check_group(&self, group: &AutomationConditionGroup, problems: &mut BTreeSet<String>) {

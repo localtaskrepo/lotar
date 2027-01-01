@@ -2083,8 +2083,8 @@ fn resolve_action_for_event_with_fallback(on: &crate::automation::types::Automat
 
 /// Check the automation file of a scope, `config` being the scope's.
 fn validate_file(tasks_dir: &Path, project: Option<&str>, file: &AutomationFile, config: &ResolvedConfig) -> ValidationResult {
-    let mut result = validate_rules(file, config);
     let scope = std::cell::LazyCell::new(|| crate::services::automation_condition_names::Scope::new(tasks_dir, project, config));
+    let mut result = validate_rules(file, config, &|field, value| scope.lists(field, value));
     crate::services::automation_condition_names::warn_conditions_that_never_match(&scope, file, &mut result);
     crate::services::automation_variable_names::warn_unknown_variables(&scope, file, config, &mut result);
     result
@@ -4227,7 +4227,7 @@ impl CheckedField {
         }
         match self {
             Self::Title => String::new(),
-            Self::Status | Self::Priority | Self::Type => "the project doesn't configure it. `lotar config validate` lists the rule.".to_string(),
+            Self::Status | Self::Priority | Self::Type => "the project doesn't configure it.".to_string(),
             Self::Effort => "it is not a valid effort such as 2h or 5pt.".to_string(),
             Self::DueDate => validation::normalize_due_date(value).err().unwrap_or_default(),
             Self::Assignee => person_refusal("Assignee", value).unwrap_or_default(),

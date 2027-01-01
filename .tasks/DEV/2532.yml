@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2027-01-01T07:48:23.172864+00:00
-modified: 2027-01-01T08:33:33.122114+00:00
+modified: 2027-01-01T09:02:50.504925+00:00
 effort: 3.34pt
 relationships:
   related:
@@ -73,6 +73,30 @@ comments:
       result: not_run
       reason: no UI file changed; the fix agent ran it
   job: job-20270101T082740.002Z-13
+- date: 2027-01-01T09:02:48.611018+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2532` is in `main`.
+
+    - Rebased `agent/DEV-2532` onto `main` (`207c45cc07fb`): `cae632700237`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 21 min on `cae632700237`: https://github.com/localtaskrepo/lotar/actions/runs/53114526742
+    - Fast-forwarded `main` to `cae632700237`
+    - Amended the pending `.tasks` changes into the merged commit: `bedc975aa58b`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: bedc975aa
+      what: 'DEV-2532 lotar show --fields status,assignee fails: the field names are read as ticket IDs'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53114526742'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53114526742'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53114526742'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af1ae30bb6202eb81323971391f23b5c7f180d8ed889094d3dc1bd4c304589b93
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1d9fbc4d9e27c38b54c94204a705ea6e90b1b0f18bf9c380943aaf25fbacd721
@@ -100,6 +124,7 @@ description: |-
   - [x] `docs/help/task.md`, the option help and the agent texts that name `--fields` (`docs/help/agent-instructions.md`, `docs/help/skills/lotar-workflow/SKILL.md`) agree. Tests cover each case above, in text and JSON.
 tags:
 - spare
+- live-pending
 history:
 - at: 2027-01-01T07:48:32.312755+00:00
   actor: claude
@@ -165,4 +190,10 @@ history:
   - field: tags
     old: spare, review-passed
     new: spare
+- at: 2027-01-01T09:02:50.504925+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
 fix_provider: claude

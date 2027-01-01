@@ -21,8 +21,65 @@ pub(crate) fn parse_cooldown(value: &str) -> Option<Duration> {
     Some(Duration::from_secs(count.checked_mul(multiplier)?))
 }
 
-pub(crate) fn validate_rules(file: &AutomationFile, config: &ResolvedConfig) -> ValidationResult {
+/// What the values in a rule are checked against.
+struct KnownValues<'a> {
+    config: &'a ResolvedConfig,
+    /// Whether a project the rules run for lists a status, priority or type `config` doesn't.
+    listed_by_project: &'a dyn Fn(CheckedField, &str) -> bool,
+}
+
+impl KnownValues<'_> {
+    fn has(&self, field: CheckedField, value: &str) -> bool {
+        is_configured(self.config, field, value) || (self.listed_by_project)(field, value)
+    }
+}
+
+/// Whether `config` lists `value` as a status, priority or type.
+pub(crate) fn is_configured(config: &ResolvedConfig, field: CheckedField, value: &str) -> bool {
+    match field {
+        CheckedField::Status => TaskStatus::parse_with_config(value, config).is_ok(),
+        CheckedField::Priority => Priority::parse_with_config(value, config).is_ok(),
+        CheckedField::Type => TaskType::parse_with_config(value, config).is_ok(),
+        _ => false,
+    }
+}
+
+/// The problems in rule conditions, each with the rules that have it (DEV-2533).
+#[derive(Default)]
+struct ConditionProblems(Vec<(ValidationError, Vec<String>)>);
+
+impl ConditionProblems {
+    fn add(&mut self, rule: &str, found: ValidationResult) {
+        let mut own = ValidationResult::new();
+        own.merge(found);
+        for problem in own.errors.into_iter().chain(own.warnings) {
+            match self.0.iter_mut().find(|(known, _)| *known == problem) {
+                Some((_, rules)) => rules.push(format!("'{rule}'")),
+                None => self.0.push((problem, vec![format!("'{rule}'")])),
+            }
+        }
+    }
+
+    fn report(self, result: &mut ValidationResult) {
+        const NAMED: usize = 3;
+        for (mut problem, rules) in self.0 {
+            let names = match rules.as_slice() {
+                [rule] => format!("Rule {rule}"),
+                rules if rules.len() <= NAMED => format!("Rules {}", rules.join(", ")),
+                rules => format!("Rules {} and {} more", rules[..NAMED].join(", "), rules.len() - NAMED),
+            };
+            problem.message = format!("{names}: {}", problem.message);
+            result.add_error(problem);
+        }
+    }
+}
+
+/// Check the rules of a scope against its `config`. `listed_by_project` says
+/// whether a project the rules also run for lists a value `config` doesn't.
+pub(crate) fn validate_rules(file: &AutomationFile, config: &ResolvedConfig, listed_by_project: &dyn Fn(CheckedField, &str) -> bool) -> ValidationResult {
     let mut result = ValidationResult::new();
+    let known = KnownValues { config, listed_by_project };
+    let mut conditions = ConditionProblems::default();
     for (index, rule) in file.automation.rules().iter().enumerate() {
         let name = rule.name.clone().unwrap_or_else(|| format!("Rule {}", index + 1));
         if let Some(cooldown) = rule.cooldown.as_deref()
@@ -34,10 +91,12 @@ pub(crate) fn validate_rules(file: &AutomationFile, config: &ResolvedConfig) -> 
             ));
         }
         if let Some(group) = rule.when.as_ref() {
-            validate_condition_group(group, config, &mut result);
+            let mut found = ValidationResult::new();
+            validate_condition_group(group, &known, &mut found);
+            conditions.add(&name, found);
         }
         for (event, action) in rule.on.by_event() {
-            validate_action(action, (&name, event), config, &mut result);
+            validate_action(action, (&name, event), &known, &mut result);
         }
         // Before an update is saved (DEV-955): `refuse` there and only there.
         let updating = rule.on.updating.as_ref();
@@ -59,22 +118,23 @@ pub(crate) fn validate_rules(file: &AutomationFile, config: &ResolvedConfig) -> 
             ));
         }
     }
+    conditions.report(&mut result);
     result
 }
 
-fn validate_condition_group(group: &AutomationConditionGroup, config: &ResolvedConfig, result: &mut ValidationResult) {
+fn validate_condition_group(group: &AutomationConditionGroup, known: &KnownValues, result: &mut ValidationResult) {
     if let Some(all) = group.all.as_ref() {
         for entry in all {
-            validate_condition_group(entry, config, result);
+            validate_condition_group(entry, known, result);
         }
     }
     if let Some(any) = group.any.as_ref() {
         for entry in any {
-            validate_condition_group(entry, config, result);
+            validate_condition_group(entry, known, result);
         }
     }
     if let Some(not) = group.not.as_ref() {
-        validate_condition_group(not, config, result);
+        validate_condition_group(not, known, result);
     }
     if let Some(now) = group.current.as_ref() {
         if now.changes.is_some() {
@@ -83,36 +143,36 @@ fn validate_condition_group(group: &AutomationConditionGroup, config: &ResolvedC
                 "Automation condition puts changes inside current; it never matches, since current looks at the task as it is now.".to_string(),
             ));
         }
-        validate_condition_group(now, config, result);
+        validate_condition_group(now, known, result);
     }
     if let Some(changes) = group.changes.as_ref() {
         for (field, change) in changes {
             if let Some(from) = change.from.as_ref() {
-                validate_condition_value(field, from, config, result);
+                validate_condition_value(field, from, known, result);
             }
             if let Some(to) = change.to.as_ref() {
-                validate_condition_value(field, to, config, result);
+                validate_condition_value(field, to, known, result);
             }
         }
     }
     if let Some(error) = group.job.as_ref().and_then(|job| job.error.as_ref()) {
-        validate_condition_value("job.error", error, config, result);
+        validate_condition_value("job.error", error, known, result);
     }
     if let Some(status) = group.job.as_ref().and_then(|job| job.status.as_ref()) {
-        validate_condition_value("status", status, config, result);
+        validate_condition_value("status", status, known, result);
     }
     if let Some(actor) = group.actor.as_ref() {
-        validate_condition_value("actor", actor, config, result);
+        validate_condition_value("actor", actor, known, result);
     }
     for (field, condition) in group.fields.iter() {
-        validate_condition_value(field, condition, config, result);
+        validate_condition_value(field, condition, known, result);
     }
     for (field, condition) in group.custom_fields.iter() {
-        validate_condition_value(&format!("custom_fields.{}", field), condition, config, result);
+        validate_condition_value(&format!("custom_fields.{}", field), condition, known, result);
     }
 }
 
-fn validate_condition_value(field: &str, condition: &AutomationFieldCondition, config: &ResolvedConfig, result: &mut ValidationResult) {
+fn validate_condition_value(field: &str, condition: &AutomationFieldCondition, known: &KnownValues, result: &mut ValidationResult) {
     let map = condition.as_map();
     // An invalid pattern would silently never match; say so when saving.
     if let Some(pattern) = map.matches.as_ref()
@@ -161,37 +221,38 @@ fn validate_condition_value(field: &str, condition: &AutomationFieldCondition, c
     let Some(target) = map.equals.as_ref() else {
         if let Some(values) = map.any.as_ref() {
             for value in values {
-                validate_condition_value(field, &AutomationFieldCondition::Scalar(value.clone()), config, result);
+                validate_condition_value(field, &AutomationFieldCondition::Scalar(value.clone()), known, result);
             }
         }
         return;
     };
-    match field.to_lowercase().as_str() {
-        "status" if TaskStatus::parse_with_config(target, config).is_err() => {
-            result.add_error(ValidationError::warning(Some("automation".to_string()), format!("Automation condition references unknown status '{}'.", target)));
-        }
-        "priority" if Priority::parse_with_config(target, config).is_err() => {
-            result
-                .add_error(ValidationError::warning(Some("automation".to_string()), format!("Automation condition references unknown priority '{}'.", target)));
-        }
-        "type" | "task_type" if TaskType::parse_with_config(target, config).is_err() => {
-            result.add_error(ValidationError::warning(Some("automation".to_string()), format!("Automation condition references unknown type '{}'.", target)));
-        }
-        "assignee" if target.eq_ignore_ascii_case("@agent") && config.agent().agent_profiles.is_empty() => {
+    let listed = match field.to_lowercase().as_str() {
+        "status" => Some(CheckedField::Status),
+        "priority" => Some(CheckedField::Priority),
+        "type" | "task_type" => Some(CheckedField::Type),
+        "assignee" if target.eq_ignore_ascii_case("@agent") && known.config.agent().agent_profiles.is_empty() => {
             result.add_error(ValidationError::warning(
                 Some("automation".to_string()),
                 "Automation uses @agent but no agent profiles are configured.".to_string(),
             ));
+            None
         }
-        _ => {}
+        _ => None,
+    };
+    if let Some(listed) = listed
+        && !known.has(listed, target)
+    {
+        let message = format!("Automation condition references unknown {} '{target}'.", listed.label());
+        result.add_error(ValidationError::warning(Some("automation".to_string()), message));
     }
 }
 
-fn validate_action(action: &AutomationAction, (rule, event): (&str, &str), config: &ResolvedConfig, result: &mut ValidationResult) {
+fn validate_action(action: &AutomationAction, (rule, event): (&str, &str), known: &KnownValues, result: &mut ValidationResult) {
+    let config = known.config;
     if let Some(set) = action.set.as_ref() {
         let plan = SetPlan::parse(set, config, str::to_string);
         for (field, value) in plan.rejected {
-            if field.is_left_to_run(&value) {
+            if field.is_left_to_run(&value) || (known.listed_by_project)(field, &value) {
                 continue;
             }
             if field.is_empty_required(&value) {
@@ -203,8 +264,8 @@ fn validate_action(action: &AutomationAction, (rule, event): (&str, &str), confi
                 continue;
             }
             let problem = if field == CheckedField::DueDate { "unreadable" } else { "unknown" };
-            result
-                .add_error(ValidationError::warning(Some("automation".to_string()), format!("Automation action sets {problem} {} '{value}'.", field.label())));
+            let message = format!("Rule '{rule}' ({event}): Automation action sets {problem} {} '{value}'.", field.label());
+            result.add_error(ValidationError::warning(Some("automation".to_string()), message));
         }
         // An abstract profile runs no job (DEV-1369); templates and
         // directives are left to the run.
@@ -279,7 +340,7 @@ mod tests {
 
     fn validate(yaml: &str) -> ValidationResult {
         let file: AutomationFile = serde_yaml_ng::from_str(yaml).unwrap();
-        validate_rules(&file, &ResolvedConfig::from_global(GlobalConfig::default()))
+        validate_rules(&file, &ResolvedConfig::from_global(GlobalConfig::default()), &|_, _| false)
     }
 
     #[test]
@@ -337,7 +398,7 @@ mod tests {
         let warnings = |action: &str| {
             let yaml = format!("automation:\n  rules:\n    - on:\n        updated:\n          {action}\n");
             let file: AutomationFile = serde_yaml_ng::from_str(&yaml).unwrap();
-            validate_rules(&file, &config).warnings.iter().map(ToString::to_string).collect::<Vec<_>>().join("\n")
+            validate_rules(&file, &config, &|_, _| false).warnings.iter().map(ToString::to_string).collect::<Vec<_>>().join("\n")
         };
         assert!(warnings("set: { assignee: '@base' }").contains("unknown agent profile '@base'"));
         assert!(warnings("tell_agent: { message: hi, agent: base }").contains("unknown agent profile 'base'"));
