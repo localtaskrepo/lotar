@@ -1,14 +1,17 @@
 title: 'An upgrade of lotar throws away a running merge check: let it finish, or start the upgrade exit after it'
-status: Todo
+status: InProgress
 priority: Medium
 type: Feature
 reporter: claude
+assignee: '@fix'
 created: 2027-01-01T00:38:27.408325+00:00
-modified: 2027-01-01T00:38:28.555850+00:00
+modified: 2027-01-01T01:08:49.207961+00:00
 relationships:
   related:
   - DEV-1178
   - DEV-2224
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6dea54d39f6fb5f19ce25355c4e4532819c3b5be17cc52e54092799f4f4f008b
 description: |-
   **Found** (standards STD-1801): when `lotar serve --exit-on-upgrade` restarts, the next process ends the merge check that is running (`Ended the job's merge step (pid N) that the exited lotar process left running`) and runs the merge again from the start, first in the queue (DEV-1178, `docs/help/agent.md` "Jobs whose process died"). That works as documented, but the check's time is lost.
 
@@ -35,6 +38,7 @@ description: |-
   - [ ] A test covers it, and `docs/help/agent.md` says so.
 tags:
 - health
+- spare
 custom_fields:
   finding: merge-check:lost-on-upgrade
 history:
@@ -43,3 +47,25 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1178","DEV-2224"]}'
+- at: 2027-01-01T01:08:18.748366+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2027-01-01T01:08:19.171981+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2027-01-01T01:08:47.129655+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2027-01-01T01:08:49.207961+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6dea54d39f6fb5f19ce25355c4e4532819c3b5be17cc52e54092799f4f4f008b

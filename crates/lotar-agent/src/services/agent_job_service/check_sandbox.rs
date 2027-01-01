@@ -369,7 +369,7 @@ mod tests {
             "mv .git old",
             "git init --quiet nested",
             "git init --quiet ../scratch/nested",
-            "mkdir ../scratch/ready && mv ../scratch/ready nested.git && mkdir nested && mv nested.git nested/.git",
+            "mkdir ../scratch/ready && mv ../scratch/ready moved.git && mkdir moved && mv moved.git moved/.git",
             "mkdir -p \"$GIT/made/ready\" && mv \"$GIT/made/ready\" \"$GIT/made/.git\"",
         ] {
             let tried = run(attempt);
