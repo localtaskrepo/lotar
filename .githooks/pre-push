@@ -60,8 +60,16 @@ if [ "$needs_rust" -eq 0 ] && [ "$needs_web" -eq 0 ]; then
   exit 0
 fi
 
-log_dir="$(mktemp -d)"
+# A bare mktemp ignores TMPDIR on macOS, and a sandbox allows only TMPDIR.
+log_dir="$(mktemp -d "${TMPDIR:-/tmp}/lotar-pre-push.XXXXXX")"
 trap 'rm -rf "$log_dir"' EXIT
+
+# A sandbox may make the checkout read-only (lotar's check_sandbox when it
+# pushes from the main checkout): then clippy builds from scratch in the temp folder.
+target_dir="${CARGO_TARGET_DIR:-target}"
+if ! mkdir -p "$target_dir" 2>/dev/null || [ ! -w "$target_dir" ]; then
+  export CARGO_TARGET_DIR="$log_dir/target"
+fi
 
 run_rust() {
   # The files in tests/ by name: cargo fmt doesn't see generated module lists (DEV-1661).

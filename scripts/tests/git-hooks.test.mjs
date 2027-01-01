@@ -3,7 +3,17 @@
 // repository that reuses this repo's tool configs and node_modules.
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+    chmodSync,
+    copyFileSync,
+    mkdirSync,
+    mkdtempSync,
+    readdirSync,
+    readFileSync,
+    rmSync,
+    symlinkSync,
+    writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -250,4 +260,37 @@ test('pre-push runs the frontend checks when frontend files changed', (t) => {
     assert.equal(result.status, 1);
     assert.match(result.stdout, /Frontend checks failed/);
     assert.doesNotMatch(result.stdout, /Rust/);
+});
+
+test('pre-push keeps its files in TMPDIR and builds there when target is read-only', (t) => {
+    const dir = fixtureRepo();
+    const home = mkdtempSync(path.join(tmpdir(), 'lotar-hooks-home-'));
+    const target = path.join(dir, 'target');
+    t.after(() => {
+        for (const made of [dir, home]) rmSync(made, { recursive: true, force: true });
+    });
+    const bin = path.join(home, '.cargo/bin');
+    const tmp = path.join(home, 'tmp');
+    for (const made of [bin, tmp, target]) mkdirSync(made, { recursive: true });
+    // Stands in for cargo: says where it would build.
+    const seen = path.join(home, 'seen');
+    writeFileSync(path.join(bin, 'cargo'), `#!/bin/sh\necho "$1 \${CARGO_TARGET_DIR:-target}" >>'${seen}'\n`, {
+        mode: 0o755,
+    });
+    const sha = git(dir, 'rev-parse', 'HEAD').trim();
+    writeFileSync(path.join(dir, 'src/lib.rs'), 'pub fn value() -> u8 {\n    2\n}\n');
+    git(dir, 'commit', '-q', '-am', 'rust');
+    const push = `refs/heads/main ${git(dir, 'rev-parse', 'HEAD').trim()} refs/heads/main ${sha}\n`;
+    const env = { HOME: home, TMPDIR: tmp, CARGO_TARGET_DIR: '' };
+    const clippyTarget = () => {
+        rmSync(seen, { force: true });
+        const result = runHook(dir, 'pre-push', push, env);
+        assert.equal(result.status, 0, result.stdout + result.stderr);
+        return /^clippy (.*)$/m.exec(readFileSync(seen, 'utf8'))?.[1];
+    };
+
+    assert.equal(clippyTarget(), 'target');
+    chmodSync(target, 0o555);
+    assert.ok(clippyTarget()?.startsWith(`${tmp}/`), readFileSync(seen, 'utf8'));
+    assert.deepEqual(readdirSync(tmp), []);
 });
