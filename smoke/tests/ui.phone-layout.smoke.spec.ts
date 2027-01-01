@@ -231,6 +231,58 @@ describe('Phone layout of pages without their own phone run', () => {
         }
     });
 
+    it("gives an action's text box the width of the rule dialog", async ({ expect }) => {
+        const workspace = await SmokeWorkspace.create({
+            name: 'phone-rule-text-box-',
+            seedFiles: {
+                '.tasks/config.yml': 'default.project: PHONE\n',
+                '.tasks/automation.yml': stringify({
+                    automation: {
+                        rules: [
+                            {
+                                name: 'Text boxes',
+                                on: {
+                                    created: {
+                                        set: { title: 'New title', description: 'New description' },
+                                        comment: 'Ready for review',
+                                        run: './notify.sh',
+                                        agent: { prompt: 'Work on the ticket' },
+                                    },
+                                },
+                            },
+                        ],
+                    },
+                }),
+            },
+        });
+        try {
+            const server = await startLotarServer(workspace);
+            try {
+                await withPage(
+                    `${server.url}/automations`,
+                    async (page) => {
+                        await page.getByTestId('automation-edit-0').click();
+                        const column = (await page.getByTestId('automation-actions-created').boundingBox())!;
+                        for (const id of ['set-title', 'set-description', 'comment', 'run-shell', 'agent-prompt']) {
+                            const field = page.getByTestId(`automation-${id}`);
+                            const box = (await field.boundingBox())!;
+                            expect(box.width, id).toBeGreaterThan(column.width - 10);
+                            // The remove button stays beside the action's name, above the box.
+                            const action = page.getByTestId('automation-action').filter({ has: field });
+                            const remove = (await action.getByRole('button', { name: /^Remove/ }).boundingBox())!;
+                            expect(remove.y + remove.height, id).toBeLessThanOrEqual(box.y);
+                        }
+                    },
+                    { context: { viewport: { width: WIDTH, height: 844 } } },
+                );
+            } finally {
+                await server.stop();
+            }
+        } finally {
+            await workspace.dispose();
+        }
+    });
+
     for (const colorScheme of ['light', 'dark'] as const) {
         it(`keeps the task panel's activity tabs clear of the tab's buttons in ${colorScheme}`, async ({ expect }) => {
             const workspace = await SmokeWorkspace.create({ name: `phone-activity-tabs-${colorScheme}-` });

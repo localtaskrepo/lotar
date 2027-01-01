@@ -71,4 +71,15 @@
         min-width: 0;
         flex: 1 1 100%;
     }
+
+    /* A text box gets a line of its own, below the action's name and remove button. */
+    .rule-dialog__row > .template-field,
+    .rule-dialog__row > .rule-dialog__stack {
+        order: 1;
+        flex: 1 1 100%;
+    }
+
+    .rule-dialog__row:has(> .template-field, > .rule-dialog__stack) > .rule-dialog__remove {
+        margin-left: auto;
+    }
 }

@@ -1,0 +1,61 @@
+title: 'Automations page: refusal rules show an empty card, and conditions such as comment.answer are left out of a rule''s sentence'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2027-01-02T00:02:55.457395+00:00
+modified: 2027-01-02T00:03:17.959114+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-955
+  - DEV-2572
+  - DEV-2581
+description: |-
+  The Automations page describes each rule in plain sentences, and the help says it "lists every rule as plain sentences" (`docs/help/automation.md:5`). Some parts of a rule are left out without a word, so the card is empty or says the rule does more than it does.
+
+  ## Found
+
+  `describeAutomationRule`, `describeConditions` and `describeActionSteps` (`view/utils/automationText.ts`), run on this repo's `.tasks/DEV/automation.yml` (147 rules):
+
+  - **Refusal rules show no sentence at all.** `updating` is missing from `EVENT_ALIAS_TO_KEY` (`view/utils/automationRules.ts:190`), so `describeAutomationRule` skips it, and `describeActionSteps({ refuse: 'No' })` returns `[]`. Six rules here have a card with only a name: "Work on main first", "Live step first", "Live tag stays" and three "Outside issue: ..." rules.
+  - **Comment conditions are dropped.** `comment: { answer | review | verified }` gives no text; only `author` is described. 11 rules here use `comment.answer`, for example "Outside issue: his yes starts the fix": the card doesn't say that the answer decides.
+  - **Some conditions show only a placeholder:** `questions: { open: 0 }` is "questions (condition)", `work: { landed: false }` is "work (condition)", `current: {...}` is "current (condition)", and `not: {...}` is "not (…)".
+  - **Agent settings are dropped.** `agent` with only `provider`, `session` or `thread_name` gives no step; beside a `model` they are left out.
+
+  The fields are in `crates/lotar-agent/src/automation/types.rs` (`AutomationConditionGroup`, `AutomationCommentCondition`, `AutomationAgentAction`, `refuse`).
+
+  ## Done when
+
+  - [ ] A rule with `updating: { refuse: <text> }` shows a sentence that says when it applies (before a change or a new ticket is saved) and quotes the text. A rule with `updating` and other events shows a line for each.
+  - [ ] `comment.answer`, `comment.review` and `comment.verified` are each described, also together with `author`.
+  - [ ] `questions.open` (a number and bounds), `work.landed` (true and false), `actor_verified`, `current` and `not` are described by their content, without "(condition)" or "(…)".
+  - [ ] `agent.provider`, `agent.session` and `agent.thread_name` are described, alone and beside `model`, `effort` or `prompt`.
+  - [ ] The rule dialog doesn't change: these rules stay YAML-only, and saving another rule leaves them as they were.
+  - [ ] Unit tests in `view/__tests__/automationRules.spec.ts` cover each case above and fail without the fix.
+  - [ ] The longer sentences don't make the Automations page scroll sideways at 390 px.
+tags:
+- spare
+history:
+- at: 2027-01-02T00:02:59.894171+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2027-01-02T00:03:15.400658+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2581"]}'
+- at: 2027-01-02T00:03:17.552287+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2027-01-02T00:03:17.959114+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

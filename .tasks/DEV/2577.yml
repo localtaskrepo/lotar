@@ -1,11 +1,10 @@
 title: 'Rule dialog at 390px: a long word in the "Try it" result or the manual-run hint makes the dialog scroll sideways'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2027-01-01T22:48:43.522252+00:00
-modified: 2027-01-01T23:39:15.837868+00:00
+modified: 2027-01-02T00:01:41.942253+00:00
 effort: 2.22pt
 relationships:
   depends_on:
@@ -13,6 +12,7 @@ relationships:
   related:
   - DEV-2576
   - DEV-2578
+  - DEV-1523
 comments:
 - date: 2027-01-01T23:35:03.752119+00:00
   author: claude
@@ -104,6 +104,40 @@ comments:
       reason: only text wrapping changes
     next: Merge
   job: job-20270101T233535.345Z-1
+- date: 2027-01-01T23:56:21.461806+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2577` is in `main`.
+
+    - Rebase onto `main` changed nothing (`dec2f3bc17fc`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 16 min on `dec2f3bc17fc`: https://github.com/localtaskrepo/lotar/actions/runs/53217596152
+    - Fast-forwarded `main` to `dec2f3bc17fc`
+    - Amended the pending `.tasks` changes into the merged commit: `9e9c323125a4`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 9e9c32312
+      what: 'DEV-2577 Rule dialog at 390px: a long word in the "Try it" result or the manual-run hint makes the dialog scroll sideways'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53217596152'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53217596152'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53217596152'
+- date: 2027-01-02T00:01:29.907958+00:00
+  author: automation
+  text: DEV-2577 is on main (`@localtaskrepo/lotar` at `9e9c32312`, `step lotar` at `9e9c32312`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 9e9c323125a4e3f903b417de15ed860d1f34f499
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2d1d93e89ea1cba8721028d390d61b5705176793c837fc00ea6b2b2b18a7734b
 - attachment: rule-manual-hint-after-dark-1440.d7e64ca0cb28cdb8ce7b55ea801a9ced.png
@@ -131,6 +165,8 @@ references:
 - attachment: rule-try-result-before-light-1920.59a453efe70377994531a9db2b8c3841.png
 - attachment: rule-try-result-before-light-390.4731f16df6bc99bdc63404c07d50eb0c.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A41351c14f5b7c2ac8ab16836d11d2ca0f7f1858f41524af56315401571832804
+releases:
+- 34
 description: |-
   Found in the review of DEV-2576, which fixed the rule list, the "Run now" preview, the dialog's summary line and the simulator. Two other places in the rule dialog still overflow; both were so before that change.
 
@@ -351,5 +387,44 @@ history:
     new: '@merge'
   - field: tags
     old: ui, automations-page, spare, review-passed
+    new: ui, automations-page, spare
+- at: 2027-01-01T23:56:23.169745+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, automations-page, spare
+    new: ui, automations-page, spare, live-pending
+- at: 2027-01-02T00:01:28.952893+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2027-01-02T00:01:30.369962+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2027-01-02T00:01:31.253107+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, automations-page, spare, live-pending
+    new: ui, automations-page, spare, live-closing
+- at: 2027-01-02T00:01:32.457119+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2027-01-02T00:01:41.564205+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2027-01-02T00:01:41.942253+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, automations-page, spare, live-closing
     new: ui, automations-page, spare
 fix_provider: claude

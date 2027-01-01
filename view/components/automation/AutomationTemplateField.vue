@@ -298,4 +298,14 @@ textarea.template-field__input {
   font-size: var(--text-xs, 0.75rem);
   overflow-wrap: anywhere;
 }
+
+@media (max-width: 640px) {
+  .template-field__control {
+    flex-wrap: wrap;
+  }
+
+  .template-field__input {
+    flex-basis: 100%;
+  }
+}
 </style>

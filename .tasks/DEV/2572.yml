@@ -4,7 +4,7 @@ priority: High
 type: Feature
 reporter: claude
 created: 2027-01-01T21:11:13.619459+00:00
-modified: 2027-01-01T22:55:53.017394+00:00
+modified: 2027-01-02T00:02:58.136492+00:00
 relationships:
   depends_on:
   - DEV-2571
@@ -13,6 +13,7 @@ relationships:
   - DEV-2574
   - DEV-2576
   - DEV-1523
+  - DEV-2582
 comments:
 - date: 2027-01-01T22:16:18.984214+00:00
   author: claude
@@ -381,4 +382,9 @@ history:
   - field: tags
     old: ui, spare, live-closing
     new: ui, spare
+- at: 2027-01-02T00:02:58.136492+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2582"]}'
 fix_provider: claude

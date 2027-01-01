@@ -1,12 +1,61 @@
 title: 'Spare pass (2026-12-29, round 48): repo health and quality for @localtaskrepo/lotar'
-status: InProgress
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2027-01-01T23:51:35.956830+00:00
-modified: 2027-01-01T23:53:02.329606+00:00
+modified: 2027-01-02T00:03:33.477194+00:00
 effort: 1.67pt
+relationships:
+  related:
+  - DEV-123
+  - DEV-1439
+  - DEV-1471
+  - DEV-1473
+  - DEV-2582
+comments:
+- date: 2027-01-02T00:03:14.969256+00:00
+  author: claude
+  text: |-
+    One bug filed. Nothing to commit: this pass changes no code.
+
+    - **DEV-2582** (Bug, Low): on the Automations page, rules that refuse a change show only their name, without a sentence. Conditions on a comment's answer are left out of the sentence. Found by running the page's text code on this repo's 147 rules: 6 show no sentence, 11 miss the answer condition.
+
+    **Security:** no open code scanning or Dependabot alerts, and no advisories from `npm audit` or `cargo deny`.
+
+    **For the monthly dependency pass:** `jscpd`, `jsdom`, `knip`, `oxlint`, `typescript-eslint`, `vue-router`, `vue-tsc` (minor or patch). TypeScript 7 waits in DEV-123. Newer cargo versions were not checked.
+
+    **Left alone**
+    - From `repos.ts`: DEV-1471 and DEV-1473 are past their due dates, and DEV-1439 names a step no ticket tracks.
+    - `LOTAR_AGY_BIN` is read by the code but not documented, as an earlier round noted.
+    - A few small scratch files of this pass stay in the Mac's temp folder (`$TMPDIR`): the harness refused the cleanup command.
+
+    **Read, no bug found:** the gantt drawing code and the new `notify` action with its help text.
+
+    **Not covered:** the UI in a browser, test coverage, real Jira or GitHub sync, agent jobs. `scorecard.ts` and the skills `security`, `major-upgrades`, `doc-drift` and `deslop` were not run; I ran single checks directly.
+
+    Filed: DEV-2582
+  report:
+    checks:
+    - command: node scripts/repos.ts @localtaskrepo/lotar
+      result: failed
+      reason: 2 findings, listed in the comment
+    - command: npm audit
+      result: passed
+    - command: cargo deny check advisories
+      result: passed
+    - command: cargo machete
+      result: passed
+    - command: npm run check:themes
+      result: passed
+    - command: npx knip
+      result: failed
+      reason: 8 unused exported types, known from earlier rounds
+    - command: npm run lint, npm test, npm run smoke
+      result: not_run
+      reason: no code changed
+    next: None here; the planner picks up DEV-2582
+  job: job-20270101T235238.788Z-11
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A73dc32a9b49dbe01675e015ff655ae8f1ff379341643115b514519980150634e
 description: |-
@@ -57,3 +106,17 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A73dc32a9b49dbe01675e015ff655ae8f1ff379341643115b514519980150634e
+- at: 2027-01-02T00:03:15.400492+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-123","DEV-1439","DEV-1471","DEV-1473","DEV-2582"]}'
+- at: 2027-01-02T00:03:33.477194+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude
