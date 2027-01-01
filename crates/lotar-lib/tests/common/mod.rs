@@ -350,6 +350,7 @@ unsafe fn cleanup_owned_scratch() {
         let _ = std::fs::remove_dir_all(scratch.join(AGENT_QUEUE_NAME));
         let _ = std::fs::remove_dir_all(scratch.join(TRUST_DIR_NAME));
         let _ = std::fs::remove_dir_all(scratch.join(TASK_INDEX_NAME));
+        let _ = std::fs::remove_dir_all(scratch.join(PUSH_STATE_NAME));
         let _ = std::fs::remove_dir(scratch);
         if let Some(base) = scratch.parent() {
             let _ = std::fs::remove_dir(base); // only succeeds once no other process uses it
@@ -361,6 +362,7 @@ const AUTOMATION_STATE_NAME: &str = "automation-state";
 const AGENT_QUEUE_NAME: &str = "agent-queue";
 const TRUST_DIR_NAME: &str = "trust";
 const TASK_INDEX_NAME: &str = "task-index";
+const PUSH_STATE_NAME: &str = "push";
 
 /// Remove shared LOTAR environment variables and ignore home config for deterministic tests.
 ///
@@ -424,6 +426,13 @@ pub fn reset_lotar_test_environment() {
     let _guard = env_mutex::lock_var("LOTAR_TASK_INDEX_DIR");
     unsafe {
         std::env::set_var("LOTAR_TASK_INDEX_DIR", index_dir);
+    }
+    // Push devices and the server's push key (DEV-2515) likewise; push tests
+    // set their own folder.
+    let push_dir = OWNED_SCRATCH.get().cloned().unwrap_or_else(std::env::temp_dir).join(PUSH_STATE_NAME);
+    let _guard = env_mutex::lock_var("LOTAR_PUSH_STATE_DIR");
+    unsafe {
+        std::env::set_var("LOTAR_PUSH_STATE_DIR", push_dir);
     }
     // Trust records likewise: a test that clears LOTAR_TRUST_ALL and saves
     // automation rules trusts its fixture, and the home folder's trust file

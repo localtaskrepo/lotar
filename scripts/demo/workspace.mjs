@@ -41,6 +41,7 @@ export function demoEnvironment(dir, inherited = process.env) {
         HARNESSMUX_HOME: path.join(state, 'harnessmux'),
         LOTAR_AGENT_QUEUE_DIR: path.join(state, 'queue'),
         LOTAR_AUTOMATION_STATE_DIR: path.join(state, 'automation'),
+        LOTAR_PUSH_STATE_DIR: path.join(state, 'push'),
         LOTAR_TASK_INDEX_DIR: path.join(state, 'task-index'),
         // The demo's agent profile and automation rules are its own.
         LOTAR_TRUST_ALL: '1',

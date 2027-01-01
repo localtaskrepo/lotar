@@ -104,6 +104,7 @@ pub(super) fn content_type_for(path: &str) -> &'static str {
         "css" => "text/css",
         "js" => "application/javascript",
         "svg" => "image/svg+xml",
+        "webmanifest" => "application/manifest+json",
         _ => "application/octet-stream",
     }
 }

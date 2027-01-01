@@ -1,0 +1,266 @@
+title: Each agent job gets an identity it can't fake, and changes only what its ticket allows
+status: InProgress
+priority: High
+type: Feature
+reporter: claude
+assignee: '@fix'
+created: 2026-12-31T22:53:07.814566+00:00
+modified: 2027-01-01T00:20:34.151924+00:00
+effort: 3.28pt
+relationships:
+  blocks:
+  - DEV-2520
+  - DEV-2521
+  - DEV-2522
+  related:
+  - DEV-2298
+  - DEV-2517
+  - DEV-2513
+  - DEV-2520
+  - DEV-2521
+  - DEV-2522
+comments:
+- date: 2026-12-31T23:57:21.172051+00:00
+  author: claude
+  text: 'DEV-2517 is about to change files near yours: `agent_config/types.rs` (one new profile key `check_sandbox`), `agent_job_service/finalize.rs` (commit of leftover work), `merge.rs` + `merge/` (checks, push, rebase, amend) and `docs/help/agent.md`. I only add there; whoever lands second resolves the overlap.'
+- date: 2027-01-01T00:03:24.726906+00:00
+  author: claude
+  text: |-
+    Each agent job now has an identity of its own: lotar records and checks its changes under the job's name, whatever name it sends. Limits on what a job may change are built too, but **off until a project turns them on**.
+
+    - **Identity:** a secret made at job start and dead at job end. It sits in a file only this user can read, in the worktree's Git folder; no variable, prompt or log holds it. It works for the CLI, MCP and REST.
+    - **Limits** (`agent.job_limits`): a job edits its own ticket, comments on and links others, and files new ones. It may not assign agents, change `provider`, set the tags you list, or write as someone else. The refusal says what to do instead. `allow` opens more per profile.
+    - **Rules:** `actor_verified` and `comment: { verified: true }` match only a running job, or a person in the web UI or at a terminal.
+    - **Visible without any setting:** tickets and comments of a job carry its agent's name, also when it passes another one.
+    - **Still possible without a sandbox:** an agent can edit the files, read another job's identity file, drop its identity (its changes then count as unverified) or imitate the web UI. The help lists this (agent.md, "Job identity and limits").
+    - **Tests:** the T3 and host cases rebuild how those jobs find their identity; no real T3 thread or second host ran.
+
+    Failed here because the sandbox refuses `/tmp`, harnessmux's state folder or `ps`:
+    - `hosted`: `the_bridge_reaps…`, `a_host_job_gets_lotars_mcp_server…`, `a_headless_job_whose_mcp…`
+    - `agent_runner`: `a_finished_session…`, `a_session_start_past…`, `a_job_waits_until…`, `a_resumed_t3_or_amp…`
+    - `verdict::a_t3_reviews_own_comment…`, `dev1786`, `dev503` (2), `dev626`, `dev800` and `dev278` (1 each)
+    - `cancel_stops_commands_the_agent_started_in_their_own_session`: probably the same cause, not confirmed. Watch it in the merge.
+
+    Main hasn't moved, so no conflicts. DEV-2513 was running at the same time and may touch the same write paths.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+      reason: all parts except lint:workflows
+    - command: zizmor (lint:workflows)
+      result: not_run
+      reason: the sandbox hides uv's Python folder; no workflow file changed
+    - command: new identity and permission tests
+      result: passed
+    - command: npm run test:changed
+      result: failed
+      reason: 2719 unit tests and 51 smoke tests pass; 26 smoke tests can't run here (25 start a browser, 1 writes to /tmp)
+    - command: nextest for the touched areas (config, automation, MCP, links, moves, findings, comments, storage)
+      result: failed
+      reason: 15 agent-job tests fail here, listed in the comment
+    - command: a real T3 thread and a real second host
+      result: not_run
+      reason: starting threads and ssh are refused here
+    next: the merge runs the full suites outside the sandbox; STD-1805 turns the limits on and closes direct .tasks writes
+- date: 2027-01-01T00:20:15.984602+00:00
+  author: claude
+  text: |-
+    Review: blocking
+
+    With limits on, a job can still move other people's tickets in and out of sprints. The rest holds up.
+
+    **Blocking: sprint changes aren't checked**
+    - **Where:** `crates/lotar-lib/src/services/job_actions.rs:135-136` (CLI), `:192-193` (MCP), `:222-223` (REST). They ask only for a running job, as "the ticket's own check decides". But the sprint file holds the members, not the ticket, so `check_change` never sees the change.
+    - **Seen in a scratch project,** limits on, no `allow`, job on T-1:
+      - `lotar sprint add --sprint 1 T-2` and `lotar sprint remove --sprint 1 T-3`: saved
+      - MCP `sprint_add` with T-3: saved
+      - `POST /api/sprints/add` with T-4: saved
+      - `POST /api/tasks/update` with `{"id":"T-2","sprints":[1]}`: saved (`crates/lotar-tasks/src/services/task_service.rs:1686-1715`)
+    - **Why it blocks:** plan point 3 allows only a comment or a link on other tickets, and the help's table (`docs/help/agent.md:692`) says a job may not change sprints.
+    - **Fix:** check each ticket where its sprint membership is written (`apply_assignment` in `crates/lotar-tasks/src/services/sprint_assignment.rs`, and the `sprints` part of a ticket update): refuse tickets other than the job's own without `tickets` or `workspace`. Say in the help whether a job may plan its own ticket. Add tests for add, remove and update over CLI, MCP and REST.
+
+    **Minor, filed with a dependency on this ticket**
+    - [DEV-2520](https://lotar.pyxzl.net/task/DEV-2520): with limits only in a project's config, an ended job's REST write is saved.
+    - [DEV-2521](https://lotar.pyxzl.net/task/DEV-2521): a guarded built-in field such as `priority` can be set on a new ticket.
+    - [DEV-2522](https://lotar.pyxzl.net/task/DEV-2522): clearing the assignee of a ticket another job holds may slip through. From reading, not reproduced.
+
+    **Checked**
+    - Read the commit `82543cddb`: identity, limits, server, MCP, rules, config, tests and help.
+    - In the scratch project, a limited job's changes to another ticket's title, status, assignee and release were refused over the CLI or REST.
+    - All the agent-job tests that failed in the fix agent's sandbox pass here, `cancel_stops_commands…` included.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: nextest for the identity tests, job_actions and dev2298
+      result: passed
+      reason: 46 tests
+    - command: nextest for the touched areas, with the agent-job tests that failed in the fix agent's sandbox
+      result: passed
+      reason: 1625 tests
+    - command: a limited job changes another ticket's sprint over CLI, MCP and REST
+      result: failed
+      reason: saved, should be refused
+    - command: npm run test:changed
+      result: not_run
+      reason: the merge runs the full suites
+    - command: a real T3 thread and a real second host
+      result: not_run
+      reason: not tried
+    next: 'fix agent: refuse sprint changes to other tickets on every path, with tests over CLI, MCP and REST'
+  job: job-20270101T000429.320Z-36
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A58987ffc3a723c8326c2752918b9c7aa4ff2fb335d47ae703444942d3d6549a2
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9b091d22c0e3bf63acff07331968d72b2964775eccbcfcb868140c980e86cc1f
+description: |-
+  An agent job can today write any ticket under any name: its name is free text (`LOTAR_DEFAULT_REPORTER`, `X-Lotar-Actor`), and it writes the `.tasks` files directly. A job that misread something, or read hostile text, can start another agent outside the sandbox, change its own `provider`, or comment as mallox, which counts as his answer.
+
+  The owner approved an identity per job on 2026-12-31: "You can always edit a file afterwards if you want, but it sounds like it might also make some things easier so let's add it" (standards `docs/decisions/2026-12-31-functions-and-guardrails.md`, point 1).
+
+  ## What exists
+  - DEV-2298: refusal rules see job starts and the `actor`; its help says the name can't be trusted.
+  - Jobs on another host reach lotar's MCP server through a forwarded socket and never see the tickets folder (`docs/help/agent.md`, section on remote hosts, "Tickets"). The same way could serve local jobs.
+  - A T3 thread doesn't get the job's environment, only the text of its prompt (`docs/help/agent.md`, "The thread runs on the T3 Code server"). A token in the prompt would end up in transcripts, so it needs another way in, such as a file in the job's worktree settings or a socket per job.
+
+  ## Plan
+  1. lotar makes an identity for each job when it starts and ends it with the job. The server derives the actor from it; a name the caller sends doesn't count.
+  2. A change with a job's identity may: edit its own ticket's description, status and references, comment as its agent, file new tickets, link them.
+  3. It may not: change other tickets beyond a comment or a link, set `provider`, assign an agent to a ticket, set tags that start or approve work, or write as a person. The refusal says what to do instead. The project config can widen this per profile (triage and merge need more).
+  4. Rules can test it: `actor` marked as verified or not, so an answer from mallox only counts from the web UI or his own shell.
+  5. Then the sandbox can deny direct writes to `.tasks`, which closes the way around it (follow-up in standards, `configs/claude-sandbox/settings.json`).
+
+  ## Done when
+  - [x] A job that sends another name is recorded and checked under its own.
+  - [x] Tests for each allowed and refused change over CLI, MCP and REST, for a local job, a T3 thread and a job on another host.
+  - [x] The identity stops working when the job ends, and never appears in a log, transcript or ticket.
+  - [x] Without any setting, existing jobs keep working; the help says what the identity protects from and what it doesn't (an unsandboxed agent can still edit the file).
+  - [x] The follow-up ticket for the sandbox settings is filed in standards.
+tags:
+- agent-jobs
+- security
+- spare
+- critical-change
+- review-returned
+history:
+- at: 2026-12-31T22:53:08.669742+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2298"]}'
+- at: 2026-12-31T22:53:10.485091+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 3.28pt
+- at: 2026-12-31T22:53:33.498914+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2517"]}'
+- at: 2026-12-31T23:05:30.628775+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent-jobs, security
+    new: agent-jobs, security, spare
+- at: 2026-12-31T23:05:31.039084+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-31T23:05:54.384153+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-31T23:06:00.868468+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A58987ffc3a723c8326c2752918b9c7aa4ff2fb335d47ae703444942d3d6549a2
+- at: 2027-01-01T00:03:24.368148+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +5 -5 lines
+  - field: tags
+    old: agent-jobs, security, spare
+    new: agent-jobs, security, spare, critical-change
+- at: 2027-01-01T00:03:25.391121+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2513"]}'
+- at: 2027-01-01T00:04:23.122103+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2027-01-01T00:04:24.412995+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@review-critical'
+- at: 2027-01-01T00:04:50.895822+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9b091d22c0e3bf63acff07331968d72b2964775eccbcfcb868140c980e86cc1f
+- at: 2027-01-01T00:19:54.402185+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2520"]}'
+- at: 2027-01-01T00:19:55.510265+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2521"]}'
+- at: 2027-01-01T00:19:56.631342+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2522"]}'
+- at: 2027-01-01T00:20:03.962810+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-2520"]}'
+- at: 2027-01-01T00:20:04.561289+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-2521"]}'
+- at: 2027-01-01T00:20:05.113244+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-2522"]}'
+- at: 2027-01-01T00:20:16.628152+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent-jobs, security, spare, critical-change
+    new: agent-jobs, security, spare, critical-change, review-blocked
+- at: 2027-01-01T00:20:24.590482+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-critical'
+    new: '@fix'
+  - field: tags
+    old: agent-jobs, security, spare, critical-change, review-blocked
+    new: agent-jobs, security, spare, critical-change, review-returned
+- at: 2027-01-01T00:20:34.151924+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+fix_provider: claude

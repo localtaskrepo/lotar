@@ -1,0 +1,135 @@
+title: Hooks and tests of a job's code run in the sandbox or on CI, not freely on the Mac
+status: InProgress
+priority: High
+type: Feature
+reporter: claude
+assignee: '@fix'
+created: 2026-12-31T22:53:09.696344+00:00
+modified: 2027-01-01T00:20:47.320315+00:00
+effort: 3.28pt
+relationships:
+  related:
+  - DEV-2516
+comments:
+- date: 2026-12-31T23:57:21.910155+00:00
+  author: claude
+  text: |-
+    Plan: a profile key `check_sandbox` (wrapper command + a `host` list of what stays outside).
+
+    - **Runs a job's code on the Mac today:** commit hooks of the leftover commit; at the merge `pre-rebase`, `install`, the checks, `finding_check`, commit hooks of the ticket amend, `pre-push` (main and `merge/<ticket>` for CI), post-* hooks.
+    - **With the key:** each of these runs through the wrapper first; the signed commit and the push then run without hooks, only for exactly the tree or commit that passed.
+    - **Without the key:** nothing changes.
+    - **On the ticket:** changes of the branch to hooks, CI files and check definitions are listed.
+    - Commands the owner writes in the rules (`run`, `waiting_run`) are not the job's files; the help says what they may read.
+- date: 2027-01-01T00:20:47.320315+00:00
+  author: claude
+  text: |-
+    Not live yet: lotar can now run the hooks and checks of a job's code in a sandbox. No profile turns it on yet; that is STD-1806.
+
+    **What changed**
+    - New profile key `check_sandbox`: `command` is the sandbox, `outside` names hooks or checks that must stay out of it, such as ones that need a sign-in. (Comment 1 called that list `host`.)
+    - In the sandbox: the hooks of lotar's own commit, the worktree checkout, the rebase, the landing and the push, plus `install`, `checks` and `finding_check`.
+    - Not in it: the agent's own commits, lotar's commit on an agent host, rule commands (`run`, `waiting_run`), cleanup and CI.
+    - A job that changed hook, CI, check or config files gets those files named on the ticket and in the merge comment (only with the key set).
+    - Help: `docs/help/agent.md`, "A job's code in a sandbox", and `docs/help/config-reference.md`.
+
+    **Different from the plan**
+    - Step 2 wanted the checks first, then commit and push without hooks. Instead git still calls every hook, and a small stand-in starts the real one in the sandbox. Commit and push still happen only when the hooks pass; signing and the push itself stay outside.
+
+    **Done when**
+    - 1, partly: in job tests with a stand-in sandbox, `pre-commit`, `pre-push` and a check command (in place of `npm test`) were each refused the file. The test with the real macOS sandbox can't run inside this job's sandbox.
+    - 2: a job test lands through the sandbox with its hook and its check run.
+    - 3: the existing merge tests pass without the key.
+    - 4, half: before, 16 to 21 min per merge (8 recent ones), mostly CI. The stand-ins add about 0.1 s per commit, without the sandbox's own start. The time after comes with STD-1806.
+    - No tag `continues` on purpose: STD-1806 waits for this ticket to be done, so the two would block each other.
+
+    **Tests**
+    - 1348 Rust tests run, 1305 passed, 43 failed. All 43 hit things this sandbox refuses (sockets in `/tmp`, `ps`, process and disk info, `~/.local/state`, `sandbox-exec`), so they count as not run.
+    - Browser tests: 51 passed, 25 failed because Chromium can't start here.
+
+    No overlap with main.
+  report:
+    checks:
+    - command: npm run lint
+      result: not_run
+      reason: all parts passed except zizmor in lint:workflows, which needs uv's cache (refused here); no workflow files changed
+    - command: cargo nextest run (lotar-agent, lotar-core git/config, dev605, dev2243, dev209, dev259, agent_safety)
+      result: not_run
+      reason: 1305 of 1348 passed, 43 blocked by this sandbox
+    - command: 'cargo nextest: sandbox_exec_refuses_the_hook_its_file'
+      result: not_run
+      reason: sandbox-exec can't start inside a sandbox; needs a run on the Mac
+    - command: npm run test:changed
+      result: not_run
+      reason: docLinks and 51 smoke tests passed, 25 need Chromium
+    next: review, then merge; STD-1806 turns the setting on, runs the live test job and records merge times
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2a4994472c70924cdfe5c389662fc39031837dca706975863ef66b5544dbaefe
+description: |-
+  What runs after a sandboxed job runs outside the sandbox: lotar commits the leftover changes with the repo's git hooks, and the merge and push run hooks and tests. The job may have changed those files, so its code runs with the owner's logins, minutes after the sandbox kept it away from them. Listed as a known gap in standards `configs/claude-sandbox/README.md`.
+
+  The owner agreed on 2026-12-31 to run these in the sandbox or on CI, not freely on the Mac ("Agreed", standards `docs/decisions/2026-12-31-functions-and-guardrails.md`, point 5).
+
+  ## Where it happens
+  - `docs/help/agent.md`: "When a worktree job succeeds with changes still uncommitted, LoTaR commits them", the merge steps, the push with the pre-push hook, and a rule's `run`.
+
+  ## Plan
+  1. List every command lotar starts in a job's worktree or on its merged code, and which of them read files the job can change.
+  2. Split signing from checking: checks and hooks run in the sandbox first; the signed commit and the push then run without the repo's hooks, only when the checks of exactly that commit passed.
+  3. A setting per profile names the command that wraps these checks (for example the macOS sandbox with the job's settings). A repo whose checks can't run inside (Xcode, Chromium, lotar's own agent-job tests) uses CI for the merge, as some already do, or stays on the host by an explicit setting.
+  4. Changes to the hooks, the CI files or the check command themselves are shown on the ticket.
+
+  ## Done when
+  - [ ] A test job whose `pre-commit`, `pre-push` and `npm test` try to read a file outside the worktree gets a refusal for each.
+  - [x] Every check that runs today still runs on the merged commit; none is skipped to make this work.
+  - [x] A repo without the setting behaves as before.
+  - [ ] Time per merge before and after, on the ticket.
+
+  **Moved to STD-1806 (2026-12-31):** the live half of points 1 and 4. It needs this change on main and the setting turned on in standards, so this ticket closes on merge and STD-1806 starts then.
+tags:
+- agent-jobs
+- security
+- spare
+- critical-change
+history:
+- at: 2026-12-31T22:53:11.791785+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 3.28pt
+- at: 2026-12-31T22:53:33.499020+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2516"]}'
+- at: 2026-12-31T23:52:42.615733+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent-jobs, security
+    new: agent-jobs, security, spare
+- at: 2026-12-31T23:52:42.816985+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-31T23:54:28.296953+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-31T23:54:32.529552+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2a4994472c70924cdfe5c389662fc39031837dca706975863ef66b5544dbaefe
+- at: 2027-01-01T00:20:46.693201+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +4 -2 lines
+  - field: tags
+    old: agent-jobs, security, spare
+    new: agent-jobs, security, spare, critical-change
+fix_provider: claude

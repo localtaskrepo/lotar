@@ -4,11 +4,11 @@ priority: High
 type: Bug
 reporter: triage
 created: 2026-12-17T08:02:30.974353+00:00
-modified: 2026-12-30T23:55:39.004798+00:00
-due_date: 2026-12-31T23:55:37.487+00:00
+modified: 2027-01-01T00:06:18.395022+00:00
 relationships:
   depends_on:
   - local:LOCA-1699
+  - DEV-2441
   blocks:
   - DEV-1386
   - DEV-1387
@@ -135,6 +135,7 @@ relationships:
   - DEV-2440
   - DEV-2441
   - DEV-2442
+  - DEV-1523
 comments:
 - date: 2026-12-17T08:19:23.018977+00:00
   author: claude
@@ -1039,6 +1040,47 @@ comments:
 - date: 2026-12-30T23:55:39.004798+00:00
   author: automation
   text: 'Waits until 2026-12-31T23:55:37.487Z: delivered, and an open after-install check needs that time first. Then @fix runs the open checks. Revisions: `@localtaskrepo/lotar` at `b905efcaf`.'
+- date: 2026-12-31T23:56:33.018673+00:00
+  author: automation
+  text: 'Live step incomplete. Run the remaining after-install checks in the ticket and confirm their results Revisions: `@localtaskrepo/lotar` at `b905efcaf`, `step lotar` at `f0c2b4a7b`.'
+- date: 2026-12-31T23:56:34.769824+00:00
+  author: automation
+  text: 'Live failure handed to @fix: a new failure (owner 2026-12-19, STD-1179). The live check delivers again once its fix is merged or it is back in the queue.'
+- date: 2027-01-01T00:05:27.256229+00:00
+  author: claude
+  text: |-
+    **Memory is now 133 MB, far under the 400 MB goal, but the 24-hour reading has to wait for the v0.18.0 release (DEV-1523). No code changed.**
+
+    - **Why the live step failed:** the boxes were still open after the 24-hour wait. New next builds restart the server, often hourly, so the process was only 1 h 7 min old. The longest run since Dec 30 was about 4 hours.
+    - **Reading now:** PID `50398`, `0.18.0-next.129`, up 1 h 11 min: `footprint` 133 MB, peak 308 MB; `heap -s` 111 MB live. The build holds this ticket's `b905efcaf` and DEV-2441's `a2da12e01`. Earlier readings: 349 MB after 1 h 53 min on `next.111`, 647 MB after 1 h 13 min on Dec 29.
+    - **Idle CPU is not proven:** 51 CPU-seconds in 3 minutes (28% of a core), but with connections open and agent jobs running, so this says nothing about idle.
+    - **What it waits for:** DEV-1523 pins one build for 24 hours, starting Jan 2 at the earliest. I asked there for both readings before the pin is lifted.
+    - All three after-release boxes stay open.
+  report:
+    checks:
+    - command: footprint 50398 after 1 h 11 min
+      result: passed
+      reason: 133 MB, peak 308 MB
+    - command: footprint under 400 MB after 24 h on the standards listener
+      result: not_run
+      reason: the server restarts for each new next build
+    - command: idle CPU under 5% over a request-free hour
+      result: not_run
+      reason: the server had requests and agent jobs
+    - command: lint and tests
+      result: not_run
+      reason: no code changed
+    next: 'After DEV-1523''s 24-hour soak: take its footprint and idle CPU readings, record them on DEV-1386, tick the boxes'
+  job: job-20261231T235702.346Z-9
+- date: 2027-01-01T00:05:59.207650+00:00
+  author: claude
+  text: |-
+    **Correction: this ticket now depends on DEV-2441, not directly on DEV-1523.**
+
+    - While this Mac runs a next build, `scripts/live.ts` and `repos.ts` skip release tickets as prerequisites (`lotarRelease`, `liveDeliveries`). The link to DEV-1523 would have brought this ticket back at once.
+    - DEV-2441 waits for DEV-1523 and needs the same 24-hour footprint reading, so this ticket continues once that reading is in.
+    - The request on DEV-1523 (comment 11) stands: record footprint and idle CPU here before the pin is lifted.
+  job: job-20261231T235702.346Z-9
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa18385e26cb92cf1dc8d54839313082fae77a3753899c9a70762bbb186bedc7b
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A966d8aa0828cd72a7c4ccda39361aeea3892a4dc5ffb6208ac245f3e09446871
@@ -1053,6 +1095,7 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A59ab5e33b96ea84ca1b37a048ebbc8eeb027b9bef3a06ffeed2f6c9447fdc431
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A288da8ab9e9ab8f397a316c07e36d5328b0e3dde2accf8983a7d25c34779c797
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A51bf7fe7e42afb5de3fd82bb2852b2c0e28358372dbdc1cbab83e2ad44f1e731
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa0b7adc4cc6c7039cd2ab01a4c6be831377128165bdae6c456a743b74b684dbe
 releases:
 - 21
 description: |-
@@ -1073,7 +1116,6 @@ tags:
 - backend
 - live-pending
 - continues
-- waits
 custom_fields:
   finding: live:DEV-1386-v0.16.19
   provider: claudeAgent
@@ -2294,4 +2336,56 @@ history:
   - field: tags
     old: health, backend, live-pending, continues
     new: health, backend, live-pending, continues, waits
+- at: 2026-12-31T23:56:34.200512+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, backend, live-pending, continues, waits
+    new: health, backend, live-pending, continues
+- at: 2026-12-31T23:56:37.258951+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: assignee
+    new: '@fix'
+- at: 2027-01-01T00:00:36.468847+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa0b7adc4cc6c7039cd2ab01a4c6be831377128165bdae6c456a743b74b684dbe
+- at: 2027-01-01T00:05:25.861675+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1523"]}'
+- at: 2027-01-01T00:05:32.213243+00:00
+  actor: claude
+  changes:
+  - field: due_date
+    old: 2026-12-31T23:55:37.487+00:00
+- at: 2027-01-01T00:05:56.690871+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-2441"]}'
+- at: 2027-01-01T00:05:58.683127+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: 'removed: {"depends_on":["DEV-1523"]}'
+- at: 2027-01-01T00:05:59.774576+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2027-01-01T00:06:18.395022+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
+  - field: assignee
+    old: '@fix'
 fix_provider: claude

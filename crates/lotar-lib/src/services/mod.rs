@@ -11,6 +11,7 @@ pub mod git_history;
 pub mod insights;
 pub mod instance_writes;
 pub mod project_service;
+pub mod push;
 pub mod repo_file_service;
 pub mod scan_anchor_service;
 pub mod scan_service;

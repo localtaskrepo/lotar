@@ -165,6 +165,7 @@ pub fn serve_listeners(api_server: &api_server::ApiServer, listeners: Vec<TcpLis
         map.insert(port, false);
     }
 
+    start_push_notifier(config.hub.clone());
     // Best-effort: start a filesystem watcher thread to emit SSE events on changes under .tasks
     start_tasks_watchers(config.hub.as_ref());
 
@@ -422,6 +423,7 @@ mod tests {
     #[test]
     fn embedded_branding_binaries_have_concrete_mime_types() {
         assert_eq!(content_type_for("assets/favicon-B3xkQ9.ico"), "image/x-icon");
+        assert_eq!(content_type_for("manifest.webmanifest"), "application/manifest+json");
         assert_eq!(content_type_for("assets/lotar-logo.webp"), "image/webp");
         assert_eq!(content_type_for("assets/branding/favicon.ico"), "image/x-icon");
     }

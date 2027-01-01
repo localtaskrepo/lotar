@@ -9,6 +9,7 @@ import TasksList from './pages/TasksList.vue'
 import './styles.css'
 import './themes.css'
 import { installStaleChunkReload } from './utils/chunkLoad'
+import { followNotifications } from './utils/notifications'
 import { getStartupRedirectPath, storeLastVisitedStartupRoute } from './utils/preferences'
 import { initializeThemeFromStorage } from './utils/theme'
 
@@ -64,4 +65,5 @@ router.afterEach((to) => {
     storeLastVisitedStartupRoute(to.path)
 })
 
+followNotifications(router)
 void startFeatures(router).then(() => createApp(App).use(router).mount('#app'))

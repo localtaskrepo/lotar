@@ -29,6 +29,12 @@ pub fn automation() -> Option<PathBuf> {
     }
 }
 
+/// The folder of the notifications' state (DEV-2515): `LOTAR_PUSH_STATE_DIR`, else the user's data folder's `lotar`.
+/// Not the cache folder: losing the key or a subscription ends a device's notifications without a sign.
+pub fn push() -> Option<PathBuf> {
+    agent_env::path(agent_env::PUSH_STATE_DIR).or_else(|| Some(dirs::data_dir()?.join("lotar")))
+}
+
 /// The machine's line of runs waiting for the check lock on `port`: a folder
 /// every process sees, also `scripts/check-lock.mjs`.
 pub fn check_lock_line(port: u16) -> PathBuf {

@@ -75,6 +75,10 @@ import type {
     ProjectDTO,
     ProjectListResponse,
     ProjectStatsDTO,
+    PushDevice,
+    PushEndpointRequest,
+    PushKey,
+    PushSubscribeRequest,
     ReferenceSnippet,
     RelationshipGraphRequest,
     RelationshipGraphResponse,
@@ -555,6 +559,22 @@ export const api = {
     /** The `waiting_for_you` SSE event's count and statuses, without the stream (DEV-1487). */
     waitingForYou(): Promise<WaitingForYouEvent> {
         return get('/api/waiting-for-you')
+    },
+    /** Notifications of this browser (DEV-2515): the key it subscribes with, and whether the server notifies it. */
+    pushKey(): Promise<PushKey> {
+        return post('/api/push/key', {})
+    },
+    pushDevice(endpoint: string): Promise<PushDevice> {
+        return get('/api/push/device', { endpoint })
+    },
+    pushSubscribe(payload: PushSubscribeRequest): Promise<PushDevice> {
+        return post('/api/push/subscribe', payload)
+    },
+    pushUnsubscribe(payload: PushEndpointRequest): Promise<PushDevice> {
+        return post('/api/push/unsubscribe', payload)
+    },
+    pushTest(payload: PushEndpointRequest): Promise<PushDevice> {
+        return post('/api/push/test', payload)
     },
     /** Each provider window's newest usage reading, as `lotar usage` lists it (DEV-1475). */
     providerUsage(): Promise<ProviderUsageResponse> {

@@ -46,6 +46,19 @@ pub(super) fn start_tasks_watchers(hub: Option<&Arc<crate::routes::hub::Hub>>) {
     }
 }
 
+/// Notifies the devices that ask for it when a ticket starts waiting for the server's user (DEV-2515).
+pub(super) fn start_push_notifier(hub: Option<Arc<crate::routes::hub::Hub>>) {
+    let Some(tasks_dir) = hub.as_ref().map(|hub| hub.primary().to_path_buf()).or_else(resolve_server_tasks_dir) else {
+        return;
+    };
+    let folder = tasks_dir.clone();
+    crate::services::push::start(&tasks_dir, move || match &hub {
+        // While two folders hold one prefix, no ticket can name its folder.
+        Some(hub) => hub.conflict().is_none().then(|| hub.tickets_waiting_for_you()),
+        None => Some(crate::services::status_feed::tickets_waiting_for_you([folder.as_path()], |_, _| true)),
+    });
+}
+
 fn start_tasks_watcher(tasks_dir: PathBuf, settled: Arc<WatcherSettled>, hub: Option<Arc<crate::routes::hub::Hub>>, external: bool) {
     // Spawn a detached thread that owns the watcher
     std::thread::spawn(move || {

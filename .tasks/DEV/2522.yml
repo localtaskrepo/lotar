@@ -1,0 +1,35 @@
+title: Job limits may miss a cleared assignee while another job holds the ticket
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2027-01-01T00:19:56.246967+00:00
+modified: 2027-01-01T00:20:05.113517+00:00
+effort: 2.22pt
+relationships:
+  depends_on:
+  - DEV-2516
+  related:
+  - DEV-2516
+description: |-
+  Found in the review of DEV-2516 (commit `82543cddb`) by reading; not reproduced, as two jobs wouldn't run at the same time in the scratch project.
+
+  - **What should happen:** under `agent.job_limits` a job can't clear the assignee of another ticket. Without a running job on that ticket this is refused (run over CLI and REST).
+  - **Suspected gap:** while another job holds the ticket, the change is held and saved later by lotar itself, without limits. `crates/lotar-tasks/src/services/task_service.rs:1673` drops an empty assignee before `check_status_and_assignee`, so the check sees no change, and `hold_for_lease` (line 1801) then records the clearing.
+
+  ## Done when
+  - [ ] A test clears the assignee of a ticket that another running job holds, as a limited job. If it is saved, the clearing is checked like any other assignee; if not, close this with the reason.
+tags:
+- agent-jobs
+- security
+history:
+- at: 2027-01-01T00:19:57.562794+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2027-01-01T00:20:05.113517+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-2516"]}'

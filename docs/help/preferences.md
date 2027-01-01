@@ -5,7 +5,7 @@ Personalize the LoTaR web experience and reset per-browser state without touchin
 
 ## Access
 
-Open the Preferences view from the main navigation (top-right menu). All settings live in the browser (`localStorage` or `sessionStorage`) and apply only to the current machine and browser profile—`view/pages/Preferences.vue` never touches your repo files.
+Open the Preferences view from the main navigation (top-right menu). All settings except [notifications](#notifications) live in the browser (`localStorage` or `sessionStorage`) and apply only to the current machine and browser profile—`view/pages/Preferences.vue` never touches your repo files.
 
 ## Appearance
 
@@ -55,6 +55,18 @@ On screens up to 640 pixels wide, such as phones, **Boards and Tasks layout** pi
 Tasks open in the **side panel** on the right, or in the **large view**, a centered window that uses most of the screen. When the large view is at least 900 pixels wide it splits into two columns: the title as an editable heading, the description, attachments, comments and other activity on the left, and the labelled properties (project, type, status, priority), ownership, due date, effort, tags, sprints and custom fields on the right. The right column stays in view and scrolls on its own while you read a long thread. Narrower windows keep the large view in one column, laid out like the side panel. **Open existing tasks in** and **Open new tasks in** pick the view each opens in (both default to Side panel); they are stored as `lotar.preferences.taskPanel.viewExisting` and `lotar.preferences.taskPanel.viewNew`. The button next to Close in the panel header, or **Switch to large view** / **Switch to side panel** in the command palette, switches views for the panel you have open, including when you move on to another task from it, and the next panel opens in the preferred view again. On phones both views fill the screen, so the button is hidden.
 
 The same card has the attachment and link options: show attachments, show link references next to them, and detect links in the title and description.
+
+## Notifications
+
+**Turn on notifications** makes the server notify this device when a ticket starts waiting for you: it gets a status listed in its project's [`issue.waiting_states`](./config.md#waiting-states) and is assigned to the server's user (`@me`), or was in such a status and is now assigned to you. Tickets that wait already are not announced, and other changes send nothing. More than three at once come as one notification that opens the board of everything waiting for you. Tapping a notification opens its ticket.
+
+- Each device and browser has its own switch: turn them on where you want them. **Send a test** sends one to this device, **Turn off** stops them here.
+- They arrive while LoTaR is closed, as long as the server runs; what started waiting while the server was off is announced when it starts.
+- Browsers offer notifications only over `https` or on `localhost`. A page opened over plain `http` from another machine says so.
+- On an iPhone or iPad, first add LoTaR to the Home Screen (Share, then Add to Home Screen) and turn them on in the app opened from there.
+- Blocked them once? Allow notifications in the browser's settings for the site, then come back to this card.
+
+How the server sends them and what it keeps: [Notifications](./serve.md#notifications).
 
 ## Startup Destination
 

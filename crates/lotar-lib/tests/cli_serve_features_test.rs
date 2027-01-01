@@ -27,7 +27,7 @@ const OUTPUT_CAPTURE_TIMEOUT: Duration = Duration::from_secs(15);
 // Per-read wait for a response. Generous so a loaded machine (full suite,
 // other worktrees' runs) still gets its answer (DEV-624); a real hang still
 // fails the test instead of stalling the run.
-const RESPONSE_TIMEOUT: Duration = Duration::from_secs(15);
+pub(super) const RESPONSE_TIMEOUT: Duration = Duration::from_secs(15);
 
 pub(super) struct ServeChild {
     child: Option<Child>,
@@ -40,7 +40,7 @@ pub(super) struct ServeChild {
 }
 
 /// Outcome of starting a serve child that may legitimately fail to start.
-enum ServeStart {
+pub(super) enum ServeStart {
     Ready(ServeChild),
     Failed { status: std::process::ExitStatus, stdout: String, stderr: String },
 }
@@ -61,7 +61,7 @@ fn try_spawn_serve(cwd: &std::path::Path, extra_args: &[&str]) -> ServeStart {
     try_spawn_serve_with(cwd, extra_args, |_| {})
 }
 
-fn try_spawn_serve_with(cwd: &std::path::Path, extra_args: &[&str], configure: impl FnOnce(&mut Command)) -> ServeStart {
+pub(super) fn try_spawn_serve_with(cwd: &std::path::Path, extra_args: &[&str], configure: impl FnOnce(&mut Command)) -> ServeStart {
     let mut cmd = Command::new(crate::common::lotar_bin());
     cmd.current_dir(cwd)
         .env_remove("LOTAR_TASKS_DIR")
@@ -709,7 +709,7 @@ fn serve_explicit_default_port_is_strict_when_held() {
 }
 
 pub(super) const HUB_ARGS: &[&str] = &["serve", "--host", "127.0.0.1", "--port", "0"];
-const HUB_CONFIG: &str = "repos:\n  second: ../second\n  alias: ../second/.tasks\nserver:\n  serve: [second, alias]\n  public_url: https://hub.example.test\nagents:\n  quick:\n    runner: command\n    command: 'true'\n";
+pub(super) const HUB_CONFIG: &str = "repos:\n  second: ../second\n  alias: ../second/.tasks\nserver:\n  serve: [second, alias]\n  public_url: https://hub.example.test\nagents:\n  quick:\n    runner: command\n    command: 'true'\n";
 const JOB_HEADER: &str = r#"{"type":"header","job_id":"job-hub-remote","ticket_id":"SECOND-1","runner":"command","created_at":"2026-12-02T10:00:00Z"}"#;
 const AT: &str = "2026-12-02T10:00:00Z";
 
@@ -1380,7 +1380,7 @@ fn config_set_server_serve_is_global_only() {
 }
 
 #[track_caller]
-fn await_event(reader: &mut impl BufRead, kind: &str) -> serde_json::Value {
+pub(super) fn await_event(reader: &mut impl BufRead, kind: &str) -> serde_json::Value {
     next_event(reader, kind).unwrap_or_else(|problem| panic!("{problem}"))
 }
 
@@ -1835,7 +1835,7 @@ fn serve_reads_provider_usage_and_announces_its_changes() {
     assert!(serve.stop().success());
 }
 
-fn write_assigned_task(path: &std::path::Path, title: &str, status: &str, assignee: &str) {
+pub(super) fn write_assigned_task(path: &std::path::Path, title: &str, status: &str, assignee: &str) {
     std::fs::write(path, format!("title: {title}\nstatus: {status}\nassignee: {assignee}\npriority: Medium\ntype: Feature\ncreated: {AT}\nmodified: {AT}\n"))
         .unwrap();
 }

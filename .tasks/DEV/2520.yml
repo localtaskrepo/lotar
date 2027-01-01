@@ -1,0 +1,38 @@
+title: Job limits set only in a project's config don't refuse a REST write by an ended job
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2027-01-01T00:19:54.018348+00:00
+modified: 2027-01-01T00:20:03.963079+00:00
+effort: 2.22pt
+relationships:
+  depends_on:
+  - DEV-2516
+  related:
+  - DEV-2516
+description: |-
+  Found in the review of DEV-2516 (commit `82543cddb`).
+
+  - **What happens:** with `agent.job_limits` set only in a project's own config (`.tasks/<P>/config.yml`), a REST write with the identity of a job that has ended is saved. Run: the title of another ticket changed through `POST /api/tasks/update` after the job was over.
+  - **Expected:** `docs/help/agent.md`, "Limits": "Once the job has ended, its writes are refused under limits".
+  - **Cause:** `over()` in `crates/lotar-agent/src/services/job_identity.rs:175` takes the project from `LOTAR_TICKET_ID`, which the server process doesn't have, so it reads only the global config.
+  - **Impact:** small. Without any identity the same write also goes through, as unverified.
+
+  ## Done when
+  - [ ] A test with limits only in the project config fails first: an ended job's identity is refused over REST.
+  - [ ] The server finds the limits of the ended job's project, or of the project being written.
+tags:
+- agent-jobs
+- security
+history:
+- at: 2027-01-01T00:19:55.630202+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2027-01-01T00:20:03.963079+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-2516"]}'

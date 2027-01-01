@@ -84,6 +84,8 @@
 
     <div class="preferences-layout">
       <div class="preference-column">
+        <NotificationsCard />
+
         <UiCard>
           <h3 id="preferences-startup-heading">Startup destination</h3>
           <div class="col" style="gap: 8px">
@@ -259,6 +261,7 @@
 </template>
 
 <script setup lang="ts">
+import NotificationsCard from '../components/NotificationsCard.vue'
 import PageHeader from '../components/PageHeader.vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import UiButton from '../components/UiButton.vue'

@@ -43,6 +43,7 @@ test('demo environment removes repository redirects and private task defaults', 
             'LOTAR_DISK_FREE_GB',
             'LOTAR_IGNORE_HOME_CONFIG',
             'LOTAR_MEMORY_READING',
+            'LOTAR_PUSH_STATE_DIR',
             'LOTAR_TASKS_DIR',
             'LOTAR_TASK_INDEX_DIR',
             'LOTAR_TRUST_ALL',
@@ -57,6 +58,7 @@ test('demo environment keeps machine-wide agent state in the demo folder (DEV-15
         'HARNESSMUX_HOME',
         'LOTAR_AGENT_QUEUE_DIR',
         'LOTAR_AUTOMATION_STATE_DIR',
+        'LOTAR_PUSH_STATE_DIR',
         'LOTAR_TASK_INDEX_DIR',
     ]) {
         assert.ok(env[key].startsWith(path.join(dir, '.demo') + path.sep), `${key}: ${env[key]}`);

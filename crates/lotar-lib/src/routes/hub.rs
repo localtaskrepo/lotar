@@ -102,6 +102,11 @@ impl Hub {
         crate::services::status_feed::waiting_for_you(self.roots(), |root, id| self.owns_task(root, id))
     }
 
+    /// The tickets [`Self::waiting_for_you`] counts.
+    pub(crate) fn tickets_waiting_for_you(&self) -> Vec<crate::api_types::StatusWaitingTicket> {
+        crate::services::status_feed::tickets_waiting_for_you(self.roots(), |root, id| self.owns_task(root, id))
+    }
+
     fn project_index(&self, projects: &BTreeMap<String, usize>, name: &str) -> Option<usize> {
         let name = name.trim();
         if let Some(index) = projects.get(&name.to_ascii_uppercase()) {
@@ -255,6 +260,11 @@ impl Drop for ResetRequest {
     fn drop(&mut self) {
         REQUEST.with(|context| context.replace(self.0.take()));
     }
+}
+
+/// The hub that answers the request, if one does.
+pub(super) fn serving() -> Option<Arc<Hub>> {
+    REQUEST.with_borrow(|req| req.as_ref().map(|req| Arc::clone(&req.hub)))
 }
 
 pub(super) fn unscoped() -> Option<Arc<Hub>> {

@@ -730,6 +730,8 @@ on:
 
 ### Phone notifications
 
+To hear when a ticket starts waiting for you, turn on [notifications](./preferences.md#notifications) in the web UI; that needs no rule. A rule fits other events, a machine without `lotar serve`, or another service.
+
 A `run` action can send a push to your phone through any service that takes an HTTP request, such as [ntfy](https://ntfy.sh) or [Pushover](https://pushover.net). This rule pushes when a ticket is handed to `mallox`:
 
 ```yaml

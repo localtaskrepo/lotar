@@ -79,6 +79,8 @@ export class SmokeWorkspace {
             LOTAR_TRUST_ALL: '1',
             // Automation cooldown state (DEV-278) stays inside the workspace.
             LOTAR_AUTOMATION_STATE_DIR: path.join(this.root, '.automation-state'),
+            // Push devices and the server's push key too (DEV-2515).
+            LOTAR_PUSH_STATE_DIR: path.join(this.root, '.push-state'),
             // Agent job records and queue files too (DEV-380).
             LOTAR_AGENT_QUEUE_DIR: path.join(this.root, '.agent-queue'),
             // The memory gate (DEV-623) would hold jobs on a busy machine.

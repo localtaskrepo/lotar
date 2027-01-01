@@ -24,11 +24,15 @@ pub const WORKER_VERBOSE: &str = "LOTAR_AGENT_WORKER_VERBOSE";
 pub const WRAPPER: &str = "LOTAR_AGENT_WRAPPER";
 /// The folder of automation state: cooldowns and `@round_robin` turns.
 pub const AUTOMATION_STATE_DIR: &str = "LOTAR_AUTOMATION_STATE_DIR";
+/// The folder of the notifications' state: the push key and the subscribed devices.
+pub const PUSH_STATE_DIR: &str = "LOTAR_PUSH_STATE_DIR";
 /// The ssh program for agent hosts.
 pub const SSH: &str = "LOTAR_SSH";
 /// `1`: this process runs under the machine's check lock.
 pub const CHECK_LOCK_HELD: &str = "LOTAR_CHECK_LOCK_HELD";
 
+/// The origin of a test's push service, accepted besides the browsers' own.
+pub const TEST_PUSH_ORIGIN: &str = "LOTAR_TEST_PUSH_ORIGIN";
 /// Milliseconds a resumed t3 session waits for its thread lookup.
 pub const TEST_T3_THREAD_LOOKUP_MS: &str = "LOTAR_TEST_T3_THREAD_LOOKUP_MS";
 /// Milliseconds a session stays open without a turn.

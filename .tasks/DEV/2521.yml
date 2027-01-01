@@ -1,0 +1,37 @@
+title: Job limits don't guard built-in fields such as priority on a new ticket
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2027-01-01T00:19:55.153592+00:00
+modified: 2027-01-01T00:20:04.561524+00:00
+effort: 2.22pt
+relationships:
+  depends_on:
+  - DEV-2516
+  related:
+  - DEV-2516
+description: |-
+  Found in the review of DEV-2516 (commit `82543cddb`).
+
+  - **What happens:** with `agent.job_limits.fields: [provider, priority]`, a job's `lotar add guarded --priority High` is saved with that priority.
+  - **Expected:** the help's table says a job may not "change a field of `fields`"; on an existing ticket the check covers it.
+  - **Cause:** `check_new` in `crates/lotar-core/src/utils/job_identity.rs:303` compares the guarded names only with the fields its caller passes, which are the custom ones.
+  - **Impact:** only projects that guard a built-in field. The default, `provider`, is refused.
+
+  ## Done when
+  - [ ] A test fails first: a new ticket with a guarded built-in field is refused over CLI, MCP and REST, or the help says `fields` covers custom fields only on new tickets.
+tags:
+- agent-jobs
+- security
+history:
+- at: 2027-01-01T00:19:56.710072+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2027-01-01T00:20:04.561524+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-2516"]}'

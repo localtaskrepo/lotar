@@ -51,6 +51,7 @@ pub(crate) mod hub;
 mod insights;
 mod jobs;
 mod projects;
+mod push;
 mod references;
 mod relationships;
 mod releases;
@@ -295,6 +296,7 @@ pub fn initialize(api_server: &mut ApiServer) {
     scan::register(api_server);
     sync::register(api_server);
     projects::register(api_server);
+    push::register(api_server);
     activity::register(api_server);
     status::register(api_server);
     capabilities::register(api_server);

@@ -3928,6 +3928,136 @@
         }
       }
     },
+    "/api/push/key": {
+      "post": {
+        "summary": "The key a browser subscribes with",
+        "description": "The server's VAPID public key, made and kept at the first call (DEV-2515). See docs/help/serve.md#notifications.",
+        "responses": {
+          "200": {
+            "description": "The key a browser subscribes with",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "data": { "$ref": "#/components/schemas/PushKey" } },
+                  "required": ["data"]
+                }
+              }
+            }
+          },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      }
+    },
+    "/api/push/device": {
+      "get": {
+        "summary": "Whether this server notifies a browser",
+        "description": "Answers for the browser with that push endpoint (DEV-2515).",
+        "parameters": [
+          { "name": "endpoint", "in": "query", "required": true, "schema": { "type": "string" }, "description": "The browser's push endpoint (`PushSubscription.endpoint`)." },
+          { "name": "project", "in": "query", "required": false, "schema": { "type": "string" }, "description": "Ignored: the devices belong to the server, also on a hub." }
+        ],
+        "responses": {
+          "200": {
+            "description": "Whether this server notifies a browser",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "data": { "$ref": "#/components/schemas/PushDevice" } },
+                  "required": ["data"]
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      }
+    },
+    "/api/push/subscribe": {
+      "post": {
+        "summary": "Notify a browser",
+        "description": "Sends the browser a notification from now on whenever a ticket starts waiting for the server's user, not for the tickets that wait already (DEV-2515). Subscribing again replaces its keys. 400 for keys that aren't a browser's and for an endpoint that isn't a known browser push service.",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PushSubscribeRequest" } } }
+        },
+        "responses": {
+          "200": {
+            "description": "Notify a browser",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "data": { "$ref": "#/components/schemas/PushDevice" } },
+                  "required": ["data"]
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      }
+    },
+    "/api/push/unsubscribe": {
+      "post": {
+        "summary": "Stop notifying a browser",
+        "description": "Answers the same when the server did not notify it (DEV-2515).",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PushEndpointRequest" } } }
+        },
+        "responses": {
+          "200": {
+            "description": "Stop notifying a browser",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "data": { "$ref": "#/components/schemas/PushDevice" } },
+                  "required": ["data"]
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      }
+    },
+    "/api/push/test": {
+      "post": {
+        "summary": "Send a browser one test notification",
+        "description": "404 when this server does not notify that browser, also when its push service says it is gone, which removes it (DEV-2515).",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PushEndpointRequest" } } }
+        },
+        "responses": {
+          "200": {
+            "description": "Send a browser one test notification",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "data": { "$ref": "#/components/schemas/PushDevice" } },
+                  "required": ["data"]
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "500": { "$ref": "#/components/responses/InternalError" },
+          "502": {
+            "description": "The push service refused the notification or could not be reached (`PUSH_FAILED`)",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } } }
+          }
+        }
+      }
+    },
     "/api/capabilities": {
       "get": {
         "summary": "Features of this server",
@@ -12836,6 +12966,42 @@
           "label",
           "short_label"
         ]
+      },
+      "PushKey": {
+        "type": "object",
+        "description": "The key a browser subscribes to notifications with (DEV-2515).",
+        "properties": {
+          "public_key": { "type": "string", "description": "The server's VAPID public key: an uncompressed P-256 point, base64url." }
+        },
+        "required": ["public_key"]
+      },
+      "PushDevice": {
+        "type": "object",
+        "description": "Whether this server notifies one browser (DEV-2515).",
+        "properties": { "subscribed": { "type": "boolean" } },
+        "required": ["subscribed"]
+      },
+      "PushSubscribeRequest": {
+        "type": "object",
+        "description": "A browser's `PushSubscription.toJSON()` (DEV-2515).",
+        "properties": {
+          "endpoint": { "type": "string" },
+          "keys": {
+            "type": "object",
+            "properties": {
+              "p256dh": { "type": "string", "description": "The browser's P-256 public key, base64url." },
+              "auth": { "type": "string", "description": "The browser's 16-byte authentication secret, base64url." }
+            },
+            "required": ["p256dh", "auth"]
+          }
+        },
+        "required": ["endpoint", "keys"]
+      },
+      "PushEndpointRequest": {
+        "type": "object",
+        "description": "The browser a push request is for (DEV-2515).",
+        "properties": { "endpoint": { "type": "string" } },
+        "required": ["endpoint"]
       },
       "WaitingForYouEvent": {
         "type": "object",

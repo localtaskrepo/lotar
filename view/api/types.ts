@@ -2175,6 +2175,28 @@ export interface WaitingForYouEvent {
     statuses: string[]
 }
 
+/** `POST /api/push/key` (DEV-2515): the key a browser subscribes with. */
+export interface PushKey {
+    /** The server's VAPID public key, base64url. */
+    public_key: string
+}
+
+/** Whether this server notifies one browser: the answer of the other `/api/push/` endpoints. */
+export interface PushDevice {
+    subscribed: boolean
+}
+
+/** `POST /api/push/subscribe`: a browser's `PushSubscription.toJSON()`. */
+export interface PushSubscribeRequest {
+    endpoint: string
+    keys: { p256dh: string; auth: string }
+}
+
+/** `POST /api/push/unsubscribe` and `POST /api/push/test`: the subscription they are for. */
+export interface PushEndpointRequest {
+    endpoint: string
+}
+
 /** `GET /api/capabilities` (DEV-1214): what this server can do, so the UI shows only the features it has. */
 export interface ServerCapabilities {
     agents: AgentCapabilities

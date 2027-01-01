@@ -1,0 +1,290 @@
+title: An upgrade never leaves a moment without a working lotar command
+status: Blocked
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-31T22:11:19.004539+00:00
+modified: 2026-12-31T23:35:01.019138+00:00
+effort: 2.21pt
+relationships:
+  depends_on:
+  - local:LOCA-1707
+  related:
+  - DEV-2441
+  - standards:STD-1797
+comments:
+- date: 2026-12-31T22:57:39.118498+00:00
+  author: claude
+  text: |-
+    Cause found: Homebrew removes the `lotar` command before it installs the new version. The fix belongs in local; its ticket is written below but not filed yet.
+
+    - **Real upgrade today** (next.128 to next.129): `/opt/homebrew/bin/lotar` was missing from `14:53:12.902` to `14:53:14.113`, 1,262 failed calls: `No such file or directory`.
+    - **Step:** `install_formula` in `/opt/homebrew/Library/Homebrew/install/formula_installers.rb` unlinks the old version, installs, then links the new one. Nothing in this repo changes that order, so there is no commit here.
+    - **A way without the gap:** worked in 40 simulated upgrades, 3,313 calls, no failure. `brew install --skip-link` itself didn't run: the sandbox has no terminal device.
+    - **Stopped at:** `lotar --tasks-dir ~/Development/local/.tasks add ...` fails with `Cannot open storage lock .../LOCA/.finding.lock: Operation not permitted`. The sandbox may not write local's tickets.
+    - **Next, on the normal instance:** file the text below in local (`--type Bug --priority Medium --tag health --finding upgrade-gap:lotar-next`), make DEV-2514 depend on it and tag it `waits`. After that fix, rerun the loop here for the last box.
+
+    ---
+
+    **Ticket for local: "Upgrade lotar on the admin Mac without a moment where the command is missing"**
+
+    Each `brew upgrade lotar-next` leaves `/opt/homebrew/bin/lotar` missing for over a second, and agent jobs that call it then fail with "command not found". Handed over from DEV-2514, which waits for this ticket.
+
+    **Found** (2026-12-31, the hourly upgrade from next.128 to next.129, a loop calling `lotar --version` without pauses):
+
+    - `14:53:12.902` first failure: `No such file or directory: '/opt/homebrew/bin/lotar'`. `14:53:14.113` next.129 answers. 1,262 failed calls in 1.2 s.
+    - Cause: Homebrew. `install_formula` in `/opt/homebrew/Library/Homebrew/install/formula_installers.rb` unlinks the old keg ("First unlink the currently active keg"), then installs the new one, then links it. There is no option to change that order, and nothing in lotar or its formula can.
+    - Two callers: `schedules/lotar-next-upgrade` in standards (hourly) and `scripts/mac/homebrew-update.sh` here (daily, `brew upgrade --formula "$name"`). Its rollback (`brew unlink`, `rm -rf`, `brew link`) has the same gap.
+
+    **Proposal:** one script here that both callers use for `lotar-next` (and `lotar`):
+
+    1. Copy the current `lotar` and `lotar-agent-wrapper` to a folder outside the Cellar. Point the links in `/opt/homebrew/bin` at the copies with a rename over the old link (`rename(2)`, no delete first). Homebrew's unlink only removes links that lead into the old keg, so it leaves these.
+    2. `brew install --skip-link <formula>`: installs without touching `bin`. A plain `brew upgrade` would fail at its link step here.
+    3. Point the links at the new keg with the same rename, then `brew link <formula>`: it finds its links in place and records the keg as linked.
+    4. If step 2 fails, point the links back at the old keg the same way.
+
+    Remove the copies only once nothing runs from them (`lotar serve --exit-on-upgrade` watches the link, so it may restart on the copy and then on the new version; check that this is harmless).
+
+    **Tested:** steps 1 and 3 with Homebrew's own `Keg` unlink and link functions in a separate prefix, 40 upgrades in a row under two loops (3,313 calls): no failure. **Not tested:** `brew install --skip-link` itself (the agent sandbox has no terminal device, which brew needs to install) and the `serve` restart.
+
+    The upgrade doesn't wait for running jobs. STD-1797 covers the version changing during a test run.
+
+    ## Done when
+
+    - [ ] Both callers upgrade `lotar-next` through the script; the schedule still skips a pinned formula, and `homebrew-update.sh` keeps its major hold and smoke check.
+    - [ ] After an upgrade `brew list --versions`, `brew doctor` and `brew upgrade lotar-next` treat the new keg as installed and linked.
+    - [ ] A failed install leaves the old version working, without a gap.
+    - [ ] A loop calling `/opt/homebrew/bin/lotar --version` without pauses logs no failure through a real upgrade.
+  report:
+    checks:
+    - command: loop through the real 14:53 upgrade, before the fix
+      result: passed
+      reason: shows the gap
+    - command: loop through 40 simulated upgrades with the proposed order
+      result: passed
+    - command: loop through a real upgrade after the fix
+      result: not_run
+      reason: the fix is local's
+    - command: npm run lint
+      result: not_run
+      reason: no file changed
+    next: File the ticket in local, then wait for it
+- date: 2026-12-31T22:57:40.430400+00:00
+  author: claude
+  text: |-
+    Only filing the hand-over ticket in local is left for now: `lotar --tasks-dir ~/Development/local/.tasks add` fails in the sandbox with "Operation not permitted". Run that part on the normal instance?
+
+    Options:
+    - normal-instance: Run it on the normal instance (recommended)
+    - stop: Don't file it, leave the gap
+  question:
+    options:
+    - key: normal-instance
+      label: Run it on the normal instance
+    - key: stop
+      label: Don't file it, leave the gap
+    recommended: normal-instance
+- date: 2026-12-31T23:32:49.774542+00:00
+  author: triage
+  text: |-
+    Answer: normal-instance (Run it on the normal instance)
+
+    Yes, run it on the normal instance (triage, kind sandbox, `~/Development/standards/docs/decisions/2026-12-30-triage-normal-instance.md`).
+
+    - Refused: `lotar --tasks-dir ~/Development/local/.tasks add ...` (`Operation not permitted`).
+    - Needed by the ticket: its description says to hand the install part to local with the evidence.
+    - The text to file is in comment #1. No open local ticket with finding `upgrade-gap:lotar-next` found.
+    - Undo: close the filed local ticket.
+  answer:
+    to: 2026-12-31T22:57:40.430400+00:00
+    choice:
+    - normal-instance
+    note: |-
+      Yes, run it on the normal instance (triage, kind sandbox, `~/Development/standards/docs/decisions/2026-12-30-triage-normal-instance.md`).
+
+      - Refused: `lotar --tasks-dir ~/Development/local/.tasks add ...` (`Operation not permitted`).
+      - Needed by the ticket: its description says to hand the install part to local with the evidence.
+      - The text to file is in comment #1. No open local ticket with finding `upgrade-gap:lotar-next` found.
+      - Undo: close the filed local ticket.
+- date: 2026-12-31T23:34:42.347978+00:00
+  author: claude
+  text: |-
+    Handed to local as [LOCA-1707](https://standards.pyxzl.net/task/LOCA-1707). This ticket now waits for it.
+
+    - Filed with the evidence and the proposed gap-free upgrade from comment #1, finding `upgrade-gap:lotar-next`.
+    - `DEV-2514` depends on `local:LOCA-1707` and is tagged `waits`.
+    - No commit here: Homebrew's unlink step leaves the gap, not lotar's code.
+    - Until that fix, each upgrade can still leave `lotar` missing for about a second.
+  report:
+    checks:
+    - command: loop through a real upgrade after the fix
+      result: not_run
+      reason: waits for LOCA-1707
+    - command: npm run lint
+      result: not_run
+      reason: no file changed
+    next: When LOCA-1707 is done, run the loop on /opt/homebrew/bin/lotar --version through a real upgrade and tick the last box
+  job: job-20261231T233315.406Z-7
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae87df3e8d12ec16b5fe06a133385fe4f2a47f34d67128c072be7c198319e7e21
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab9ca405760fac64f90f21d92d1e0b96787a270f8644737de3e46c6df430738fe
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8d6b2426d3278bba1927d431413d176b528e6f7526be05e127e3eacd4044877a
+description: |-
+  Agreed in the debate of retro STD-1798 (2026-W53) by the thread of STD-1587, the stand-in for DEV-2441 and the chief of staff: "an upgrade never leaves a moment without a working `lotar` command, because the new binary replaces the old one in one step, and upgrades don't wait for running jobs."
+
+  **Found** (STD-1587's thread): `lotar` answered "command not found" while the job posted its outcome, and the whole batch failed. The thread took it for a Homebrew upgrade but didn't trace which step removed the command.
+
+  **First:** find which step leaves the gap. If Homebrew's own unlink step does, hand the install part to local with that evidence.
+
+  STD-1797 is the neighbour: there the version changes under running tests, and its proposal lets the upgrade wait for the check lock. This ticket is only about the command being missing.
+
+  ## Done when
+
+  - [x] The step that leaves the gap is named, with evidence.
+  - [x] A loop that calls `/opt/homebrew/bin/lotar --version` without pauses, and logs each failure with its time and error, shows the gap with today's install.
+  - [ ] The same loop through a real upgrade after the fix logs no failure.
+tags:
+- waits
+custom_fields:
+  provider: claudeAgent
+history:
+- at: 2026-12-31T22:11:20.517830+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2441"]}'
+- at: 2026-12-31T22:11:23.622940+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.21pt
+- at: 2026-12-31T22:12:03.169761+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["standards:STD-1797"]}'
+- at: 2026-12-31T22:12:30.003472+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-31T22:12:32.826431+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae87df3e8d12ec16b5fe06a133385fe4f2a47f34d67128c072be7c198319e7e21
+- at: 2026-12-31T22:57:38.230380+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-31T22:57:38.736906+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-31T22:57:40.987280+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-31T22:57:42.126426+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: triage-start
+- at: 2026-12-31T22:57:42.731952+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@triage'
+  - field: tags
+    old: triage-start
+    new: ''
+- at: 2026-12-31T23:31:34.985180+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@triage'
+- at: 2026-12-31T23:31:35.547524+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: triage-start
+- at: 2026-12-31T23:31:36.278589+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@triage'
+  - field: tags
+    old: triage-start
+    new: ''
+- at: 2026-12-31T23:32:09.947283+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ''
+    new: triaged
+- at: 2026-12-31T23:32:27.897924+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab9ca405760fac64f90f21d92d1e0b96787a270f8644737de3e46c6df430738fe
+- at: 2026-12-31T23:32:52.302725+00:00
+  actor: triage
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2026-12-31T23:33:05.831145+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Todo
+  - field: assignee
+    old: '@triage'
+    new: '@fix'
+- at: 2026-12-31T23:33:07.812938+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: triaged
+    new: ''
+- at: 2026-12-31T23:33:57.674366+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-31T23:34:04.431270+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8d6b2426d3278bba1927d431413d176b528e6f7526be05e127e3eacd4044877a
+- at: 2026-12-31T23:34:39.481919+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["local:LOCA-1707"]}'
+- at: 2026-12-31T23:34:41.435751+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: waits
+- at: 2026-12-31T23:35:01.019138+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
+fix_provider: claude

@@ -380,6 +380,14 @@ struct Activity {
     waiting_states: Vec<String>,
 }
 
+impl Activity {
+    /// The tickets in a configured waiting status assigned to `member`; none for nobody.
+    fn waiting_for_member(&self, member: Option<&str>) -> impl Iterator<Item = &str> {
+        let key = member.map(member_key);
+        self.waiting_for.iter().filter(move |(_, assignee)| key.as_ref().is_some_and(|key| member_key(assignee) == *key)).map(|(id, _)| id.as_str())
+    }
+}
+
 fn ticket_activity(tasks_dir: &Path, now: Timestamp) -> Activity {
     listen_for_changes();
     let since = now - SignedDuration::from_hours(24);
@@ -460,9 +468,7 @@ pub fn waiting_for_you<'a>(folders: impl IntoIterator<Item = &'a Path>, owns: im
     for (index, folder) in folders.into_iter().enumerate() {
         let me = crate::utils::identity::resolve_current_user(Some(folder));
         let activity = ticket_activity(folder, Timestamp::now());
-        if let Some(key) = me.as_deref().map(member_key) {
-            event.count += activity.waiting_for.iter().filter(|(id, assignee)| member_key(assignee) == key && owns(folder, id)).count();
-        }
+        event.count += activity.waiting_for_member(me.as_deref()).filter(|id| owns(folder, id)).count();
         for state in activity.waiting_states {
             if !event.statuses.iter().any(|seen| status_key(seen) == status_key(&state)) {
                 event.statuses.push(state);
@@ -473,6 +479,18 @@ pub fn waiting_for_you<'a>(folders: impl IntoIterator<Item = &'a Path>, owns: im
         }
     }
     event
+}
+
+/// The tickets [`waiting_for_you`] counts, those waiting longest first in each folder.
+pub fn tickets_waiting_for_you<'a>(folders: impl IntoIterator<Item = &'a Path>, owns: impl Fn(&Path, &str) -> bool) -> Vec<StatusWaitingTicket> {
+    let mut tickets = Vec::new();
+    for folder in folders {
+        let me = crate::utils::identity::resolve_current_user(Some(folder));
+        let activity = ticket_activity(folder, Timestamp::now());
+        let ids: HashSet<&str> = activity.waiting_for_member(me.as_deref()).filter(|id| owns(folder, id)).collect();
+        tickets.extend(activity.waiting.iter().filter(|ticket| ids.contains(ticket.ticket_id.as_str())).cloned());
+    }
+    tickets
 }
 
 /// The ticket as the feed lists it, in `status`, a configured waiting or

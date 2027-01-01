@@ -1,0 +1,171 @@
+title: lotar refuses a project the tasks folder doesn't have, instead of filing a stray ticket there
+status: Merging
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-12-31T22:11:13.075109+00:00
+modified: 2027-01-01T00:03:25.390550+00:00
+effort: 2.21pt
+relationships:
+  related:
+  - DEV-2518
+  - DEV-2516
+comments:
+- date: 2026-12-31T23:49:03.284978+00:00
+  author: claude
+  text: |-
+    **lotar now refuses a ticket for a project the tasks folder doesn't have, and creates nothing.**
+
+    - The message: `Project 'DEV' not found. Existing projects: STD. Check the tasks folder (<path>), or create the project first with 'lotar config init --project DEV'.`
+    - It covers `lotar add` (also `--dry-run`, `--finding`, `LOTAR_PROJECT`, `default.project`), REST, MCP, scan and a whole-project sync pull.
+    - `lotar init` still creates a project on purpose. A folder without any project still starts its first one with `lotar add`.
+    - **Changes a habit:** a second project no longer starts by itself with `lotar add -p NEW`; it needs `lotar config init` first.
+    - Also fixed: opening the web UI on an empty folder saved a guessed `default.project`. If the first project then got another name, every add without a project would now be refused. No guess is saved any more. A folder that already holds such a wrong default gets the refusal until `default.project` is corrected.
+    - Test first: 3 of the 4 tests in `dev2513_create_in_unknown_project_test.rs` failed before the fix. Older tests and the smoke helper `addTask` that relied on stray projects now create theirs. Help pages, `openapi.json` and the MCP description are updated.
+
+    **Checks**
+    - The full Rust run has 233 failures in this sandbox. None is new against the run before my last edits, but there was no full run without the change. The errors I read are refused `ps`, folders outside the worktree, agent and T3 sessions, and file events that don't arrive. Five `web_api_integration` event tests fail the same way with the change switched off.
+    - Smoke specs that need no browser: 127 passed. 344 browser specs could not start a browser, so the changed UI fixtures ran only up to that point.
+    - `lint:workflows` could not write uv's cache; no workflow changed.
+    - No overlap with main. No commit hash: lotar commits after this job. No durable guidance finding.
+  report:
+    checks:
+    - command: cargo nextest run -E 'test(/^dev2513_/)'
+      result: passed
+    - command: npm run lint
+      result: failed
+      reason: only lint:workflows, uv cache refused by the sandbox; the other steps passed
+    - command: cargo nextest run
+      result: failed
+      reason: 5500 passed, 233 failed, see the comment
+    - command: smoke cli, rest, api, mcp
+      result: passed
+    - command: npm run test:changed
+      result: failed
+      reason: 344 browser starts and one /tmp folder refused by the sandbox
+    - command: browser smoke specs
+      result: not_run
+      reason: no browser in the sandbox
+    next: Merge; its full suites cover the browser, agent and file-event tests
+- date: 2027-01-01T00:03:01.999246+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Reviewed:** `32d8e01ad` against `main`, the ticket, the fix comment and DEV-2518. All three "Done when" points hold, and no blocking or minor findings.
+    - **Bug reproduced:** the installed lotar still creates a stray `DEV-1` in a folder that only has `STD`. The branch refuses it, names the folder's projects and creates nothing, also with `--dry-run`.
+    - **On purpose still works:** `lotar init` and the exact command from the error message create the project, and `add` then finds it. An empty folder starts its first project, also when it already has a sprint.
+    - **Other ways in:** REST, MCP, findings, scan and whole-project sync pulls use the same check. `task move` already refused an unknown project.
+    - **Gap closed:** the fix agent couldn't start a browser. I ran the 23 browser specs that set up several projects, plus the changed `ui.relationships`; all pass.
+    - **Fix agent's 233 Rust failures:** not seen in the 1,020 tests I ran here. I didn't repeat the full run.
+    - **Habit change to know about:** `lotar add -p NEW` no longer starts a second project; run `lotar config init --project NEW` first. The ticket asked for this.
+  report:
+    checks:
+    - command: npm run lint, every part
+      result: passed
+    - command: cargo nextest run, tests in the changed files and their neighbours (72 + 948)
+      result: passed
+    - command: 'smoke: 23 browser specs with several projects (84 tests)'
+      result: passed
+    - command: 'smoke: ui.relationships, cli, rest, webserver, part of api and mcp (92 tests)'
+      result: passed
+    - command: npm run test:seed
+      result: passed
+    - command: docLinks.spec.ts
+      result: passed
+    - command: full Rust and smoke suites
+      result: not_run
+      reason: the merge runs them
+    next: Merge
+  job: job-20261231T235227.435Z-8
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7889c5a19467cd0c69eed71a18cf23a1852e3708830d3902a24f064ead179e09
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad40cebed7b8e7720d618d95d90b5275f90238649ffe6b750a3fbaa30bd441892
+description: |-
+  Agreed in retro STD-1798 (2026-W53) by the threads of STD-1587 and G-544 and the chief of staff.
+
+  **Found** (STD-1587's thread; not reproduced by the moderator): with standards' `--tasks-dir`, commands meant for a lotar and a staff ticket created stray tickets `DEV-1` and `STAF-1` in standards.
+
+  **Fix:** lotar refuses a project the tasks folder doesn't have. The chief of staff: "a clearer job text alone still relies on every agent reading it".
+
+  ## Done when
+
+  - [x] A failing test shows the stray ticket first: a command for project X against a folder without X.
+  - [x] That command is refused, creates no project or ticket, and the message names the folder's projects.
+  - [x] Creating a new project on purpose (`lotar init`) still works.
+history:
+- at: 2026-12-31T22:11:16.321894+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.21pt
+- at: 2026-12-31T22:12:09.846610+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-31T22:12:16.140225+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7889c5a19467cd0c69eed71a18cf23a1852e3708830d3902a24f064ead179e09
+- at: 2026-12-31T23:21:24.606435+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2518"]}'
+- at: 2026-12-31T23:49:02.199339+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-31T23:49:02.573028+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-31T23:49:02.961867+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-31T23:49:20.516183+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-31T23:52:33.382141+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad40cebed7b8e7720d618d95d90b5275f90238649ffe6b750a3fbaa30bd441892
+- at: 2027-01-01T00:03:10.461481+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ''
+    new: review-passed
+- at: 2027-01-01T00:03:12.920589+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: review-passed
+    new: ''
+- at: 2027-01-01T00:03:25.390550+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2516"]}'
+fix_provider: claude

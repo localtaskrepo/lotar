@@ -1,0 +1,261 @@
+title: Install lotar as an app and get a notification when a ticket starts waiting for you
+status: InProgress
+priority: High
+type: Feature
+reporter: claude
+assignee: claude
+created: 2026-12-31T22:30:41.384460+00:00
+modified: 2027-01-01T00:20:51.365450+00:00
+relationships:
+  related:
+  - DEV-2519
+comments:
+- date: 2026-12-31T23:14:18.682162+00:00
+  author: claude
+  text: 'mallox in the thread, 2026-12-31, on the mockup of the Notifications card in Preferences (`mockup-on-light-1440`, `mockup-on-dark-1440`, `mockup-states-390`): "Build it as shown".'
+- date: 2026-12-31T23:46:12.864811+00:00
+  author: claude
+  text: |-
+    Built and tested on branch `DEV-2515`, not committed or live yet.
+
+    **What you get:** lotar installs as an app, and Preferences has a Notifications card with on/off for this device and "Send a test". A ticket that starts waiting for you is pushed once.
+
+    **Checked**
+    - A real push through Google's push service to a Chrome test profile: turning on, the test, and "DEMO-1 is waiting for you" arrived and were shown. A priority change pushed nothing.
+    - `npm test` passes: 5,738 Rust and 2,940 UI tests. Lint passes.
+    - Smoke: all 551 tests pass, but the run exits 1 on a leftover temp folder. The installed release does the same (DEV-2519).
+
+    **Not checked:** installing it, tapping a real notification (only the code behind it is tested), Safari and iPhone, your phone, the live server.
+
+    **Screenshots of Preferences**
+    - Before: [light 1920](attachment:preferences-before-light-1920.e6c2d6d27d3a3e1634e0d0c5f9c917e4.png) · [light 1440](attachment:preferences-before-light-1440.52253cf666edb3db8f4ed78760037d5b.png) · [light 390](attachment:preferences-before-light-390.a98de0077c3454ffdb85fc94ecdbc087.png) · [dark 1920](attachment:preferences-before-dark-1920.f51a31bd678ae9965f88822ef0c4b3dd.png) · [dark 1440](attachment:preferences-before-dark-1440.ecdf00811f83fa8dc4d80badb13117ce.png) · [dark 390](attachment:preferences-before-dark-390.c5a1db9f6159978b1f2dcf5174644993.png)
+    - After: [light 1920](attachment:preferences-after-light-1920.1cd56b6cc6eaa47f81aff440a65c6034.png) · [light 1440](attachment:preferences-after-light-1440.dd20cc368fa2b2274a53cc4a1a6439f7.png) · [light 390](attachment:preferences-after-light-390.f14a4290362785dbc1eb24de69811cc6.png) · [dark 1920](attachment:preferences-after-dark-1920.845003b22ead9c8e77a3a889135d4e51.png) · [dark 1440](attachment:preferences-after-dark-1440.06f8dbffc4df0874f0eb924b1f3f9206.png) · [dark 390](attachment:preferences-after-dark-390.06ee896b0beca07b4d58d845d164e846.png)
+    - Turned on (new): [light 1920](attachment:preferences-on-new-light-1920.d7c5378469fef50cb6cb36a598f2356b.png) · [light 1440](attachment:preferences-on-new-light-1440.6e35cd787e74eb310bc378bdf4a1e779.png) · [light 390](attachment:preferences-on-new-light-390.5829dc1fdc226c2b30b8e97b07651c26.png) · [dark 1920](attachment:preferences-on-new-dark-1920.7e5932e1edf80033d987c24dc0211755.png) · [dark 1440](attachment:preferences-on-new-dark-1440.894a46135da3924cf56793fa11a7bafe.png) · [dark 390](attachment:preferences-on-new-dark-390.0b1b6daaf6ffd2082647853073697d0d.png)
+    - Blocked by the browser (new): [light 1920](attachment:preferences-blocked-new-light-1920.11a4c4d79f548dc2e938f096905ab0e4.png) · [light 1440](attachment:preferences-blocked-new-light-1440.f60338b4850c544150074eaf5622e5c3.png) · [light 390](attachment:preferences-blocked-new-light-390.6a01e5c8ea364008017b4b64d5a06d34.png) · [dark 1920](attachment:preferences-blocked-new-dark-1920.817ccc4279087f4c21610777f436841e.png) · [dark 1440](attachment:preferences-blocked-new-dark-1440.8877848f707eec088e70f08e617a3cf5.png) · [dark 390](attachment:preferences-blocked-new-dark-390.b07a228c4efaf288b00f46bede889150.png)
+
+    **Next:** commit, merge and push, then test on the phone.
+- date: 2027-01-01T00:20:51.365450+00:00
+  author: claude
+  text: 'mallox in the thread, 2026-12-31, on committing, merging and pushing to the public repo: "Commit, merge and push".'
+references:
+- attachment: mockup-on-light-1440.3885c0f9e0ad984d8cbac75a8b9ab29d.png
+- attachment: mockup-on-dark-1440.086c65c08ab5930cd7e2e14ecaedb6b3.png
+- attachment: mockup-states-390.c4b12cc1cd806feef1a68df20061f60c.png
+- attachment: preferences-after-dark-1440.06f8dbffc4df0874f0eb924b1f3f9206.png
+- attachment: preferences-after-dark-1920.845003b22ead9c8e77a3a889135d4e51.png
+- attachment: preferences-after-dark-390.06ee896b0beca07b4d58d845d164e846.png
+- attachment: preferences-after-light-1440.dd20cc368fa2b2274a53cc4a1a6439f7.png
+- attachment: preferences-after-light-1920.1cd56b6cc6eaa47f81aff440a65c6034.png
+- attachment: preferences-after-light-390.f14a4290362785dbc1eb24de69811cc6.png
+- attachment: preferences-before-dark-1440.ecdf00811f83fa8dc4d80badb13117ce.png
+- attachment: preferences-before-dark-1920.f51a31bd678ae9965f88822ef0c4b3dd.png
+- attachment: preferences-before-dark-390.c5a1db9f6159978b1f2dcf5174644993.png
+- attachment: preferences-before-light-1440.52253cf666edb3db8f4ed78760037d5b.png
+- attachment: preferences-before-light-1920.e6c2d6d27d3a3e1634e0d0c5f9c917e4.png
+- attachment: preferences-before-light-390.a98de0077c3454ffdb85fc94ecdbc087.png
+- attachment: preferences-blocked-new-dark-1440.8877848f707eec088e70f08e617a3cf5.png
+- attachment: preferences-blocked-new-dark-1920.817ccc4279087f4c21610777f436841e.png
+- attachment: preferences-blocked-new-dark-390.b07a228c4efaf288b00f46bede889150.png
+- attachment: preferences-blocked-new-light-1440.f60338b4850c544150074eaf5622e5c3.png
+- attachment: preferences-blocked-new-light-1920.11a4c4d79f548dc2e938f096905ab0e4.png
+- attachment: preferences-blocked-new-light-390.6a01e5c8ea364008017b4b64d5a06d34.png
+- attachment: preferences-on-new-dark-1440.894a46135da3924cf56793fa11a7bafe.png
+- attachment: preferences-on-new-dark-1920.7e5932e1edf80033d987c24dc0211755.png
+- attachment: preferences-on-new-dark-390.0b1b6daaf6ffd2082647853073697d0d.png
+- attachment: preferences-on-new-light-1440.6e35cd787e74eb310bc378bdf4a1e779.png
+- attachment: preferences-on-new-light-1920.d7c5378469fef50cb6cb36a598f2356b.png
+- attachment: preferences-on-new-light-390.5829dc1fdc226c2b30b8e97b07651c26.png
+description: |-
+  lotar's web UI becomes an app you can install on a phone, tablet or desktop, and it sends its own notification when a ticket starts waiting for you. Today it has no app manifest, so the owner's home screen icon is little more than a bookmark, and a ticket that needs him is only seen when he looks.
+
+  ## Decisions
+
+  - Owner 2026-12-31: "let's turn lotar into a proper app with notifications". This replaces his 2026-11-12 "let's only build it if we need it" (DEV-382).
+  - Owner 2026-11-15: "each app should send its own notifications, e.g. web push from its own web app, with its own on/off."
+  - A web app, not a native Android app: it also works on the iPad and desktop, and needs no second codebase.
+
+  ## Plan
+
+  - Manifest, icons and a service worker, served by `lotar serve`.
+  - Web Push sent by lotar itself: end-to-end encrypted (RFC 8291), signed with a VAPID key (RFC 8292). Key and devices stay in the user's data folder, never in a repo.
+  - A push when a ticket starts waiting for a person, by `issue.waiting_states` and the assignee, whoever changed it (web, CLI, MCP, agent job). Tapping it opens the ticket.
+  - On/off per device in Preferences, with a test notification.
+
+  ## Done when
+
+  - [ ] The browser offers to install lotar, and it opens as its own window with its icon.
+  - [x] A ticket that starts waiting for the person pushes once to each device turned on; other changes push nothing.
+  - [ ] Tapping the notification opens that ticket, also on a server that shows several repos.
+  - [x] A device the push service reports as gone is removed.
+  - [x] Help page, REST contract and tests cover it.
+  - [ ] Received on the owner's phone from the live server.
+tags:
+- ui
+custom_fields:
+  provider: claudeAgent
+history:
+- at: 2026-12-31T22:30:43.685573+00:00
+  actor: claude
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2026-12-31T22:43:59.170395+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:mockup-on-light-1440.3885c0f9e0ad984d8cbac75a8b9ab29d.png
+- at: 2026-12-31T22:43:59.516033+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:mockup-on-dark-1440.086c65c08ab5930cd7e2e14ecaedb6b3.png
+- at: 2026-12-31T22:43:59.823928+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:mockup-states-390.c4b12cc1cd806feef1a68df20061f60c.png
+- at: 2026-12-31T23:23:00.457850+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-31T23:23:00.989060+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:preferences-after-dark-1440.06f8dbffc4df0874f0eb924b1f3f9206.png
+- at: 2026-12-31T23:23:01.332745+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:preferences-after-dark-1920.845003b22ead9c8e77a3a889135d4e51.png
+- at: 2026-12-31T23:23:01.670078+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:preferences-after-dark-390.06ee896b0beca07b4d58d845d164e846.png
+- at: 2026-12-31T23:23:02.067557+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:preferences-after-light-1440.dd20cc368fa2b2274a53cc4a1a6439f7.png
+- at: 2026-12-31T23:23:02.400039+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:preferences-after-light-1920.1cd56b6cc6eaa47f81aff440a65c6034.png
+- at: 2026-12-31T23:23:02.733409+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:preferences-after-light-390.f14a4290362785dbc1eb24de69811cc6.png
+- at: 2026-12-31T23:23:03.050306+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:preferences-before-dark-1440.ecdf00811f83fa8dc4d80badb13117ce.png
+- at: 2026-12-31T23:23:03.397884+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:preferences-before-dark-1920.f51a31bd678ae9965f88822ef0c4b3dd.png
+- at: 2026-12-31T23:23:03.737677+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:preferences-before-dark-390.c5a1db9f6159978b1f2dcf5174644993.png
+- at: 2026-12-31T23:23:04.074595+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:preferences-before-light-1440.52253cf666edb3db8f4ed78760037d5b.png
+- at: 2026-12-31T23:23:04.433445+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:preferences-before-light-1920.e6c2d6d27d3a3e1634e0d0c5f9c917e4.png
+- at: 2026-12-31T23:23:04.778997+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:preferences-before-light-390.a98de0077c3454ffdb85fc94ecdbc087.png
+- at: 2026-12-31T23:23:05.073744+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:preferences-blocked-new-dark-1440.8877848f707eec088e70f08e617a3cf5.png
+- at: 2026-12-31T23:23:05.443558+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:preferences-blocked-new-dark-1920.817ccc4279087f4c21610777f436841e.png
+- at: 2026-12-31T23:23:05.763429+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:preferences-blocked-new-dark-390.b07a228c4efaf288b00f46bede889150.png
+- at: 2026-12-31T23:23:06.099328+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:preferences-blocked-new-light-1440.f60338b4850c544150074eaf5622e5c3.png
+- at: 2026-12-31T23:23:06.393978+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:preferences-blocked-new-light-1920.11a4c4d79f548dc2e938f096905ab0e4.png
+- at: 2026-12-31T23:23:06.696975+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:preferences-blocked-new-light-390.6a01e5c8ea364008017b4b64d5a06d34.png
+- at: 2026-12-31T23:23:07.004340+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:preferences-on-new-dark-1440.894a46135da3924cf56793fa11a7bafe.png
+- at: 2026-12-31T23:23:07.294896+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:preferences-on-new-dark-1920.7e5932e1edf80033d987c24dc0211755.png
+- at: 2026-12-31T23:23:07.619922+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:preferences-on-new-dark-390.0b1b6daaf6ffd2082647853073697d0d.png
+- at: 2026-12-31T23:23:07.890629+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:preferences-on-new-light-1440.6e35cd787e74eb310bc378bdf4a1e779.png
+- at: 2026-12-31T23:23:08.211439+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:preferences-on-new-light-1920.d7c5378469fef50cb6cb36a598f2356b.png
+- at: 2026-12-31T23:23:08.561953+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:preferences-on-new-light-390.5829dc1fdc226c2b30b8e97b07651c26.png
+- at: 2026-12-31T23:45:59.643040+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2519"]}'
+- at: 2026-12-31T23:46:11.436825+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-31T23:46:11.909713+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-31T23:46:12.345158+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines

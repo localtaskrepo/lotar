@@ -123,6 +123,7 @@ fn recipe(path: &str, fx: &Fixture) -> Option<(String, Vec<(&'static str, String
         "/api/insights" => Some((path.into(), q(&[("project", "TEST"), ("period", "all"), ("tz", "UTC")]))),
         "/api/sprints/velocity" => Some((path.into(), q(&[("include_active", "true")]))),
         "/api/activity/feed" | "/api/activity/series" => plain(path),
+        "/api/push/device" => Some((path.into(), q(&[("endpoint", "https://push.example.com/device")]))),
         "/api/capabilities"
         | "/api/status"
         | "/api/waiting-for-you"

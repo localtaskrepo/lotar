@@ -1,0 +1,25 @@
+title: 'Job text: pass the tasks folder "for this ticket", not to every lotar command'
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+created: 2026-12-31T23:21:23.570855+00:00
+relationships:
+  related:
+  - DEV-2513
+  - standards:STD-1799
+description: |-
+  A T3 job's "This job" section tells the agent to add the ticket's `--tasks-dir` "to every lotar command". Followed literally, it also goes on commands for another repo's tickets: STD-1587's thread filed stray `DEV-1` and `STAF-1` in standards that way. Agreed in retro STD-1798; the owner approved it on 2026-12-31 (STD-1799: "all (Yes, all five)").
+
+  ## Fix
+
+  - `t3_thread_notes` in `crates/lotar-agent-t3/src/lib.rs`: say the folder is for this ticket (and its repo's tickets), and that a ticket in another repo takes that repo's `.tasks`.
+  - `docs/help/agent.md`, the paragraph on the T3 thread's environment, says "to every lotar command" too.
+  - The sentence on `LOTAR_DEFAULT_REPORTER` stays: that one is for every command.
+
+  DEV-2513 makes lotar refuse a project the folder doesn't have; this is only the wording.
+
+  ## Done when
+
+  - [ ] A job's prompt names the tasks folder for this ticket, not for every lotar command, and says what another repo's ticket takes; a test checks the text.
+  - [ ] `docs/help/agent.md` says the same.

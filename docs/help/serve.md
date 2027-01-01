@@ -227,6 +227,18 @@ On SIGTERM, SIGINT (Ctrl+C) or SIGHUP, and on an upgrade exit (`--exit-on-upgrad
 
 A request still open at the limit is cut off, and the server's log says how many were. A second signal ends the server at once, without finishing requests or handing jobs on. A service manager that waits less than 15 seconds before it kills the server, as `docker stop` does by default (10 seconds), cuts a slow request off earlier.
 
+### Install as an app
+
+The web interface can be installed, so it opens in its own window with its own icon: in Chrome and Edge with **Install** in the address bar or the menu, on Android with **Install app** or **Add to Home screen**, on an iPhone, iPad or Mac in Safari with Share, then **Add to Home Screen** or **Add to Dock**. The address has to be `https` or `localhost`. The app is the same page and needs the server; it stores nothing for use offline. Two servers installed on one device are two apps.
+
+### Notifications
+
+A browser or installed app that [turned notifications on](./preferences.md#notifications) hears from the server when a ticket starts waiting for the server's user, on a [hub](#hub) in any folder it serves. Anyone who can open the web interface can turn them on for their own device, and gets the server's user's notifications.
+
+- The server sends them itself over Web Push, through the push service of each browser (Google, Apple, Mozilla or Microsoft), so it needs outgoing `https`. The ticket's ID and title are encrypted for the device; the push service sees only that something was sent.
+- The first use makes a key pair for the server. It is kept with the devices and the tickets already announced in `push.json`, readable only by you, in the `lotar` folder of your user data directory (`~/Library/Application Support` on macOS, `~/.local/share` on Linux) or in the folder [`LOTAR_PUSH_STATE_DIR`](./environment.md) names. Without the file every device has to turn notifications on again.
+- A push service that fails is tried again three times within about six minutes. A device it reports as gone is removed.
+
 ### Capabilities
 
 `GET /api/capabilities` says what this build of lotar can do, so a client shows only the features it has:
