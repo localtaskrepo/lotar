@@ -1,26 +1,25 @@
-//! A long-lived `git cat-file --batch` reader.
+//! Long-lived `git` processes that answer one request line after another.
 
 use super::*;
+use std::io::Write;
 
-/// A long-lived `git cat-file --batch` process: each read is one request
-/// line and one response, so reading many blobs costs one spawn. A reader
-/// thread parses the responses, so a read can give up after a timeout
-/// (DEV-466).
-pub struct BlobBatch {
+/// A `git` process that answers each request on its input, so many requests
+/// cost one spawn. A reader thread parses the responses, so a request can
+/// give up after a timeout (DEV-466).
+struct GitBatch<R> {
     child: std::process::Child,
     /// `None` once [`Drop`] closed it.
     stdin: Option<std::process::ChildStdin>,
-    responses: std::sync::mpsc::Receiver<std::io::Result<Option<String>>>,
+    responses: std::sync::mpsc::Receiver<std::io::Result<R>>,
     timeout: std::time::Duration,
 }
 
-impl BlobBatch {
-    pub fn spawn(repo_root: &Path) -> std::io::Result<Self> {
-        Self::spawn_within(crate::utils::git::git_command(repo_root).args(["cat-file", "--batch"]).command_mut(), crate::utils::git::GIT_TIMEOUT)
-    }
+type Responses = std::io::BufReader<std::process::ChildStdout>;
 
-    /// Runs `command` as the batch process; each read waits at most `timeout`.
-    fn spawn_within(command: &mut std::process::Command, timeout: std::time::Duration) -> std::io::Result<Self> {
+impl<R: Send + 'static> GitBatch<R> {
+    /// Runs `command`, whose responses `read` parses; each request waits at
+    /// most `timeout`.
+    fn spawn(command: &mut std::process::Command, timeout: std::time::Duration, read: fn(&mut Responses) -> std::io::Result<R>) -> std::io::Result<Self> {
         use std::process::Stdio;
         command.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
         let mut child = crate::utils::git::spawn_in_process_group(command)?;
@@ -30,7 +29,7 @@ impl BlobBatch {
         std::thread::spawn(move || {
             let mut stdout = std::io::BufReader::new(stdout);
             loop {
-                let response = Self::read_response(&mut stdout);
+                let response = read(&mut stdout);
                 let failed = response.is_err();
                 if sender.send(response).is_err() || failed {
                     break;
@@ -40,29 +39,79 @@ impl BlobBatch {
         Ok(Self { child, stdin: Some(stdin), responses, timeout })
     }
 
-    /// The blob at `rev:path`, `Ok(None)` when it does not exist there (a
-    /// root commit's parent, a file added or deleted by the commit). An `Err`
-    /// means the process is unusable; `TimedOut` when it did not answer.
-    pub fn read(&mut self, rev: &str, path: &str) -> std::io::Result<Option<String>> {
-        use std::io::Write;
+    /// The response to `request`. An `Err` means the process is unusable;
+    /// `TimedOut` when it did not answer.
+    fn ask(&mut self, request: &str) -> std::io::Result<R> {
         use std::sync::mpsc::RecvTimeoutError;
-        if GitHistory::ensure_safe_git_rev(rev).is_err() || path.contains('\n') {
-            return Ok(None);
-        }
-        let stdin = self.stdin.as_mut().ok_or_else(|| std::io::Error::other("git cat-file input closed"))?;
-        writeln!(stdin, "{}:{}", rev, path)?;
+        let stdin = self.stdin.as_mut().ok_or_else(|| std::io::Error::other("git input closed"))?;
+        stdin.write_all(request.as_bytes())?;
         stdin.flush()?;
         match self.responses.recv_timeout(self.timeout) {
             Ok(response) => response,
             Err(RecvTimeoutError::Timeout) => {
                 crate::utils::git::kill_process_group(&mut self.child);
-                Err(std::io::Error::new(std::io::ErrorKind::TimedOut, format!("git cat-file did not finish within {}s", self.timeout.as_secs())))
+                Err(std::io::Error::new(std::io::ErrorKind::TimedOut, format!("git did not finish within {}s", self.timeout.as_secs())))
             }
-            Err(RecvTimeoutError::Disconnected) => Err(std::io::Error::other("git cat-file exited")),
+            Err(RecvTimeoutError::Disconnected) => Err(std::io::Error::other("git exited")),
         }
     }
+}
 
-    fn read_response(stdout: &mut impl std::io::BufRead) -> std::io::Result<Option<String>> {
+/// A `git diff-tree --stdin` process that lists the files a commit renamed.
+pub(super) struct RenameBatch(GitBatch<Vec<(String, String)>>);
+
+impl RenameBatch {
+    pub(super) fn spawn(repo_root: &Path) -> std::io::Result<Self> {
+        let mut command = crate::utils::git::git_command(repo_root);
+        let command = command.args(super::commits::RENAMES).arg("--stdin").command_mut();
+        GitBatch::spawn(command, crate::utils::git::GIT_TIMEOUT, Self::read_response).map(Self)
+    }
+
+    /// The old and the new path of each file `commit`, a full hash, renamed.
+    pub(super) fn read(&mut self, commit: &str) -> std::io::Result<Vec<(String, String)>> {
+        // git sends a line that names no commit back as it is, and with it
+        // all it has written before.
+        self.0.ask(&format!("{commit}\nend\n"))
+    }
+
+    fn read_response(stdout: &mut Responses) -> std::io::Result<Vec<(String, String)>> {
+        use std::io::BufRead;
+        let mut response = Vec::new();
+        while response != b"end\n" && !response.ends_with(b"\0end\n") {
+            if stdout.read_until(b'\n', &mut response)? == 0 {
+                return Err(std::io::Error::other("git diff-tree exited"));
+            }
+        }
+        response.truncate(response.len() - b"end\n".len());
+        Ok(GitHistory::parse_renames(&response))
+    }
+}
+
+/// A long-lived `git cat-file --batch` process that reads files.
+pub struct BlobBatch(GitBatch<Option<String>>);
+
+impl BlobBatch {
+    pub fn spawn(repo_root: &Path) -> std::io::Result<Self> {
+        Self::spawn_within(crate::utils::git::git_command(repo_root).args(["cat-file", "--batch"]).command_mut(), crate::utils::git::GIT_TIMEOUT)
+    }
+
+    /// Runs `command` as the batch process; each read waits at most `timeout`.
+    fn spawn_within(command: &mut std::process::Command, timeout: std::time::Duration) -> std::io::Result<Self> {
+        GitBatch::spawn(command, timeout, Self::read_response).map(Self)
+    }
+
+    /// The blob at `rev:path`, `Ok(None)` when it does not exist there (a
+    /// root commit's parent, a file added or deleted by the commit). An `Err`
+    /// means the process is unusable; `TimedOut` when it did not answer.
+    pub fn read(&mut self, rev: &str, path: &str) -> std::io::Result<Option<String>> {
+        if GitHistory::ensure_safe_git_rev(rev).is_err() || path.contains('\n') {
+            return Ok(None);
+        }
+        self.0.ask(&format!("{rev}:{path}\n"))
+    }
+
+    fn read_response(stdout: &mut Responses) -> std::io::Result<Option<String>> {
+        use std::io::{BufRead, Read};
         let mut header = String::new();
         if stdout.read_line(&mut header)? == 0 {
             return Err(std::io::Error::other("git cat-file exited"));
@@ -85,12 +134,12 @@ impl BlobBatch {
     }
 }
 
-/// How long a dropped [`BlobBatch`] waits for git to exit at the end of its
+/// How long a dropped [`GitBatch`] waits for git to exit at the end of its
 /// input before it is killed.
 const BLOB_BATCH_EXIT_WAIT: std::time::Duration = std::time::Duration::from_secs(1);
 
-impl Drop for BlobBatch {
-    /// Closes git's input, so a healthy `git cat-file --batch` exits on its
+impl<R> Drop for GitBatch<R> {
+    /// Closes git's input, so a healthy one exits on its
     /// own; only one still running after [`BLOB_BATCH_EXIT_WAIT`] is killed.
     /// Killing walks the process table (DEV-808), which a normal end of the
     /// activity feed does not need (DEV-935).

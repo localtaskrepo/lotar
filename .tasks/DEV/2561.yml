@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2027-01-01T15:24:21.148775+00:00
-modified: 2027-01-01T18:22:12.473050+00:00
+modified: 2027-01-01T18:58:19.960301+00:00
 effort: 2.21pt
 relationships:
   depends_on:
@@ -229,6 +229,12 @@ comments:
       reason: the merge starts it
     next: 'Merge: rebase on main a4093ab51, full CI run, fast-forward'
   job: job-20270101T181910.646Z-93
+- date: 2027-01-01T18:58:18.609250+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-2561` onto `main` conflicts in `crates/lotar-lib/src/cli/handlers/stats/status.rs`; lotar aborted the rebase, `agent/DEV-2561` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af988a9e9796d63e93533b0a2b206349825fb62405b736c46584935a7d06cf475
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aff58d83769f4757a7d37f4322708ca26ecddf8dec351462a5892c6cf7d877952
@@ -236,6 +242,7 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab6e324834660f3fa960501e16994d3805d9347ae060f402a4abcc434ff783831
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af76e239799cdbcb678306da6c6fb742194c59b7323ec86d8c13c394783836522
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac1250457b8ed1b72b09ba27624c72d8ff5168a1362859aa892c2780df39f91ff
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A601e33519119fc7fb3694a6a66d997b59b36afce5a32093a2b3c3d5879f9dd90
 description: |-
   `lotar stats time-in-status` didn't finish within 100 s on this repo (spare pass DEV-2559). The time grows with the number of tickets looked at, also with a short `--since`.
 
@@ -511,4 +518,9 @@ history:
   - field: tags
     old: spare, review-passed
     new: spare
+- at: 2027-01-01T18:58:19.960301+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A601e33519119fc7fb3694a6a66d997b59b36afce5a32093a2b3c3d5879f9dd90
 fix_provider: claude

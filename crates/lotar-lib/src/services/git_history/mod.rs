@@ -18,12 +18,16 @@ use crate::types::{TaskChange, TaskChangeLogEntry};
 
 mod activity;
 mod blob_batch;
+mod commit_log;
 mod commits;
+mod reader;
 mod values;
 
 pub use activity::{ActivityCommit, ActivityFeedChange, ActivityFeedHistoryEntry, ActivityFeedItem, ActivityItem, AuthorActivity, ChangedTaskSummary, GroupBy};
 pub use blob_batch::BlobBatch;
+use blob_batch::RenameBatch;
 pub use commits::FileCommitEvent;
+pub use reader::HistoryReader;
 pub use values::{ValueChange, ValueHistory};
 
 #[derive(Debug, Clone)]
@@ -39,6 +43,7 @@ struct ParsedCommit {
 pub struct GitHistory;
 
 /// NUL-separated `git log` commit header fields.
+#[derive(Clone)]
 struct CommitHeader {
     sha: String,
     author: String,
@@ -208,24 +213,22 @@ impl GitHistory {
         crate::utils::yaml::from_str::<Task>(content).ok()
     }
 
-    /// Reads through the shared batch process when it is running, and falls
-    /// back to `git show` when it could not start or has failed. A batch
-    /// that timed out is an error: git hangs, and `git show` would too.
-    fn load_task_version_batched(blobs: &mut Option<BlobBatch>, repo_root: &Path, commit: &str, file_rel: &Path) -> Result<Option<Task>, String> {
+    /// A task file's text at a commit, `None` when it isn't there. Reads
+    /// through the shared batch process when it is running, and falls back to
+    /// `git show` when it could not start or has failed. A batch that timed
+    /// out is an error: git hangs, and `git show` would too.
+    fn show_file_batched(blobs: &mut Option<BlobBatch>, repo_root: &Path, commit: &str, file_rel: &Path) -> Result<Option<String>, String> {
         if let Some(batch) = blobs.as_mut() {
             match batch.read(commit, &Self::git_path_str(file_rel)) {
-                Ok(content) => return Ok(content.and_then(|text| Self::parse_task_yaml(&text))),
+                Ok(content) => return Ok(content),
                 Err(e) if e.kind() == std::io::ErrorKind::TimedOut => return Err(format!("Failed to run git: {}", e)),
                 Err(_) => *blobs = None,
             }
         }
-        Ok(Self::load_task_version(repo_root, commit, file_rel))
+        Ok(Self::show_file_at(repo_root, commit, file_rel).ok())
     }
 
-    fn load_task_version(repo_root: &Path, commit: &str, file_rel: &Path) -> Option<Task> {
-        match Self::show_file_at(repo_root, commit, file_rel) {
-            Ok(content) => Self::parse_task_yaml(&content),
-            Err(_) => None,
-        }
+    fn load_task_version_batched(blobs: &mut Option<BlobBatch>, repo_root: &Path, commit: &str, file_rel: &Path) -> Result<Option<Task>, String> {
+        Ok(Self::show_file_batched(blobs, repo_root, commit, file_rel)?.and_then(|text| Self::parse_task_yaml(&text)))
     }
 }

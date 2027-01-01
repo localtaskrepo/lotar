@@ -104,6 +104,7 @@ pub(crate) fn run(
             return Err("Not in a git repository; --transitions requires git history".into());
         };
         renderer.log_debug(format_args!("[START] tasks_pre={} repo_root={} tasks_rel={}", tasks.len(), repo_root.display(), tasks_rel.display()));
+        let mut reader = crate::services::git_history::HistoryReader::for_tickets(&repo_root, &resolver.path);
         tasks.retain(|(id, _t)| {
             // Find the corresponding file via the canonical ID parse
             let Ok(parsed) = crate::storage::TaskId::parse(id) else {
@@ -113,7 +114,7 @@ pub(crate) fn run(
                 return false;
             };
             let file_rel = tasks_rel.join(file_abs.strip_prefix(&resolver.path).unwrap_or(&file_abs));
-            let Ok(history) = crate::services::git_history::GitHistory::value_history(&repo_root, &resolver.path, &file_rel, parse_status_from_yaml) else {
+            let Ok(history) = reader.value_history(&file_rel, parse_status_from_yaml) else {
                 return false;
             };
             let reached = |status: &TaskStatus| enum_token_eq(status.as_str(), trans_status.as_str());

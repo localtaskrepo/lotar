@@ -1,7 +1,7 @@
 //! What each commit of a ticket changed in one value, such as its status, also
 //! when the ticket was changed on branches that were merged later (DEV-2299).
 
-use super::commits::TicketCommits;
+use super::commits::{GraphCommit, TicketCommits};
 use super::*;
 
 /// One version of the ticket: a commit that changed its file, or a merge
@@ -91,46 +91,44 @@ impl<T: PartialEq> ValueHistory<T> {
     }
 }
 
-impl GitHistory {
+impl HistoryReader {
     /// The history of the value `read` finds in the text of a ticket's file;
     /// versions where it finds none are passed over. Takes the ticket's
-    /// commits from [`Self::list_commits_for_task`]'s list, plus the merges
-    /// that decided its text.
-    pub fn value_history<T: PartialEq>(
-        repo_root: &Path,
-        tasks_root: &Path,
-        file_rel: &Path,
-        read: impl Fn(&str) -> Option<T>,
-    ) -> Result<ValueHistory<T>, String> {
-        let TicketCommits { events, merged } = Self::ticket_commits(repo_root, tasks_root, file_rel)?;
-        let text_of = |event: &FileCommitEvent| Self::show_file_at(repo_root, &event.commit, &event.path).ok();
+    /// commits from [`GitHistory::list_commits_for_task`]'s list, plus the
+    /// merges that decided its text.
+    pub fn value_history<T: PartialEq>(&mut self, file_rel: &Path, read: impl Fn(&str) -> Option<T>) -> Result<ValueHistory<T>, String> {
+        let TicketCommits { events, merged } = self.ticket_commits(file_rel)?;
         // The redirect a move leaves has none of the ticket's values.
         let value_of = |text: &str| crate::storage::moves::stub_target_in(text).is_none().then(|| read(text)).flatten();
         // Without commits, `merged` comes from another ticket's merge, and
         // `commit_graph` without paths would list the whole repository.
         if !merged || events.is_empty() {
-            let commits = events.iter().rev().enumerate().map(|(index, event)| {
-                let parents = index.checked_sub(1).into_iter().collect();
-                (parents, event.commit.clone(), event.date, text_of(event).as_deref().and_then(value_of))
-            });
-            return Ok(ValueHistory::new(commits.collect()));
+            let mut commits = Vec::with_capacity(events.len());
+            for (index, event) in events.into_iter().rev().enumerate() {
+                let value = self.text_at(&event.commit, &event.path)?.as_deref().and_then(value_of);
+                commits.push((index.checked_sub(1).into_iter().collect(), event.commit, event.date, value));
+            }
+            return Ok(ValueHistory::new(commits));
         }
 
-        let texts: HashMap<&str, String> = events.iter().filter_map(|event| Some((event.commit.as_str(), text_of(event)?))).collect();
+        let mut texts: HashMap<&str, String> = HashMap::new();
+        for event in &events {
+            if let Some(text) = self.text_at(&event.commit, &event.path)? {
+                texts.insert(&event.commit, text);
+            }
+        }
         let created = |text: &str| crate::storage::task::parse_task_yaml_tolerant(text).map(|task| task.created);
         let known: HashSet<String> = texts.values().filter_map(|text| created(text)).collect();
         let mut positions: HashMap<String, usize> = HashMap::new();
         let mut commits = Vec::new();
-        for (commit, parents, date) in Self::commit_graph(repo_root, &events)? {
+        for (commit, parents, date) in self.commit_graph(&events)? {
             let value = if events.iter().any(|event| event.commit == commit) {
                 texts.get(commit.as_str()).and_then(|text| value_of(text))
             } else {
                 // A merge, or a commit of another ticket that had the same
                 // path, which was created at another time.
-                Self::path_at_commit(repo_root, &events, &commit, file_rel)?
-                    .and_then(|path| Self::show_file_at(repo_root, &commit, &path).ok())
-                    .filter(|text| created(text).is_some_and(|created| known.contains(&created)))
-                    .and_then(|text| value_of(&text))
+                let text = self.ticket_text_at(&events, &commit, file_rel)?;
+                text.filter(|text| created(text).is_some_and(|created| known.contains(&created))).and_then(|text| value_of(&text))
             };
             let parents = parents.iter().filter_map(|parent| positions.get(parent).copied()).collect();
             positions.insert(commit.clone(), commits.len());
@@ -139,15 +137,27 @@ impl GitHistory {
         Ok(ValueHistory::new(commits))
     }
 
-    /// The commits that changed a path of `events`, and the merges between
-    /// them, parents first: the hash, the nearest of these commits before it
-    /// on each side, and the date.
-    fn commit_graph(repo_root: &Path, events: &[FileCommitEvent]) -> Result<Vec<(String, Vec<String>, Timestamp)>, String> {
-        let paths: HashSet<String> = events.iter().map(|event| format!(":(literal){}", Self::git_path_str(&event.path))).collect();
+    /// The file's text in a `commit` that isn't one of `events`, at the
+    /// latest of the ticket's paths that the commit holds.
+    fn ticket_text_at(&mut self, events: &[FileCommitEvent], commit: &str, current: &Path) -> Result<Option<String>, String> {
+        for path in GitHistory::paths_of(events, current) {
+            let text = self.text_at(commit, Path::new(&path))?;
+            if text.is_some() {
+                return Ok(text);
+            }
+        }
+        Ok(None)
+    }
+}
+
+impl GitHistory {
+    /// The commits that changed one of `paths`, and the merges between them,
+    /// parents first.
+    pub(super) fn commit_graph(repo_root: &Path, paths: &HashSet<String>) -> Result<Vec<GraphCommit>, String> {
         let output = crate::utils::git::git_command(repo_root)
             // `--parents` makes `%P` the parents within this list.
             .args(["log", "--parents", "--date-order", "--reverse", "--pretty=format:%H%x00%P%x00%cI", "HEAD", "--"])
-            .args(paths)
+            .args(paths.iter().map(|path| format!(":(literal){path}")))
             .output()
             .map_err(|e| format!("Failed to run git: {}", e))?;
         if !output.status.success() {

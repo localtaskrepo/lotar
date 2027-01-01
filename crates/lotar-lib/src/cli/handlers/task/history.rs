@@ -1,7 +1,7 @@
 use crate::cli::args::task::HistoryField;
 use crate::errors::LoTaRResult;
 use crate::output::OutputRenderer;
-use crate::services::git_history::GitHistory;
+use crate::services::git_history::{GitHistory, HistoryReader};
 use crate::services::task_field_diff::{FieldChange, archive_change, field_changes, moved_from_change, moved_to_change};
 use crate::storage::TaskId;
 use crate::storage::identity::aliases_match;
@@ -85,7 +85,7 @@ pub fn handle_history_by_field(
             HistoryField::Tags => serde_json::json!(task.tags),
         })
     };
-    let history = GitHistory::value_history(&context.repo_root, &resolver.path, &context.file_repo_path, read)?;
+    let history = HistoryReader::for_ticket(&context.repo_root, &resolver.path).value_history(&context.file_repo_path, read)?;
     // The commit that added the ticket has no old value and is left out.
     let changes = history.changes().filter_map(|change| {
         let old = change.old.first()?;

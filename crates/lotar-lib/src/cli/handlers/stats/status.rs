@@ -1,4 +1,5 @@
 use crate::errors::LoTaRResult;
+use crate::services::git_history::HistoryReader;
 use crate::storage::task::parse_status_from_yaml;
 use crate::utils::time::Rfc3339;
 use jiff::Timestamp;
@@ -45,7 +46,7 @@ pub(crate) fn run_status(
         .ok_or_else(|| format!("Task '{}' not found", full_task_id))?;
     let file_rel = tasks_rel.join(file.strip_prefix(&resolver.path).unwrap_or(&file));
 
-    let Some(durations) = status_durations(&repo_root, &resolver.path, &file_rel, since_dt, until_dt)? else {
+    let Some(durations) = status_durations(&mut HistoryReader::for_ticket(&repo_root, &resolver.path), &file_rel, since_dt, until_dt)? else {
         match renderer.format {
             crate::output::OutputFormat::Json => {
                 let obj = serde_json::json!({
@@ -146,8 +147,9 @@ pub(crate) fn run_time_in_status(
     // For each task file, list commits in window and build status timeline
     // Then compute durations per status on [since, until]
     let mut results: Vec<(String, i64, Vec<serde_json::Value>)> = Vec::new();
+    let mut reader = HistoryReader::for_tickets(&repo_root, &base);
     for (id, file_rel) in task_files.into_iter() {
-        let Some(durations) = status_durations(&repo_root, &base, &file_rel, since_dt, until_dt)? else {
+        let Some(durations) = status_durations(&mut reader, &file_rel, since_dt, until_dt)? else {
             continue;
         };
         // Skip empty
@@ -217,16 +219,13 @@ type StatusSnapshot = (Timestamp, Option<crate::types::TaskStatus>);
 /// Seconds a task file spent in each status within `since..=until`, up to now
 /// at most, replayed from its git history. `None` when the file has no commits up to `until`.
 fn status_durations(
-    repo_root: &std::path::Path,
-    tasks_root: &std::path::Path,
+    reader: &mut HistoryReader,
     file_rel: &std::path::Path,
     since_dt: Timestamp,
     until_dt: Timestamp,
 ) -> LoTaRResult<Option<std::collections::BTreeMap<String, i64>>> {
-    use crate::services::git_history::GitHistory;
-
     // A moved task's history includes its time under earlier IDs (DEV-183).
-    let history = GitHistory::value_history(repo_root, tasks_root, file_rel, parse_status_from_yaml)?;
+    let history = reader.value_history(file_rel, parse_status_from_yaml)?;
     // Versions that don't change the status are kept as `None`: the first one starts the clock.
     let snaps: Vec<StatusSnapshot> =
         history.timeline().into_iter().filter(|(date, _)| *date <= until_dt).map(|(date, status)| (date, status.cloned())).collect();
