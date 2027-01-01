@@ -10,6 +10,11 @@
     height: auto;
 }
 
+/* Drawn at the width it is shown at: shrinking it makes its dates unreadable. */
+.markdown-content .markdown-mermaid svg[aria-roledescription='gantt'] {
+    max-width: none;
+}
+
 .markdown-content .markdown-mermaid__error {
     margin: calc(-1 * var(--space-1)) 0 var(--space-2);
     color: var(--color-danger-strong);

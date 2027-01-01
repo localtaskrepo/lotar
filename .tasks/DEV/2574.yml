@@ -1,0 +1,39 @@
+title: 'Notifications: a typo in notifications.waiting_filter silences the tickets it had kept quiet, also after it is fixed'
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+created: 2027-01-01T21:42:12.570386+00:00
+modified: 2027-01-01T21:42:16.789063+00:00
+effort: 2.21pt
+relationships:
+  depends_on:
+  - DEV-2571
+description: |-
+  Found in the review of DEV-2571, by reading the code (not reproduced on a server).
+
+  A ticket waits for the user and the filter keeps it quiet, because triage hasn't tagged it yet. If the filter then becomes unusable (a typo such as `tagg:triaged`) and is fixed again, the user is never told about that ticket for its current question, also not once it has the tag.
+
+  ## Cause
+
+  - `Filter::read` in `crates/lotar-lib/src/services/push/served.rs` returns `None` for a filter that can't be used, the same as for no filter: no filter text, everything matches.
+  - `Turns::look` in `crates/lotar-lib/src/services/push/turns.rs` takes that for a changed setting: it doesn't announce the ticket, but sets `turn.announced`. After the fix it counts as announced.
+  - The docs say a filter that can't be used "keeps nothing quiet: every waiting ticket is announced".
+
+  ## Plan
+
+  Tell "can't be used" from "no filter". A ticket that was quiet when the filter broke stays unannounced and remembered as quiet, so it is announced when it matches the repaired filter. Tickets that start waiting meanwhile are announced, as now.
+
+  ## Done when
+
+  - [ ] Quiet under a good filter, then a bad one, then the good one again, then tagged: one message (test that fails before the fix).
+  - [ ] A ticket that starts waiting while the filter is bad is still announced once (test).
+  - [ ] `docs/help/config.md` says what happens to tickets that were quiet already.
+tags:
+- notifications
+history:
+- at: 2027-01-01T21:42:16.789063+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.21pt

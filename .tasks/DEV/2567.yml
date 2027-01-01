@@ -1,11 +1,10 @@
 title: 'Task panel: text on a critical (red) gantt bar is hard to read in light mode'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2027-01-01T17:27:54.620022+00:00
-modified: 2027-01-01T21:07:33.086710+00:00
+modified: 2027-01-01T21:33:45.812768+00:00
 effort: 2.19pt
 relationships:
   depends_on:
@@ -13,6 +12,8 @@ relationships:
   related:
   - DEV-2565
   - DEV-2570
+  - DEV-2573
+  - DEV-1523
 comments:
 - date: 2027-01-01T21:03:10.870462+00:00
   author: claude
@@ -88,6 +89,40 @@ comments:
       reason: the merge runs them
     next: Merge
   job: job-20270101T210344.244Z-2
+- date: 2027-01-01T21:28:58.447790+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2567` is in `main`.
+
+    - Rebased `agent/DEV-2567` onto `main` (`ec665c070623`): `67ba9d503ecb`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 16 min on `67ba9d503ecb`: https://github.com/localtaskrepo/lotar/actions/runs/53200176627
+    - Fast-forwarded `main` to `67ba9d503ecb`
+    - Amended the pending `.tasks` changes into the merged commit: `389140cf1117`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 389140cf1
+      what: 'DEV-2567 Task panel: text on a critical (red) gantt bar is hard to read in light mode'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53200176627'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53200176627'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53200176627'
+- date: 2027-01-01T21:33:12.381494+00:00
+  author: automation
+  text: DEV-2567 is on main (`@localtaskrepo/lotar` at `389140cf1`, `step lotar` at `389140cf1`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 389140cf11176392e3a3e5f70d3c518231403721
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8f369f30d2d3774e78a45e83d6c39371ae81702e3c4e2da014bc05aea5a03d5b
 - attachment: task-page-after-dark-1440.6be9fa8c90fc055d8c319dc887230291.png
@@ -115,6 +150,8 @@ references:
 - attachment: task-panel-before-light-1920.35c1997e4838c29b2e003cbe8b8fbe3f.png
 - attachment: task-panel-before-light-390.e5b672e7f0bdb49baaa42a18bc350d45.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A11fbad1c46e459dd68bf8591e0977af774529c9171e9a15f67310f9d7731f448
+releases:
+- 34
 description: |-
   Since mermaid 13 (DEV-2565) the label on a `crit` gantt bar is hard to read: in light mode dark text (`#1f2240`) on pure red (`#ff0000`), contrast 3.86:1; in dark mode pale text (`#e8e9f7`) on the same red, 3.32:1 (measured here; the review that found this looked at light mode only).
 
@@ -348,5 +385,49 @@ history:
     new: '@merge'
   - field: tags
     old: ui, spare, review-passed
+    new: ui, spare
+- at: 2027-01-01T21:29:04.853340+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, live-pending
+- at: 2027-01-01T21:29:26.964772+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2573"]}'
+- at: 2027-01-01T21:33:10.572282+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2027-01-01T21:33:21.889867+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2027-01-01T21:33:29.808176+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, spare, live-pending
+    new: ui, spare, live-closing
+- at: 2027-01-01T21:33:35.544658+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2027-01-01T21:33:44.982898+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2027-01-01T21:33:45.812768+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, spare, live-closing
     new: ui, spare
 fix_provider: claude

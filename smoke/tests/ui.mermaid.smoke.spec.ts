@@ -18,6 +18,14 @@ const CRITICAL_GANTT = [
     '  Release :crit, b, 2027-01-06, 5d',
     '```',
 ].join('\n');
+const gantt = (bars: number) =>
+    [
+        '```mermaid',
+        'gantt',
+        '  dateFormat YYYY-MM-DD',
+        ...Array.from({ length: bars }, (_, n) => `  Example step ${n + 1} :s${n}, 2027-01-${10 + n * 2}, 4d`),
+        '```',
+    ].join('\n');
 const INVALID = ['```mermaid', 'flowchart LR', '  A -->', '```'].join('\n');
 
 /** The contrast of a gantt label with the bar drawn under its middle. Runs in the page. */
@@ -120,6 +128,52 @@ describe.concurrent('UI Mermaid diagrams', () => {
                             expect(await contrast(page.locator('.task-panel__comment'))).toBeGreaterThanOrEqual(4.5);
                         },
                         { context: { colorScheme } },
+                    );
+                } finally {
+                    await server.stop();
+                }
+            } finally {
+                await workspace.dispose();
+            }
+        });
+    }
+
+    // DEV-2570: a gantt shrunk to the panel's width had text 4-5 px high.
+    for (const width of [1440, 390]) {
+        it(`draws gantt labels and dates at a readable size at ${width} px`, async ({ expect }) => {
+            const workspace = await SmokeWorkspace.create();
+            try {
+                const created = await workspace.addTask('Gantt task', {
+                    args: ['--description', `${gantt(1)}\n\n${gantt(10)}`],
+                });
+                const server = await startLotarServer(workspace);
+                try {
+                    await withPage(
+                        `${server.url}/task/${created.id}`,
+                        async (page) => {
+                            const diagrams = page
+                                .getByRole('button', { name: 'Edit description' })
+                                .getByTestId('markdown-mermaid');
+                            await expect.poll(() => diagrams.count()).toBe(2);
+                            for (const diagram of await diagrams.all()) {
+                                const { heights, gaps } = await diagram.evaluate((element) => {
+                                    const boxes = (selector: string) =>
+                                        [...element.querySelectorAll(selector)].map((text) =>
+                                            text.getBoundingClientRect(),
+                                        );
+                                    const dates = boxes('.tick text');
+                                    return {
+                                        heights: boxes('svg text').map((box) => box.height),
+                                        gaps: dates.slice(1).map((box, n) => box.left - dates[n]!.right),
+                                    };
+                                });
+                                expect(Math.min(...heights)).toBeGreaterThanOrEqual(10);
+                                expect(gaps.length).toBeGreaterThan(1);
+                                expect(Math.min(...gaps)).toBeGreaterThan(0);
+                            }
+                            expect(await page.evaluate(() => document.scrollingElement!.scrollWidth)).toBe(width);
+                        },
+                        { context: { viewport: { width, height: 900 } } },
                     );
                 } finally {
                     await server.stop();

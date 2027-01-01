@@ -52,6 +52,21 @@ describe('renderMermaidBlocks', () => {
         expect(root.querySelector<HTMLElement>('.markdown-mermaid')?.dataset.mode).toBe('dark')
     })
 
+    it('draws a gantt at the width of its box, and no narrower than it stays readable', async () => {
+        for (const [box, drawn] of [
+            [900, 900],
+            [336, 560],
+        ]) {
+            const root = rendered('```mermaid\ngantt\n  Release :b, 2027-01-06, 5d\n```')
+            Object.defineProperty(root.querySelector('pre'), 'clientWidth', { value: box })
+            const mermaid = fakeMermaid()
+            await renderMermaidBlocks(root, 'light', async () => mermaid)
+            expect(mermaid.initialize).toHaveBeenLastCalledWith(
+                expect.objectContaining({ gantt: { useWidth: drawn, useMaxWidth: false } }),
+            )
+        }
+    })
+
     it('keeps an invalid block as code with its error', async () => {
         const root = rendered('```mermaid\nsequenceDiagram\n  A -->>> B: hi\n```')
         const mermaid = fakeMermaid()

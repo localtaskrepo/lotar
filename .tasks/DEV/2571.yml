@@ -1,19 +1,86 @@
 title: 'Notifications: a filter for which waiting tickets are announced, once per question'
-status: InProgress
+status: Merging
 priority: High
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2027-01-01T21:11:10.636418+00:00
-modified: 2027-01-01T21:12:13.981772+00:00
+modified: 2027-01-01T21:42:29.312028+00:00
 effort: 3.31pt
 relationships:
   blocks:
   - DEV-2572
+  - DEV-2574
   related:
   - DEV-2529
+comments:
+- date: 2027-01-01T21:32:08.231580+00:00
+  author: claude
+  text: |-
+    Waiting tickets can now be filtered before they notify, and each question notifies once. Not live yet; lotar commits this after the job.
+
+    - **Setting:** `notifications.waiting_filter`, a `lotar list` query such as `tag:triaged`. Global, or per project (the project's wins; `has:waiting` announces everything there). Unset: every waiting ticket, as before.
+    - **Once per question:** an agent taking the ticket and giving it back is silent. It notifies again for a newer open question, or after it left the waiting status or went to another person.
+    - **No burst:** changing the setting or upgrading announces nothing that waits and matches already.
+    - **Bad query:** every waiting ticket is announced, the server's log says why, and `config validate` and `verify` report an error.
+    - **Unchanged:** waiting badge, `waiting_count`, `has:waiting`.
+    - **Also fixed:** `serve` stopped watching files when the system refused file events, even with polling switched on. Now polling carries on, so the push tests run in the sandbox.
+    - **Failed in the sandbox:** tests in `dev503`, `dev510`, `dev584`, `dev626`, `dev733`, `dev1753` and `hosted::tests`. The errors I could read are refused `/tmp` access and workers or agents that don't start; the merge should run them outside it.
+    - **Overlap with main:** none.
+    - **Guidance:** no durable finding.
+  report:
+    checks:
+    - command: npm run lint:frontend, lint:js, lint:backend, lint:fmt, lint:gates
+      result: passed
+    - command: npm run lint:workflows
+      result: not_run
+      reason: the sandbox refuses uv's cache; no workflow changed
+    - command: 'nextest: push, config, verify, status feed, serve, goldens'
+      result: passed
+    - command: 'nextest: agent job, worker and T3 session tests'
+      result: not_run
+      reason: 14 of them failed in the sandbox, which refuses ps, /tmp sockets and agent starts
+    - command: vitest UI unit suite
+      result: passed
+    - command: smoke perf.budgets (the one test:changed picks)
+      result: not_run
+      reason: no browser in the sandbox
+    next: Merge; after install set notifications.waiting_filter (DEV-2572)
+  job: job-20270101T211146.024Z-6
+- date: 2027-01-01T21:42:22.404340+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    The filter does what the ticket asks. One minor problem is filed as its own ticket.
+
+    - **Read:** the whole diff of `61ed9bf56`, the push, status feed and config code around it, the docs, and DEV-2572, which builds on this.
+    - **Done when:** all six points are covered by the code, each behaviour with a test. No names or tags of this setup are defaults.
+    - **Unchanged:** the waiting badge, `waiting_count` and `has:waiting` don't read the filter.
+    - **Tests that failed in the fix agent's sandbox:** `dev503`, `dev510`, `dev584`, `dev626`, `dev733`, `dev1753` and `hosted::tests` all pass here, so the sandbox was the cause.
+    - **Extra fix in `web_server/watch.rs`:** small and right. Polling goes on when file events are refused; without polling nothing changes.
+    - **Merge:** no conflict with main at `389140cf1`.
+    - **No UI change:** only types in `view/api/types.ts`, so no screenshots.
+
+    **Minor, filed:** [DEV-2574](https://lotar.pyxzl.net/task/DEV-2574), starts after this is on main. If the filter gets a typo, tickets it kept quiet until then count as announced without a message, also after the typo is fixed. Found by reading the code, not reproduced on a server.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: 'cargo nextest: push, filter, config, verify, serve, status feed, help (497 tests)'
+      result: passed
+    - command: 'cargo nextest: dev503, dev510, dev584, dev626, dev733, dev1753, hosted, watch (264 tests)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Merge
+  job: job-20270101T213452.056Z-25
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5605cf08df58de8044e4a58f6c72d0a4abf164caec42e1e61a7e49bbf9b468b1
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac8a48a31e5eb1831260d6a31c8d0356728d448c5dac2bfb95f7cb86c0a71b5bd
 description: |-
   A notification for "a ticket starts waiting for you" comes the moment a ticket gets a waiting status, before a triage agent has looked at it. Most of them don't need the owner. mallox in the chat thread, 2027-01-01: "I'm getting notified at the wrong point in time. Triage hasn't processed the tickets I believe and I get notified for things that don't need me. [...] for us it creates too much noise". Design approved by him the same day ("Filter first, then notify rule").
 
@@ -35,10 +102,12 @@ description: |-
 
   ## Done when
 
-  - [ ] Without the setting, a ticket that starts waiting is announced as before (test).
-  - [ ] With `tag:triaged`: nothing when a ticket starts waiting; one message once it has the tag and is back with the user; none when an agent takes it and gives it back in the same status; one for a newer open question (tests).
-  - [ ] A bad query is reported, by `config validate` too, and doesn't silence notifications without a word.
-  - [ ] Help and `openapi.json`/schemas agree.
+  - [x] Without the setting, a ticket that starts waiting is announced as before (test).
+  - [x] With `tag:triaged`: nothing when a ticket starts waiting; one message once it has the tag and is back with the user; none when an agent takes it and gives it back in the same status; one for a newer open question (tests).
+  - [x] A bad query is an error in `config validate` and `verify`; until it is fixed every waiting ticket is announced and the server's log says why (tests).
+  - [x] A project's filter wins over the global one; `has:waiting` announces everything in that project (test).
+  - [x] Changing the setting, upgrading, or turning on the first device announces nothing that waits and matches already (tests).
+  - [x] Help and `openapi.json`/schemas agree.
 tags:
 - urgent
 history:
@@ -73,3 +142,57 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5605cf08df58de8044e4a58f6c72d0a4abf164caec42e1e61a7e49bbf9b468b1
+- at: 2027-01-01T21:31:53.734915+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +3 -1 lines
+- at: 2027-01-01T21:31:56.995052+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +6 -6 lines
+- at: 2027-01-01T21:33:12.112684+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2027-01-01T21:33:17.265966+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@review-critical'
+- at: 2027-01-01T21:35:00.663586+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac8a48a31e5eb1831260d6a31c8d0356728d448c5dac2bfb95f7cb86c0a71b5bd
+- at: 2027-01-01T21:42:14.016258+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-2574"]}'
+- at: 2027-01-01T21:42:28.847979+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: urgent
+    new: urgent, review-passed
+- at: 2027-01-01T21:42:29.312028+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-critical'
+    new: '@merge'
+  - field: tags
+    old: urgent, review-passed
+    new: urgent
+fix_provider: claude

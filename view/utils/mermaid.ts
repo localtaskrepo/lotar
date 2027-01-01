@@ -24,6 +24,13 @@ const CRITICAL_BAR: Record<ColorMode, { critBkgColor: string; critTextColor: str
     dark: { critBkgColor: '#cc0000', critTextColor: '#ffffff' },
 }
 
+// A gantt's text has a fixed size, so it is drawn at the width it is shown at
+// and never shrunk (mermaid.css, DEV-2570). In a narrower box, such as on a
+// phone, it keeps this width and scrolls.
+const GANTT_MIN_WIDTH = 560
+/** Space kept between two dates on a gantt's axis, in px. */
+const GANTT_DATE_GAP = 6
+
 // Mermaid is large: load it only when a page shows a diagram. A failed
 // download shows with a retry (MarkdownContent.vue), so the stale-chunk reload
 // leaves it alone (DEV-992).
@@ -65,17 +72,21 @@ export async function renderMermaidBlocks(
         throw error
     }
     // Strict: labels are text, no scripts or click handlers.
-    mermaid.initialize({
+    const config = {
         startOnLoad: false,
         securityLevel: 'strict',
         theme: mode === 'dark' ? 'dark' : 'default',
         themeVariables: CRITICAL_BAR[mode],
-    })
+    }
 
     let downloadFailure: Error | null = null
     for (const element of elements) {
         const source = sources.get(element) ?? element.textContent
         const id = `lotar-mermaid-${++nextId}`
+        mermaid.initialize({
+            ...config,
+            gantt: { useWidth: Math.max(element.clientWidth, GANTT_MIN_WIDTH), useMaxWidth: false },
+        })
         try {
             // Parsing downloads the diagram type's code: its failure stays here too.
             await loadWithInPlaceRecovery(() => mermaid.parse(source))
@@ -88,6 +99,7 @@ export async function renderMermaidBlocks(
             diagram.innerHTML = svg
             sources.set(diagram, source)
             element.replaceWith(diagram)
+            thinGanttDates(diagram)
         } catch (error) {
             // A diagram that drew before keeps its old colors. A block whose
             // diagram type didn't download (Mermaid loads it while parsing)
@@ -108,6 +120,20 @@ export async function renderMermaidBlocks(
     }
     // Left as code, to draw on a retry (MarkdownContent.vue).
     if (downloadFailure !== null) throw downloadFailure
+}
+
+/** Mermaid labels every tick of a gantt's axis, also where the dates overlap: remove those that don't fit. */
+function thinGanttDates(diagram: HTMLElement): void {
+    // By the label's height on the chart: dates can show above and below it.
+    const ends = new Map<string | null, number>()
+    for (const date of diagram.querySelectorAll('svg[aria-roledescription="gantt"] .tick text')) {
+        const { left, right, width } = date.getBoundingClientRect()
+        // Not laid out: nothing to measure.
+        if (!width) return
+        const axis = date.getAttribute('y')
+        if (left < (ends.get(axis) ?? -Infinity) + GANTT_DATE_GAP) date.remove()
+        else ends.set(axis, right)
+    }
 }
 
 /** A chunk download failed, in Chromium, Firefox or Safari, or Vite's CSS preload. */

@@ -1,13 +1,15 @@
 title: 'Task panel: gantt labels and dates are only a few pixels high'
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2027-01-01T21:03:05.470453+00:00
-modified: 2027-01-01T21:25:47.453649+00:00
+modified: 2027-01-01T21:29:57.666944+00:00
 effort: 2.21pt
 relationships:
+  blocks:
+  - DEV-2573
   related:
   - DEV-2567
 comments:
@@ -63,6 +65,40 @@ comments:
   author: automation
   text: 'Screenshot check passed: 48 shots, 4 views; the review starts (STD-1041)'
   job: job-20270101T212500.998Z-10
+- date: 2027-01-01T21:29:45.763570+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    Gantt labels and dates are readable in the panel, on the desktop and on a phone. I reviewed `57908ad5e`.
+
+    - **Size:** in my own run the smallest gantt text is 11 px high at 1920, 1440 and 390 px, with one bar and with ten, also in a comment.
+    - **Phone:** at 390 px the page stays 390 px wide; only the gantt's box scrolls (560 px in 336 px).
+    - **Flowcharts:** before and after look the same in the attached screenshots; in my run they still shrink to the box.
+    - **Harder cases:** long labels, a date axis above and below, and a light/dark switch: no label or date cut off by the edge of the chart. A long section name runs into the bars.
+    - **Screenshots:** the 48 attached shots are there. I viewed most of them as contact sheets, and took my own at the same widths in both modes.
+    - **Test:** the new smoke test measures text height, gaps between dates and page width. I didn't rerun it on the old code; the before screenshots show the tiny text.
+    - **Merge order:** DEV-2567 is now on main as `389140cf1`, with the same content in these files as the commit under this one, so that older copy (`67ba9d503`) should drop out in the rebase.
+
+    **Minor, filed:** [DEV-2573](https://lotar.pyxzl.net/task/DEV-2573). A gantt isn't drawn again when the panel changes width: in the large view it stays 584 px wide in an 838 px box, and in some freshly opened panels it scrolls sideways by 4 px. It starts after this merge.
+  report:
+    checks:
+    - command: smoke ui.mermaid (after build:smoke)
+      result: passed
+    - command: smoke perf.budgets
+      result: passed
+    - command: unit mermaid + MarkdownContent
+      result: passed
+    - command: lint:frontend, lint:js, lint:gates:js, lint:fmt, prettier on the changed TS files
+      result: passed
+    - command: clippy, lint:workflows, cargo machete, vulture
+      result: not_run
+      reason: no Rust, workflow or Python change
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: 'Merge: rebase onto main, which already has DEV-2567'
+  job: job-20270101T212533.916Z-13
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa8921a74be37e5e89fb835eb9fc7335376e600d6b589bccbea6cb6d37e72a8b7
 - attachment: panel-ten-bars-after-dark-1440.2ba1e55957ef1dc30fed72fc2d583713.png
@@ -531,4 +567,27 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2a00a4ad6deb1668f08da9150ab22d52d5ebfe17fe27e0819a115bb14acd21f2
+- at: 2027-01-01T21:29:26.966246+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-2573"]}'
+- at: 2027-01-01T21:29:56.583377+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, review-passed
+- at: 2027-01-01T21:29:57.666944+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: ui, spare, review-passed
+    new: ui, spare
 fix_provider: claude

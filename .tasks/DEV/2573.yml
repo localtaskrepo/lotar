@@ -1,0 +1,47 @@
+title: Gantt diagram keeps its first width when the panel gets wider or narrower
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2027-01-01T21:29:24.317488+00:00
+modified: 2027-01-01T21:29:34.857979+00:00
+effort: 2.19pt
+relationships:
+  depends_on:
+  - DEV-2570
+  related:
+  - DEV-2567
+description: |-
+  Since DEV-2570 a gantt is drawn at the width its box has at that moment and isn't drawn again when the box changes. Before, it scaled with the box.
+
+  Found: review of DEV-2570, `view/utils/mermaid.ts` (`renderMermaidBlocks`, `useWidth: element.clientWidth`). Measured at 1440 and 1920 px:
+
+  - Panel opened, then the large view switched on: the box grows from 586 to 838 px, the gantt stays 584 px wide, with empty space at its right.
+  - A gantt in the description drawn before the panel has its scrollbar: 590 px in a 586 px box, so it scrolls sideways by 4 px (3 of 4 loads of a task with a one-bar gantt and a ten-bar gantt in a comment, at 1920 px).
+  - Window narrowed from 1440 to 390 px: the gantt stays 584 px and scrolls; readable, so this one matters least.
+
+  ## Possible fix
+
+  Draw a gantt again when its box's width changes (a `ResizeObserver`, debounced), from the source kept in `sources`.
+
+  ## Done when
+
+  - [ ] After switching the large view on and off, a gantt fills its box again, without sideways scrolling
+  - [ ] A gantt in a freshly opened panel doesn't scroll sideways at 1440 and 1920 px
+  - [ ] Labels and dates stay at least 10 px high and dates don't overlap after the redraw
+  - [ ] A smoke test covers the switch to the large view
+tags:
+- ui
+custom_fields:
+  provider: claudeAgent
+history:
+- at: 2027-01-01T21:29:29.594233+00:00
+  actor: claude
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2027-01-01T21:29:34.857979+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.19pt
