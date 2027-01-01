@@ -4409,7 +4409,7 @@ fn spawn_worker(tasks_dir: &Path) -> LoTaRResult<()> {
     if let Some(root) = crate::config::instance::serving(&tasks_dir) {
         cmd.env(crate::config::instance::INSTANCE_DIR_ENV, root);
     }
-    for key in AGENT_SESSION_VARS {
+    for key in AGENT_SESSION_VARS.iter().chain(&[crate::services::trusted_services::KEY_FILE_VAR]) {
         cmd.env_remove(key);
     }
     // Not the starting command's folder: a job's worktree is removed while

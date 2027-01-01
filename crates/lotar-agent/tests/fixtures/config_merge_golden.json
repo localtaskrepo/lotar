@@ -243,6 +243,14 @@
     "server_serve": [
       "repo1"
     ],
+    "server_trusted_services": {
+      "desk1": {
+        "key_file": "~/desk1.key",
+        "users": [
+          "ann1"
+        ]
+      }
+    },
     "sprints": {
       "defaults": {},
       "notifications": {
@@ -489,6 +497,14 @@
     "server_serve": [
       "repo1"
     ],
+    "server_trusted_services": {
+      "desk1": {
+        "key_file": "~/desk1.key",
+        "users": [
+          "ann1"
+        ]
+      }
+    },
     "sprints": {
       "defaults": {},
       "notifications": {
@@ -1047,6 +1063,14 @@
     "server_serve": [
       "repo1"
     ],
+    "server_trusted_services": {
+      "desk1": {
+        "key_file": "~/desk1.key",
+        "users": [
+          "ann1"
+        ]
+      }
+    },
     "sprints": {
       "defaults": {},
       "notifications": {

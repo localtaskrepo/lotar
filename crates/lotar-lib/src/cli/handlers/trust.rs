@@ -2,11 +2,13 @@
 //! profiles (DEV-259), like `direnv allow`.
 
 use crate::automation::types::{AutomationRunAction, AutomationRunCommand};
+use crate::config::types::TrustedService;
 use crate::errors::LoTaRResult;
 use crate::output::{OutputFormat, OutputRenderer};
 use crate::services::automation_service::AutomationService;
 use crate::trust::{TrustService, TrustState};
 use crate::workspace::TasksDirectoryResolver;
+use std::collections::BTreeMap;
 use std::path::Path;
 
 pub struct TrustHandler;
@@ -105,6 +107,17 @@ fn describe(tasks_dir: &Path) -> Vec<String> {
             "merge" => {
                 let detail = source.content().trim().replace('\n', ", ");
                 lines.push(format!("{}: lotar's merge runs ({detail})", source.path));
+            }
+            crate::trust::SERVICES_KIND => {
+                let services = serde_yaml_ng::from_str::<BTreeMap<String, TrustedService>>(source.content()).unwrap_or_default();
+                for (name, service) in services {
+                    lines.push(format!(
+                        "{}: the service '{name}' with the key in {} proves {} (server.trusted_services)",
+                        source.path,
+                        service.key_file,
+                        service.users.join(", ")
+                    ));
+                }
             }
             "waiting_run" => {
                 let command =

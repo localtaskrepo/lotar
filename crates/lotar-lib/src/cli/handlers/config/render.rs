@@ -120,6 +120,7 @@ fn render_resolved_config_yaml(
         server_written |= write_scalar_line(&mut server_body, 2, "public_url", &yaml_scalar(url), sources.get("server.public_url"), options);
     }
     server_written |= write_unresolved(&mut server_body, 2, "server.serve");
+    server_written |= write_unresolved(&mut server_body, 2, "server.trusted_services");
     if server_written {
         sections.push(format!("server:\n{}", server_body));
     }

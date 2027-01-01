@@ -8,6 +8,7 @@ CLI > env > project > home > global > defaults (commands without a project skip 
 ## Canonical keys (nested)
 - server.port: number (default 8080)
 - server.serve: list of registered `repos` names, or `all`. Enables the [hub](serve.md#hub) alongside the server's own tasks folder. An empty list disables a home setting. Set this in `~/.lotar` or in the server folder's `config.yml`, for example `lotar config set server.serve all --global` or `lotar config set server.serve "second, third" --global`; `[]` writes the empty list and an empty value removes the key.
+- server.trusted_services.<name>: `key_file` (an absolute path or one that starts with `~/`) and `users` (list of names). A local service whose writes under those names count as [verified](automation.md#trusted-services). Set it in the instance's `config.yml`, which then needs [`lotar trust`](trust.md), or in `~/.lotar`; edit the file, `lotar config set` doesn't take it.
 - server.public_url: string (unset by default) — the address people open the web UI at, like `https://lotar.example.com`. When set, `lotar show` and `lotar add` print each ticket's link `<public_url>/task/<ID>` (the link the web UI's "copy link" builds), the task JSON of `show`, `add`, `list`, REST and MCP has it as `url`, and an agent job's prompt has it as `- Link:` under the ticket's ID (so a T3 Code thread links back to its ticket). Unset, no link is printed or returned. It must start with `http://` or `https://` and have no `?` or `#`; a trailing `/` is dropped.
 - default.project: string (default project prefix)
 - default.assignee: string
@@ -183,7 +184,7 @@ CLI > env > project > home > global > defaults (commands without a project skip 
 - auth_profiles.<name>.api_url: string (API address override, such as GitHub Enterprise; GitHub defaults to https://api.github.com)
 
 ## Home and Project keys
-Home/global/project schemas are not identical. Project values override inherited fields for that project; `project.name` is an optional label, not the folder identifier. `server.port`, `server.public_url`, `server.serve`, `default.project`, sprint defaults, `web_ui_path`, `repos` and `ui.*` (except `ui.custom_fields_from`) are global-only; the listed project automation flags can be overridden. See [config scope](./config.md) before copying fields between files.
+Home/global/project schemas are not identical. Project values override inherited fields for that project; `project.name` is an optional label, not the folder identifier. `server.port`, `server.public_url`, `server.serve`, `server.trusted_services`, `default.project`, sprint defaults, `web_ui_path`, `repos` and `ui.*` (except `ui.custom_fields_from`) are global-only; the listed project automation flags can be overridden. See [config scope](./config.md) before copying fields between files.
 
 Auth profiles are home-only: `auth_profiles` is ignored in project configs (secrets never live in the repo). Remotes can be configured globally or per-project; project remotes override/extend global remotes.
 

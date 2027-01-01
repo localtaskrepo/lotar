@@ -11,6 +11,9 @@ pub const JOB_IDENTITY_HEADER: &str = "x-lotar-job-identity";
 /// The request header that shows a person typed the command the write comes from.
 pub const PERSON_HEADER: &str = "x-lotar-person";
 
+/// The request header with the key of a service in `server.trusted_services`.
+pub const SERVICE_HEADER: &str = "x-lotar-service-key";
+
 /// The request header of a forwarded create whose `project` is the prefix the
 /// sender chose, such as its default project's: the instance uses it as it is
 /// instead of looking it up as a name (DEV-1940).
@@ -66,6 +69,7 @@ pub struct ApiServer {
 enum Writer {
     Job(crate::services::job_identity::CallerGuard),
     Person(crate::utils::job_identity::Guard),
+    Service(crate::utils::job_identity::Guard),
     Unknown(crate::utils::job_identity::Guard),
 }
 
@@ -75,6 +79,11 @@ impl Writer {
         if let Some(token) = req.headers.get(JOB_IDENTITY_HEADER) {
             let tasks_dir = crate::routes::request_tasks_dir().unwrap_or_default();
             return Self::Job(job_identity::act_as(Some(job_identity::verify(token, &tasks_dir))));
+        }
+        if let Some(key) = req.headers.get(SERVICE_HEADER)
+            && let Some(service) = crate::routes::request_tasks_dir().and_then(|dir| crate::services::trusted_services::service_of(key, &dir))
+        {
+            return Self::Service(crate::utils::job_identity::act_as_service(service));
         }
         let person = req.headers.get(PERSON_HEADER).is_some_and(|key| job_identity::is_person_key(key))
             || (!req.headers.contains_key(CALLER_HEADER) && crate::web_server::security::from_own_page(&req.headers));

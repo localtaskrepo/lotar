@@ -449,6 +449,7 @@ const GLOBAL_LAYOUT: &[Key<GlobalConfig>] = &[
     Port,
     Field("server.public_url"),
     Field("server.serve"),
+    Field("server.trusted_services"),
     Field("web_ui_path"),
     Field("instance"),
     Field("repos"),

@@ -547,6 +547,17 @@ pub enum ServeAll {
     All,
 }
 
+/// A local service whose writes lotar knows by a key file (DEV-2528).
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct TrustedService {
+    /// The file with its key: an absolute path or one that starts with `~/`.
+    #[serde(default)]
+    pub key_file: String,
+    /// The names it proves; what it writes under another one is unverified.
+    #[serde(default)]
+    pub users: Vec<String>,
+}
+
 /// Equality is the no-op boundary for config mutations (DEV-102); see
 /// [`ProjectConfig`]. The one wrinkle is `server_port`: the deserialized
 /// struct cannot distinguish an absent key from the built-in default, so
@@ -562,6 +573,9 @@ pub struct GlobalConfig {
     pub server_public_url: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub server_serve: Option<ServeFolders>,
+    /// Read through [`crate::config::instance::trusted_services`], never merged.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub server_trusted_services: Option<BTreeMap<String, TrustedService>>,
     #[serde(default = "default_project_name", rename = "default_project")]
     pub default_project: String,
 
@@ -1088,6 +1102,7 @@ impl Default for GlobalConfig {
             server_port: default_port(),
             server_public_url: None,
             server_serve: None,
+            server_trusted_services: None,
             default_project: default_project_name(),
             issue_states: default_issue_states(),
             issue_done_states: None,

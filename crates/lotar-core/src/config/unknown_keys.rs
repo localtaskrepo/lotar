@@ -13,7 +13,9 @@ use serde_yaml_ng::Value;
 
 use crate::config::fields::{alias_paths, flat_for_alias, lookup};
 use crate::config::normalization::{expand_dotted_keys, layout_fields};
-use crate::config::types::{SprintConfig, SprintDefaultsConfig, SprintNotificationsConfig, SyncAuthProfile, SyncFieldMappingDetail, SyncRemoteConfig};
+use crate::config::types::{
+    SprintConfig, SprintDefaultsConfig, SprintNotificationsConfig, SyncAuthProfile, SyncFieldMappingDetail, SyncRemoteConfig, TrustedService,
+};
 use crate::config::validation::errors::ValidationError;
 use crate::utils::text_search::typo_distance;
 
@@ -156,6 +158,7 @@ fn core_shape(field: &str) -> Shape {
             Shape::of::<SprintConfig>().with("defaults", Shape::of::<SprintDefaultsConfig>()).with("notifications", Shape::of::<SprintNotificationsConfig>())
         }
         "remotes" => Shape::named(Shape::of::<SyncRemoteConfig>().with("mapping", Shape::named(Shape::of::<SyncFieldMappingDetail>()))),
+        "server_trusted_services" => Shape::named(Shape::of::<TrustedService>()),
         "auth_profiles" => Shape::named(Shape::of::<SyncAuthProfile>()),
         _ => Shape::Any,
     }

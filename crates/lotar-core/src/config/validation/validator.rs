@@ -166,6 +166,23 @@ impl ConfigValidator {
         result
     }
 
+    /// `server.trusted_services` of a global or home config (DEV-2528).
+    pub fn validate_trusted_services(&self, config: &GlobalConfig) -> ValidationResult {
+        let mut result = ValidationResult::new();
+        for (name, service) in config.server_trusted_services.iter().flatten() {
+            let mut problem = |key: &str, text: &str| {
+                result.add_error(ValidationError::error(Some(format!("server.trusted_services.{name}.{key}")), text.to_string()));
+            };
+            if !service.key_file.starts_with("~/") && !std::path::Path::new(&service.key_file).is_absolute() {
+                problem("key_file", "Name the service's key file by an absolute path or one that starts with ~/");
+            }
+            if service.users.iter().all(|user| user.trim().is_empty()) {
+                problem("users", "List the names the service proves; without one it proves nobody");
+            }
+        }
+        result
+    }
+
     pub fn validate_global_config(&self, config: &GlobalConfig) -> ValidationResult {
         let mut result = ValidationResult::new();
         self.validate_tag_properties(&config.tag_properties, Some(&config.tags), &mut result);
@@ -184,6 +201,8 @@ impl ConfigValidator {
         if let Some(problem) = config.server_public_url.as_deref().and_then(crate::config::types::public_url_problem) {
             result.add_error(ValidationError::error(Some("server_public_url".to_string()), problem));
         }
+
+        result.merge(self.validate_trusted_services(config));
 
         for name in config.repos.keys().filter(|name| !crate::config::types::is_repo_name(name)) {
             result.add_error(ValidationError::error(

@@ -284,12 +284,15 @@ pub fn act_as(job: Option<JobCaller>) -> CallerGuard {
 }
 
 /// This thread's writes to `tasks_dir` come from whoever started the
-/// process: its agent job, else, with `may_be_person`, the person who typed
-/// the command at a terminal.
+/// process: its agent job, else, with `may_be_person`, the trusted service
+/// that ran the command or the person who typed it at a terminal.
 pub fn act_as_process(tasks_dir: &Path, may_be_person: bool) -> CallerGuard {
     let job = from_process(tasks_dir);
-    if job.is_none() && may_be_person && at_terminal() {
-        return CallerGuard { _job: Some(job_identity::act_as_person()), _name: None };
+    if job.is_none() && may_be_person {
+        let service = crate::services::trusted_services::from_process(tasks_dir).map(job_identity::act_as_service);
+        if let Some(guard) = service.or_else(|| at_terminal().then(job_identity::act_as_person)) {
+            return CallerGuard { _job: Some(guard), _name: None };
+        }
     }
     act_as(job.map(|job| JobCaller { own_process: true, ..job }))
 }
@@ -311,12 +314,16 @@ pub fn is_person_key(key: &str) -> bool {
     person_key().is_some_and(|own| blake3::hash(own.as_bytes()) == blake3::hash(key.trim().as_bytes()))
 }
 
+/// Whether an agent, or a job of one, started this process.
+pub(crate) fn in_agent_shell() -> bool {
+    crate::services::agent_queue_service::in_agent_session() || std::env::var_os("LOTAR_AGENT_JOB_ID").is_some()
+}
+
 /// Whether a person types this command: at a terminal, and in no agent's shell.
 pub fn at_terminal() -> bool {
     use std::io::IsTerminal;
-    let agent = crate::services::agent_queue_service::in_agent_session()
-        || [IDENTITY_VAR, crate::services::agent_job_service::backend::REPORTER_VAR, "LOTAR_AGENT_JOB_ID"].iter().any(|var| std::env::var_os(var).is_some());
-    !agent && std::io::stdin().is_terminal() && std::io::stderr().is_terminal()
+    let named = std::env::var_os(crate::services::agent_job_service::backend::REPORTER_VAR).is_some();
+    !named && !in_agent_shell() && std::io::stdin().is_terminal() && std::io::stderr().is_terminal()
 }
 
 #[cfg(test)]

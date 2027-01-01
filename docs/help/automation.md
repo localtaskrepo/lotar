@@ -813,8 +813,9 @@ The actor is the name the ticket's history would record ([Identity & Users](iden
 - a running agent job, by its identity
 - a person who types the command at a terminal, not in an agent's shell
 - a person in the web UI
+- a [trusted service](#trusted-services), for the names it may speak for
 
-Anything else is unverified: a script, a scheduled command, an MCP client that isn't a job's, a REST request with only a name, and a change [held until a job ends](agent.md#status-and-assignee-during-a-job). So this rule takes an approval only from `mallox` in person:
+Anything else is unverified: a script or a scheduled command that isn't a trusted service's, an MCP client that isn't a job's, a REST request with only a name, and a change [held until a job ends](agent.md#status-and-assignee-during-a-job). So this rule takes an approval only from `mallox` in person:
 
 ```yaml
 automation:
@@ -831,6 +832,31 @@ automation:
 ```
 
 `comment: { verified: true }` says the same of a comment's author on `commented` rules. An agent that runs as you without a sandbox can still get around it; [what the identity protects from](agent.md#job-identity-and-limits) lists how.
+
+#### Trusted services
+
+A program through which you answer, such as your own dashboard or phone app, runs `lotar` under your name but not at a terminal. `server.trusted_services` lets it prove itself with a key file:
+
+```yaml
+# The instance's .tasks/config.yml, or ~/.lotar
+server:
+  trusted_services:
+    dashboard:
+      key_file: ~/.secrets/dashboard.key # absolute, or starting with ~/
+      users: [mallox] # the names it may speak for
+```
+
+1. Make the key where agents can't read it, such as a folder your agent sandbox denies: `(umask 077; openssl rand -hex 32 > ~/.secrets/dashboard.key)`.
+2. Add the setting and run [`lotar trust`](trust.md) in that repository: a repository's file trusts no service until you do. The home config needs no trust.
+3. Start the service with `LOTAR_SERVICE_KEY_FILE=<the same path>` in its environment, so its `lotar` commands have it. A service that calls the REST API itself sends the file's key as `X-Lotar-Service-Key` beside `X-Lotar-Actor`.
+
+Its changes and comments under one of the `users` then count as verified, such as `LOTAR_DEFAULT_REPORTER=mallox lotar comment <ID> --answer ...`; what it writes under any other name doesn't. The same command without the key stays unverified, and so does one with it in an agent's shell or in a rule's `run` command. In an agent job the job's identity counts, never the key.
+
+The setting comes from one place: in a folder a hub serves, the hub's `config.yml`, whatever the folder's own says; elsewhere the folder's own, else that of the `instance` it names; the home config when none of these sets it. The maps don't merge.
+
+A key that proves nothing (a file that is missing, that other users can open, or with fewer than 32 characters; a key of no service; a config that isn't trusted) doesn't stop the command: the change is saved unverified and stderr says why. `lotar config validate` finds the same problems in the config. To replace a key, write a new one to the file; it counts from the next command.
+
+Whoever can read the key file is the service. An agent that runs as you without a sandbox can read it, like everything else of yours.
 
 Some changes have no known actor:
 

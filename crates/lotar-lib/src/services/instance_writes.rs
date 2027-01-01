@@ -56,6 +56,8 @@ pub struct Instance {
     identity: Option<String>,
     /// The key that shows a person typed the command.
     person: Option<String>,
+    /// The key of the trusted service that ran the command (DEV-2528).
+    service: Option<String>,
     /// Sent with [`crate::api_server::PROJECT_PREFIX_HEADER`].
     project_is_prefix: bool,
 }
@@ -65,7 +67,8 @@ pub struct Instance {
 /// the writes go (the CLI shows it with `--verbose`).
 pub fn instance_for(tasks_dir: &Path, project: Option<&str>, note: &dyn Fn(&str)) -> Option<Instance> {
     let identity = crate::services::job_identity::credentials(tasks_dir);
-    let person = identity.is_none() && crate::utils::job_identity::actor_verified();
+    let person = identity.is_none() && crate::utils::job_identity::is_person();
+    let service = identity.is_none() && crate::utils::job_identity::is_service();
     // A sandboxed job can't read the instance's record: its own file names the address.
     let told = || identity.as_ref().filter(|_| !crate::services::instance::had_server(tasks_dir)).and_then(|identity| identity.url.clone());
     let Some(url) = crate::services::instance::instance_url(tasks_dir).or_else(told) else {
@@ -87,6 +90,7 @@ pub fn instance_for(tasks_dir: &Path, project: Option<&str>, note: &dyn Fn(&str)
         actor: crate::utils::identity::resolve_current_user_for_project(Some(tasks_dir), project),
         identity: identity.map(|identity| identity.token),
         person: person.then(crate::services::job_identity::person_key).flatten(),
+        service: service.then(crate::services::trusted_services::own_key).flatten(),
         project_is_prefix: false,
     })
 }
@@ -142,6 +146,9 @@ impl Instance {
         }
         if let Some(person) = &self.person {
             request = request.header(crate::api_server::PERSON_HEADER, person);
+        }
+        if let Some(service) = &self.service {
+            request = request.header(crate::api_server::SERVICE_HEADER, service);
         }
         if self.project_is_prefix {
             request = request.header(crate::api_server::PROJECT_PREFIX_HEADER, "1");
@@ -582,7 +589,7 @@ mod tests {
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let url = format!("http://{}", listener.local_addr().unwrap());
         drop(listener);
-        let instance = Instance { url, actor: None, identity: None, person: None, project_is_prefix: false };
+        let instance = Instance { url, actor: None, identity: None, person: None, service: None, project_is_prefix: false };
         assert!(matches!(instance.post("/api/tasks/add", &serde_json::json!({"title": "x"})), Ok(None)));
     }
 

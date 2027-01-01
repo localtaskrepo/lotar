@@ -50,6 +50,7 @@ fn hand_values(n: u8, extras: &dyn GoldenExtras) -> serde_json::Map<String, Valu
     let value = json!({
         "server_public_url": format!("https://lotar{n}.example"),
         "server_serve": [tag("repo")],
+        "server_trusted_services": { tag("desk"): { "key_file": format!("~/desk{n}.key"), "users": [tag("ann")] } },
         "issue_done_states": [tag("Done")],
         "issue_waiting_states": [tag("Waiting")],
         "issue_blocked_states": [tag("Blocked")],
@@ -233,7 +234,7 @@ fn every_field_of_a_layer_over_the_defaults_is_taken() {
 
 pub(crate) fn check_every_field_is_taken(extras: &dyn GoldenExtras) {
     // Read from the folder's own config file only, never merged.
-    const NOT_MERGED: &[&str] = &["server_serve", "web_ui_path", "instance", "repos"];
+    const NOT_MERGED: &[&str] = &["server_serve", "server_trusted_services", "web_ui_path", "instance", "repos"];
     let mut merged = GlobalConfig::default();
     merge_global_config_with(&mut merged, global_layer(1, extras), &LayerKeys::default());
     let (merged, layer) = (global_json(&merged), global_json(&global_layer(1, extras)));

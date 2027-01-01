@@ -266,6 +266,10 @@ pub fn folder_settings(layers: Layers<'_>) -> Vec<FolderSetting> {
     {
         settings.extend(set_by(flat, skipped).next_back().map(|(source, value)| FolderSetting { flat, path, value, source }));
     }
+    if let Some(found) = layers.tasks_dir.and_then(crate::config::instance::trusted_services) {
+        let value = serde_yaml_ng::to_value(&found.services).unwrap_or_default();
+        settings.push(FolderSetting { flat: "server_trusted_services", path: "server.trusted_services", value, source: found.source });
+    }
     let repos = set_by("repos", &[]).reduce(|(_, mut merged), (source, added)| {
         if let (Value::Mapping(merged), Value::Mapping(added)) = (&mut merged, added) {
             merged.extend(added);

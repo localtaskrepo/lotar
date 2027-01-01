@@ -84,7 +84,7 @@ impl TaskHooks for AgentHooks {
     }
 
     fn comment_added(&self, storage: &mut Storage, task: &TaskDTO, comment: &TaskComment, config: &ResolvedConfig) {
-        let verified = actor_verified();
+        let verified = actor_verified(comment.author.as_deref());
         let _own = own_work();
         let _ = AutomationService::apply_comment_event(storage, task, comment, config, verified);
     }

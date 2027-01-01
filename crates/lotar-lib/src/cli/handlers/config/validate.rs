@@ -58,7 +58,12 @@ impl ConfigHandler {
                 for issue in validator.validate_global_dirs(&home).warnings {
                     renderer.emit_warning(format_args!("Home config (~/.lotar): {}: {}", issue.field.unwrap_or_default(), issue.message));
                 }
-                for issue in validator.validate_upload_limit(Some(home.attachments_max_upload_mb)).errors {
+                for issue in validator
+                    .validate_upload_limit(Some(home.attachments_max_upload_mb))
+                    .errors
+                    .into_iter()
+                    .chain(validator.validate_trusted_services(&home).errors)
+                {
                     renderer.emit_error(format_args!("Home config (~/.lotar): {}: {}", issue.field.unwrap_or_default(), issue.message));
                     has_errors = true;
                 }
@@ -91,6 +96,11 @@ impl ConfigHandler {
         // An `instance` setting that names no tasks folder adds no layer (DEV-1303).
         if let Some((raw, Err(reason))) = crate::config::instance::named_setting(&resolver.path) {
             renderer.emit_warning(format_args!("Setting 'instance: {raw}' is ignored: {reason}"));
+        }
+
+        // What keeps a trusted service from proving anything here (DEV-2528).
+        for problem in crate::services::trusted_services::problems(&resolver.path) {
+            renderer.emit_warning(problem);
         }
 
         // Instance settings belong in the instance's own tasks folder (DEV-1031).

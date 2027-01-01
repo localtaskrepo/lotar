@@ -2,6 +2,8 @@
 //! whose identity the caller proved, or a person at a terminal or in the web
 //! UI. A job's identity gives its writes their author, whatever name the
 //! caller sends, and `agent.job_limits` says what such a write may change.
+//! A local service proves itself with a key, for the names it may speak for
+//! (DEV-2528).
 //!
 //! The caller is this thread's, set where a command, an MCP call or a REST
 //! request begins. What lotar does by itself as a consequence (automation,
@@ -72,10 +74,19 @@ pub struct JobCaller {
     pub limits: Option<JobLimits>,
 }
 
+/// A local service that proved itself with its key (DEV-2528).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ServiceCaller {
+    pub name: String,
+    /// The names its writes are verified for.
+    pub users: Vec<String>,
+}
+
 #[derive(Clone, Debug)]
 enum Caller {
     Job(Arc<JobCaller>),
     Person,
+    Service(Arc<ServiceCaller>),
 }
 
 thread_local! {
@@ -109,6 +120,11 @@ pub fn act_as_person() -> Guard {
     replace(Some(Caller::Person))
 }
 
+/// This thread's writes come from `service` until the guard drops.
+pub fn act_as_service(service: ServiceCaller) -> Guard {
+    replace(Some(Caller::Service(Arc::new(service))))
+}
+
 /// What this thread writes until the guard drops is lotar's own work, not
 /// the caller's: no limit holds for it and it verifies no actor.
 pub fn own_work() -> Guard {
@@ -128,11 +144,25 @@ pub fn agent_name() -> Option<String> {
     job().filter(|job| !job.ended && !job.agent.is_empty()).map(|job| job.agent.clone())
 }
 
-/// Whether lotar knows who writes: a running job by its token, or a person.
-pub fn actor_verified() -> bool {
+/// Whether a person's own terminal or the web UI writes.
+pub fn is_person() -> bool {
+    CALLER.with(|caller| matches!(caller.borrow().as_ref(), Some(Caller::Person)))
+}
+
+/// Whether a service that proved itself writes.
+pub fn is_service() -> bool {
+    CALLER.with(|caller| matches!(caller.borrow().as_ref(), Some(Caller::Service(_))))
+}
+
+/// Whether lotar knows who writes as `actor`: a running job by its token, a
+/// person, or a service that may speak for that name.
+pub fn actor_verified(actor: Option<&str>) -> bool {
     CALLER.with(|caller| match caller.borrow().as_ref() {
         Some(Caller::Job(job)) => job.verified && !job.ended,
         Some(Caller::Person) => true,
+        Some(Caller::Service(service)) => {
+            actor.map(str::trim).filter(|name| !name.is_empty()).is_some_and(|name| service.users.iter().any(|user| user.trim().eq_ignore_ascii_case(name)))
+        }
         None => false,
     })
 }
@@ -528,23 +558,35 @@ mod tests {
         let _job = act_as_job(JobCaller { ended: true, ..job(&[]) });
         assert!(change("TP-1", |task| task.description = Some("new".into())).is_err_and(|refusal| refusal.contains("is over")));
         assert!(check_action(None, "comment").is_err());
-        assert!(!actor_verified());
+        assert!(!actor_verified(None));
         assert_eq!(agent_name(), None);
     }
 
     #[test]
     fn lotars_own_work_has_no_limits_and_no_verified_actor() {
         let _job = act_as_job(job(&[]));
-        assert!(actor_verified());
+        assert!(actor_verified(None));
         {
             let _own = own_work();
             assert_eq!(change("TP-2", |task| task.assignee = Some("@fix".into())), Ok(()));
-            assert!(!actor_verified());
+            assert!(!actor_verified(None));
         }
-        assert!(actor_verified());
+        assert!(actor_verified(None));
         let _person = act_as_person();
-        assert!(actor_verified());
+        assert!(actor_verified(None));
         assert_eq!(change("TP-2", |task| task.title = "New".into()), Ok(()));
+    }
+
+    #[test]
+    fn a_service_verifies_the_names_it_may_speak_for() {
+        let _service = act_as_service(ServiceCaller { name: "desk".into(), users: vec!["Ann".into()] });
+        assert!(actor_verified(Some("ann")));
+        assert!(!actor_verified(Some("bot")));
+        assert!(!actor_verified(Some("")));
+        assert!(!actor_verified(None));
+        assert!(!is_person());
+        let _own = own_work();
+        assert!(!actor_verified(Some("ann")));
     }
 
     #[test]

@@ -16,7 +16,7 @@
 //!
 //! [hub]: ../../../../docs/help/serve.md
 use crate::config::persistence;
-use crate::config::types::{ConfigError, GlobalConfig, ServeFolders};
+use crate::config::types::{ConfigError, GlobalConfig, ServeFolders, TrustedService};
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::{OnceLock, RwLock};
@@ -399,6 +399,33 @@ fn folders_with(primary: &Path, layer: Option<&Path>, cli: Option<GlobalConfig>)
 /// the hub and the server. A registered section adds its own (agent
 /// profiles, merges, queue limits, gates; DEV-1506).
 pub const INSTANCE_SETTINGS: &[&str] = &["server.serve", "server.port", "server.public_url"];
+
+/// The services a folder trusts, and where its config says so.
+pub struct TrustedServices {
+    pub services: BTreeMap<String, TrustedService>,
+    /// The tasks folder whose `config.yml` sets them; `None` for the home config.
+    pub root: Option<PathBuf>,
+    /// The layer to credit, as `config show --explain` names it.
+    pub source: &'static str,
+}
+
+/// `server.trusted_services` for writes to `tasks_dir` (DEV-2528): of the
+/// instance that serves it, whatever the served folder's own config says;
+/// else the folder's own, else of the instance it names; else the home one.
+pub fn trusted_services(tasks_dir: &Path) -> Option<TrustedServices> {
+    let hub = hub_layer_root(tasks_dir);
+    let roots = match &hub {
+        Some(root) => vec![("instance", root.clone())],
+        None => std::iter::once(("global", tasks_dir.to_path_buf())).chain(named(tasks_dir).map(|root| ("instance", root))).collect(),
+    };
+    for (source, root) in roots {
+        if let Some(services) = persistence::load_global_config(Some(&root)).ok().and_then(|config| config.server_trusted_services) {
+            return Some(TrustedServices { services, root: Some(root), source });
+        }
+    }
+    let services = persistence::load_home_config().ok()?.server_trusted_services?;
+    Some(TrustedServices { services, root: None, source: "home" })
+}
 
 /// The [`INSTANCE_SETTINGS`] and the section's a config file's YAML sets, nested or dotted.
 pub fn instance_settings_in(content: &str) -> Vec<&'static str> {

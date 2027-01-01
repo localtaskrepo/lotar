@@ -626,7 +626,7 @@ impl AutomationService {
         }
         let asks_actor = !no_actor && rules.iter().any(|(rule, _)| has_actor_condition(rule));
         let actor = asks_actor.then(|| crate::utils::identity::resolve_current_user_for_project(Some(&storage.root_path), project)).flatten();
-        let verified = asks_actor && crate::utils::job_identity::actor_verified();
+        let verified = asks_actor && crate::utils::job_identity::actor_verified(actor.as_deref());
         let work_landed = RefCell::new(task_id.is_none().then_some(Some(true)));
         Some(Box::new(RefusalCheck::Rules { task_id: task_id.map(str::to_string), actor, verified, rules, work_landed, wants_git: Cell::new(false) }))
     }

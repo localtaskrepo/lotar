@@ -23,7 +23,7 @@ Options:
 
 Notes:
 - The handler always prints the resolved tasks directory path so you can confirm discovery.
-- The text after `---` is valid YAML. It lists every setting a source sets to something other than its default, including `ui.*`, `web_ui_path`, `instance`, `repos`, `remotes` and `server.serve`; agent profiles show their runner only.
+- The text after `---` is valid YAML. It lists every setting a source sets to something other than its default, including `ui.*`, `web_ui_path`, `instance`, `repos`, `remotes`, `server.serve` and `server.trusted_services`; agent profiles show their runner only.
 - Config service show/inspect responses omit agent environment maps and auth profile `token_env` / `email_env` fields in effective, raw, and standalone profile sections. Runner details and nonsecret auth metadata remain available to the UI.
 
 ### init

@@ -447,6 +447,178 @@ fn a_running_instance_knows_the_job_behind_a_command() {
     }
 }
 
+const HEARD: &str =
+    "automation:\n  rules:\n    - name: answered\n      when: { comment: { verified: true } }\n      on: { commented: { add: { tags: [heard] } } }\n";
+
+/// A workspace that trusts the service `desk` for `ann`, and its key file.
+fn desk() -> (Workspace, PathBuf) {
+    use std::os::unix::fs::PermissionsExt;
+    let ws = workspace("");
+    let key = ws.root.join("desk.key");
+    std::fs::write(&key, "k".repeat(64) + "\n").unwrap();
+    std::fs::set_permissions(&key, std::fs::Permissions::from_mode(0o600)).unwrap();
+    let config = ws.fixtures.tasks_root.join("config.yml");
+    let setting = format!("server:\n  trusted_services:\n    desk: {{ key_file: '{}', users: [ann] }}\n", key.display());
+    std::fs::write(&config, std::fs::read_to_string(&config).unwrap() + &setting).unwrap();
+    std::fs::write(ws.fixtures.tasks_root.join("automation.yml"), HEARD).unwrap();
+    (ws, key)
+}
+
+/// `lotar` as the service with the key in `key` runs it, for `name`.
+fn service(ws: &Workspace, key: &Path, name: &str) -> Command {
+    let mut cmd = lotar(ws, name);
+    // The test itself may run in an agent's session.
+    for (var, _) in
+        std::env::vars_os().filter(|(var, _)| var.to_str().is_some_and(|var| ["CLAUDE", "CODEX", "AI_AGENT"].iter().any(|own| var.starts_with(own))))
+    {
+        cmd.env_remove(var);
+    }
+    cmd.env_remove("LOTAR_TEST_SILENT").env("LOTAR_SERVICE_KEY_FILE", key);
+    cmd
+}
+
+/// DEV-2528: an answer a trusted service sends counts as the person's own.
+#[test]
+fn a_trusted_service_proves_the_person_it_writes_for() {
+    let (ws, key) = desk();
+    service(&ws, &key, "ann").succeeds(&["comment", "TEST-1", "--question", "Go?", "--option", "yes: Yes", "--option", "no: No"]);
+    let heard = |id: u32| text(&ws, id).contains("heard");
+    assert!(heard(1), "{}", text(&ws, 1));
+
+    let comment = ["comment", "TEST-2", "yes"];
+    // The same command from a shell without the key, from an agent's shell, and under another name.
+    lotar(&ws, "ann").succeeds(&comment);
+    service(&ws, &key, "ann").env("CLAUDECODE", "1").succeeds(&comment);
+    service(&ws, &key, "ann").env("LOTAR_AUTOMATION_EVENT", "commented").succeeds(&comment);
+    service(&ws, &key, "bot").succeeds(&comment);
+    assert!(!heard(2), "{}", text(&ws, 2));
+    let job = job(&ws, Place::Local, "fix");
+    let (ok, out) = job.lotar().env("LOTAR_SERVICE_KEY_FILE", &key).text(&["comment", "TEST-1", "mine"]);
+    assert!(ok && text(&ws, 1).contains("author: bot"), "{out}");
+
+    // Over REST, as the running instance gets it.
+    let body = json!({"id": "TEST-2", "text": "yes"});
+    assert!(rest(&[("x-lotar-actor", "ann"), ("x-lotar-service-key", "wrong")], "/api/tasks/comment", &body).0 < 300);
+    assert!(rest(&[("x-lotar-actor", "bot"), ("x-lotar-service-key", &"k".repeat(64))], "/api/tasks/comment", &body).0 < 300);
+    assert!(!heard(2), "{}", text(&ws, 2));
+    assert!(rest(&[("x-lotar-actor", "ann"), ("x-lotar-service-key", &"k".repeat(64))], "/api/tasks/comment", &body).0 < 300);
+    assert!(heard(2), "{}", text(&ws, 2));
+}
+
+/// A key that proves nothing leaves the write unverified and says why.
+#[test]
+fn a_service_key_that_proves_nothing_warns_and_writes() {
+    use std::os::unix::fs::PermissionsExt;
+    let (ws, key) = desk();
+    let unverified = |key: &Path, reason: &str| {
+        let (ok, out) = service(&ws, key, "ann").text(&["comment", "TEST-1", "yes"]);
+        assert!(ok && out.contains("doesn't verify this command") && out.contains(reason), "{out}");
+        assert!(!text(&ws, 1).contains("heard"), "{}", text(&ws, 1));
+    };
+    unverified(&ws.root.join("none.key"), "can't read");
+    let other = ws.root.join("other.key");
+    for (content, mode, reason) in [("o".repeat(64), 0o600, "of no service"), ("short".into(), 0o600, "shorter than"), ("o".repeat(64), 0o644, "chmod 600")] {
+        std::fs::write(&other, content).unwrap();
+        std::fs::set_permissions(&other, std::fs::Permissions::from_mode(mode)).unwrap();
+        unverified(&other, reason);
+    }
+    std::fs::set_permissions(&key, std::fs::Permissions::from_mode(0o644)).unwrap();
+    unverified(&key, "chmod 600");
+    let (_, out) = lotar(&ws, "ann").text(&["config", "validate"]);
+    assert!(out.contains("server.trusted_services.desk proves nothing"), "{out}");
+}
+
+/// A repository can't name a service by itself: the user trusts it first.
+#[test]
+fn a_repositorys_service_needs_trust() {
+    let (ws, key) = desk();
+    let trusting = |mut cmd: Command| {
+        cmd.env_remove("LOTAR_TRUST_ALL").env("LOTAR_TRUST_FILE", ws.root.join("trust.yml"));
+        cmd
+    };
+    let (ok, out) = trusting(service(&ws, &key, "ann")).text(&["comment", "TEST-1", "yes"]);
+    assert!(ok && out.contains("of no service") && !text(&ws, 1).contains("heard"), "{out}");
+    let (_, out) = trusting(lotar(&ws, "ann")).text(&["config", "validate"]);
+    assert!(out.contains("has no effect until you trust it"), "{out}");
+    let (ok, out) = trusting(lotar(&ws, "ann")).text(&["trust"]);
+    assert!(ok && out.contains("the service 'desk'") && out.contains("proves ann"), "{out}");
+    let (ok, out) = trusting(service(&ws, &key, "ann")).text(&["comment", "TEST-1", "yes"]);
+    assert!(ok && text(&ws, 1).contains("heard"), "{out}");
+}
+
+/// A trust record from before lotar knew the setting says nothing about it.
+#[test]
+fn an_older_trust_record_trusts_no_service() {
+    let (ws, key) = desk();
+    let (config, record) = (ws.fixtures.tasks_root.join("config.yml"), ws.root.join("trust.yml"));
+    let with_service = std::fs::read_to_string(&config).unwrap();
+    std::fs::write(&config, with_service.split("server:").next().unwrap()).unwrap();
+    let trusting = |mut cmd: Command| {
+        cmd.env_remove("LOTAR_TRUST_ALL").env("LOTAR_TRUST_FILE", &record);
+        cmd
+    };
+    trusting(lotar(&ws, "ann")).succeeds(&["trust"]);
+    let kinds = std::fs::read_to_string(&record).unwrap();
+    let older: String = kinds.lines().filter(|line| line.trim() != "- trusted_services").map(|line| format!("{line}\n")).collect();
+    assert_ne!(kinds, older);
+    std::fs::write(&record, older).unwrap();
+    std::fs::write(&config, with_service).unwrap();
+    let (ok, out) = trusting(service(&ws, &key, "ann")).text(&["comment", "TEST-1", "yes"]);
+    assert!(ok && out.contains("of no service") && !text(&ws, 1).contains("heard"), "{out}");
+    let (_, out) = trusting(lotar(&ws, "ann")).text(&["trust", "--status"]);
+    assert!(out.contains("Trusted: "), "{out}");
+}
+
+/// A hub's services count in a folder it serves, whatever that folder's file
+/// says; a folder that only names an instance takes its services.
+#[test]
+fn the_instance_says_which_services_a_folder_trusts() {
+    let (ws, key) = desk();
+    let hub = ws.root.join("hub");
+    std::fs::create_dir_all(hub.join(".tasks")).unwrap();
+    let own = ws.fixtures.tasks_root.join("config.yml");
+    let with_service = std::fs::read_to_string(&own).unwrap();
+    let hub_config = |head: &str, name: &str| {
+        let text = format!("{head}server:\n  serve: [folder]\n  trusted_services:\n    {name}: {{ key_file: '{}', users: [bo] }}\n", key.display());
+        std::fs::write(hub.join(".tasks/config.yml"), text).unwrap();
+    };
+    let write = |name: &str, number: u32| {
+        service(&ws, &key, name).env("LOTAR_INSTANCE_DIR", hub.join(".tasks")).succeeds(&["comment", &format!("TEST-{number}"), "yes"]);
+        text(&ws, number).contains("heard")
+    };
+    hub_config(&format!("repos:\n  folder: '{}'\n", ws.fixtures.tasks_root.display()), "hubs");
+    assert!(!write("ann", 1), "the served folder's own service");
+    assert!(write("bo", 1), "the hub's service");
+
+    hub_config("repos: {}\n", "hubs");
+    std::fs::write(&own, format!("instance: '{}'\n", hub.display()) + with_service.split("server:").next().unwrap()).unwrap();
+    assert!(!write("ann", 2), "the named instance trusts it for bo only");
+    let (_, out) = lotar(&ws, "ann").text(&["config", "show", "--explain"]);
+    assert!(out.contains("hubs") && out.contains("trusted_services"), "{out}");
+    assert!(write("bo", 2), "the named instance's service");
+}
+
+/// The command shows the running instance its key.
+#[test]
+fn a_running_instance_knows_the_service_behind_a_command() {
+    let (ws, key) = desk();
+    let mut server = lotar(&ws, "server").args(["serve", "--port", "0"]).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().unwrap();
+    let up = BufReader::new(server.stdout.take().unwrap()).lines().map_while(Result::ok).any(|line| line.contains("URL: http://"));
+    let checks = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        assert!(up);
+        for (mut cmd, heard) in [(lotar(&ws, "ann"), false), (service(&ws, &key, "ann"), true)] {
+            let (ok, out) = cmd.text(&["--verbose", "comment", "TEST-1", "yes"]);
+            assert!(ok && out.contains("through the running instance"), "{out}");
+            assert_eq!(text(&ws, 1).contains("heard"), heard, "{}", text(&ws, 1));
+        }
+    }));
+    let _ = server.kill();
+    let _ = server.wait();
+    if let Err(panic) = checks {
+        std::panic::resume_unwind(panic);
+    }
+}
+
 fn files_with(dir: &Path, part: &str, found: &mut Vec<PathBuf>) {
     for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
         let path = entry.path();

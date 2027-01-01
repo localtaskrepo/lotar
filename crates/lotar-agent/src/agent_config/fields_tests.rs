@@ -187,6 +187,7 @@ const LEGACY_CONFIG_PATHS: &[(&str, &str)] = &[
     ("server.port", "server_port"),
     ("server.public_url", "server_public_url"),
     ("server.serve", "server_serve"),
+    ("server.trusted_services", "server_trusted_services"),
     ("default.project", "default_project"),
     ("default.assignee", "default_assignee"),
     ("default.reporter", "default_reporter"),

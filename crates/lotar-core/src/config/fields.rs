@@ -132,6 +132,7 @@ const CORE_FIELDS: &[ConfigFieldMeta] = &[
         .set(&Setter::global_only(public_url, |g| &mut g.server_public_url))
         .check(Parse),
     field("server_serve").global().aliases(&["server.serve"]).set(&Setter::global_only(serve_folders, |g| &mut g.server_serve)).check(Parse),
+    field("server_trusted_services").aliases(&["server.trusted_services"]).by_file(),
     field("default_project")
         .global()
         .aliases(&["default.project"])
@@ -726,6 +727,7 @@ mod tests {
         ("server.port", "server_port"),
         ("server.public_url", "server_public_url"),
         ("server.serve", "server_serve"),
+        ("server.trusted_services", "server_trusted_services"),
         ("default.project", "default_project"),
         ("default.assignee", "default_assignee"),
         ("default.reporter", "default_reporter"),

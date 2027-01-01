@@ -10,6 +10,9 @@
 //! file in the home directory, and any change (a pull, a PR, a fresh clone)
 //! makes the workspace untrusted until `lotar trust` records it again.
 //!
+//! `server.trusted_services` runs nothing, but says whose key proves a
+//! person's answer, so a repository file may not add one either (DEV-2528).
+//!
 //! The record lists the source kinds the LoTaR that wrote it fingerprinted
 //! (DEV-716), so a newer LoTaR that adds a kind checks only those and a
 //! trusted repository stays trusted across the upgrade.
@@ -88,11 +91,14 @@ impl TrustRecord {
     }
 }
 
-/// The config blocks that can run commands, in fingerprint order. A new
-/// kind goes here; records written by older builds don't list it, so it
-/// doesn't make their repositories `changed`.
+/// The kind of `server.trusted_services`, which runs no command.
+pub const SERVICES_KIND: &str = "trusted_services";
 type BlockFn = fn(&serde_yaml_ng::Value) -> Option<String>;
-const CONFIG_BLOCKS: &[(&str, BlockFn)] = &[("agents", agents_block), ("merge", merge_block), ("waiting_run", waiting_run_block)];
+/// The config blocks a repository file needs trust for, in fingerprint order.
+/// A new kind goes here; records written by older builds don't list it, so it
+/// doesn't make their repositories `changed`.
+const CONFIG_BLOCKS: &[(&str, BlockFn)] =
+    &[("agents", agents_block), ("merge", merge_block), ("waiting_run", waiting_run_block), (SERVICES_KIND, services_block)];
 
 /// Every kind of [`CommandSource`] this build fingerprints: automation files
 /// and [`CONFIG_BLOCKS`].
@@ -108,14 +114,16 @@ const LEGACY_KINDS: &[&str] = &["automation", "agents", "merge"];
 pub struct CommandSource {
     /// Path relative to the tasks directory, e.g. `automation.yml`.
     pub path: String,
-    /// What it contributes: `automation`, `agents`, `merge` or `waiting_run`.
+    /// What it contributes: `automation`, `agents`, `merge`, `waiting_run` or
+    /// `trusted_services`.
     pub kind: &'static str,
     content: String,
 }
 
 impl CommandSource {
     /// The file's command part: the whole automation file, the `agents`
-    /// block, the `agent.merge` block or `agent.worktree.waiting_run`.
+    /// block, the `agent.merge` block, `agent.worktree.waiting_run` or
+    /// `server.trusted_services`.
     pub fn content(&self) -> &str {
         &self.content
     }
@@ -222,6 +230,18 @@ impl TrustService {
     /// automation rules, so the instance must be trusted too (DEV-1031).
     pub fn allows_commands(tasks_dir: &Path) -> bool {
         Self::state(tasks_dir).allows_commands() && crate::config::instance::layer_root(tasks_dir).is_none_or(|root| Self::state(&root).allows_commands())
+    }
+
+    /// Whether the user trusted this folder's current `server.trusted_services`.
+    /// A record of a LoTaR that didn't know the setting doesn't say so,
+    /// though the folder's commands may run.
+    pub fn trusts_services(tasks_dir: &Path) -> bool {
+        trust_all()
+            || read_trust_file().is_ok_and(|file| {
+                file.workspaces
+                    .get(&workspace_key(tasks_dir))
+                    .is_some_and(|record| record.covers(SERVICES_KIND) && record.state(&Self::sources(tasks_dir)) == TrustState::Trusted)
+            })
     }
 
     /// Record the current sources as trusted. Returns false when there was
@@ -342,6 +362,11 @@ fn waiting_run_block(config: &serde_yaml_ng::Value) -> Option<String> {
         .or_else(|| config.get("agent.worktree").and_then(|worktree| worktree.get("waiting_run")))
         .or_else(|| config.get("agent.worktree.waiting_run"))?;
     non_empty_block(block)
+}
+
+/// `server.trusted_services` of a config file, like [`merge_block`].
+fn services_block(config: &serde_yaml_ng::Value) -> Option<String> {
+    non_empty_block(config.get("server").and_then(|server| server.get("trusted_services")).or_else(|| config.get("server.trusted_services"))?)
 }
 
 fn non_empty_block(block: &serde_yaml_ng::Value) -> Option<String> {
@@ -529,7 +554,7 @@ mod tests {
         let tasks = dir.path();
         std::fs::write(
             tasks.join("config.yml"),
-            "agents:\n  bot:\n    runner: command\n    command: sh\nagent:\n  merge:\n    checks: [npm test]\n  worktree:\n    waiting_run: [cargo, clean]\n",
+            "agents:\n  bot:\n    runner: command\n    command: sh\nagent:\n  merge:\n    checks: [npm test]\n  worktree:\n    waiting_run: [cargo, clean]\nserver:\n  trusted_services:\n    desk: { key_file: ~/desk.key, users: [ann] }\n",
         )
         .unwrap();
         std::fs::write(tasks.join("automation.yml"), "automation:\n  rules: []\n").unwrap();
