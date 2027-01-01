@@ -1,17 +1,17 @@
 title: 'lotar task edit --untag übung leaves the tag Übung: letter case is ignored only for A to Z'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2027-01-01T09:04:58.036871+00:00
-modified: 2027-01-01T09:14:41.528400+00:00
+modified: 2027-01-01T09:36:22.292941+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2534
   - DEV-2535
   - DEV-2541
+  - DEV-1523
 comments:
 - date: 2027-01-01T09:11:38.401815+00:00
   author: claude
@@ -71,9 +71,48 @@ comments:
       reason: ran the Rust parts that fit the changed files
     next: Merge
   job: job-20270101T091153.112Z-43
+- date: 2027-01-01T09:33:55.313920+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2540` is in `main`.
+
+    - Rebased `agent/DEV-2540` onto `main` (`a5598392a399`): `4e7af96b77e8`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 18 min on `4e7af96b77e8`: https://github.com/localtaskrepo/lotar/actions/runs/53117940296
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2540` onto `main` (`010ee59fec01`): `bfa47f4ccaa4`
+    - The CI run passed on `4e7af96b77e8`, and the rebase onto `main` was clean: `bfa47f4ccaa4` landed without a new run
+    - Fast-forwarded `main` to `bfa47f4ccaa4`
+    - Amended the pending `.tasks` changes into the merged commit: `10f72cdb7803`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 10f72cdb7
+      what: 'DEV-2540 lotar task edit --untag übung leaves the tag Übung: letter case is ignored only for A to Z'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53117940296, on `4e7af96b77e8` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53117940296, on `4e7af96b77e8` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53117940296, on `4e7af96b77e8` before a clean rebase'
+- date: 2027-01-01T09:36:13.592695+00:00
+  author: automation
+  text: DEV-2540 is on main (`@localtaskrepo/lotar` at `10f72cdb7`, `step lotar` at `10f72cdb7`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 10f72cdb7803beb0263f08c319c9a67666e7e9c9
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5bbc6aa2df1c9db274704c22e184e30deeeb44bae0bfc4087c7c94faaf75aa32
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4fce3226330de08cb9174360d113a4ed3197feff90ce485e58cdb83f595818c7
+releases:
+- 34
 description: |-
   `lotar task edit <ID> --untag übung` leaves the tag `Übung` and says "Nothing changed", while `--untag PLAIN` removes `plain`.
 
@@ -89,6 +128,8 @@ description: |-
 tags:
 - cli
 - spare
+custom_fields:
+  provider: claudeAgent
 history:
 - at: 2027-01-01T09:04:59.572300+00:00
   actor: claude
@@ -163,5 +204,49 @@ history:
     new: '@merge'
   - field: tags
     old: cli, spare, review-passed
+    new: cli, spare
+- at: 2027-01-01T09:33:56.912898+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, live-pending
+- at: 2027-01-01T09:36:12.803992+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2027-01-01T09:36:13.149645+00:00
+  actor: automation
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2027-01-01T09:36:14.013713+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2027-01-01T09:36:15.396032+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-pending
+    new: cli, spare, live-closing
+- at: 2027-01-01T09:36:16.624349+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2027-01-01T09:36:21.340132+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2027-01-01T09:36:22.292941+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-closing
     new: cli, spare
 fix_provider: claude

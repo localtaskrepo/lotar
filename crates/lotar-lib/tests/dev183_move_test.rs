@@ -128,6 +128,27 @@ fn move_leaves_a_stub_and_fits_values_to_the_target() {
     assert_eq!(stub_after, stub, "the stub never changes");
 }
 
+/// DEV-2541: letter case is ignored for non-English letters too; accents count.
+#[test]
+fn a_field_override_replaces_every_spelling_of_the_stored_field() {
+    let ws = workspace();
+    std::fs::write(ws.tasks.join("WEB/config.yml"), "custom:\n  fields: [\"*\"]\n").unwrap();
+    let moved_fields = |stored: &str, field: &str| {
+        let path = ws.tasks.join("DEV/3.yml");
+        write_task(&path, "Task 3", "Todo");
+        let task = std::fs::read_to_string(&path).unwrap();
+        std::fs::write(&path, format!("{task}custom_fields: {stored}\n")).unwrap();
+        let out = json_ok(&ws, &["task", "move", "DEV-3", "--to", "WEB", "--field", field]);
+        let id = out["moved"][0]["to"].as_str().unwrap().replace('-', "/");
+        let moved = yaml(&ws, &format!("{id}.yml"));
+        serde_json::to_value(moved.get("custom_fields")).unwrap()
+    };
+    assert_eq!(moved_fields("{Übung: a, Other: b}", "übung="), json!({"Other": "b"}));
+    assert_eq!(moved_fields("{Übung: a}", "übung=c"), json!({"übung": "c"}));
+    assert_eq!(moved_fields("{Übung: a, ÜBUNG: b}", "übung=c"), json!({"übung": "c"}));
+    assert_eq!(moved_fields("{Übung: a}", "ubung="), json!({"Übung": "a"}));
+}
+
 #[test]
 fn moves_are_refused_when_they_cannot_be_done_safely() {
     let ws = workspace();

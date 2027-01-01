@@ -23,7 +23,7 @@ use crate::storage::layout;
 use crate::storage::manager::Storage;
 use crate::storage::task::Task;
 use crate::storage::transaction::MultiFileTransaction;
-use crate::types::{ReferenceEntry, TaskChange, TaskChangeLogEntry};
+use crate::types::{ReferenceEntry, TaskChange, TaskChangeLogEntry, eq_letters};
 use crate::utils::identity::{resolve_current_user_for_project, resolve_me_alias_for_project};
 use crate::utils::project::{find_project, project_folder};
 
@@ -402,10 +402,7 @@ impl TaskService {
         let mut fields = task.custom_fields.clone();
         if let Some(overrides) = request.custom_fields.as_ref() {
             for (key, value) in overrides {
-                let existing = fields.keys().find(|stored| stored.trim().eq_ignore_ascii_case(key.trim())).cloned();
-                if let Some(existing) = existing {
-                    fields.remove(&existing);
-                }
+                fields.retain(|stored, _| !eq_letters(stored.trim(), key.trim()));
                 let clears = value.is_null() || value.as_str().is_some_and(|text| text.is_empty());
                 if !clears {
                     fields.insert(key.trim().to_string(), value.clone());
