@@ -7,8 +7,8 @@ Use literal values: some agent tools refuse shell variables such as `$?`.
 Values in ${{ticket.project}}: statuses ${{project.statuses}}; types ${{project.types}}; priorities ${{project.priorities}}.
 
 ```sh
-"${{lotar.bin}}" show ${{ticket.id}} --brief   # or --fields; several IDs; full comments: --comment 3,5-7, --last <N>; also: task timeline [--last <N>], task relationships
-"${{lotar.bin}}" config show --project <PROJECT>   # another project's values, which can differ
+"${{lotar.bin}}" show ${{ticket.id}} --brief   # or --fields, --description; several IDs; full comments: --comment 3,5-7, --last <N>; also: task timeline [--last <N>], task relationships
+"${{lotar.bin}}" config show --project <PROJECT>   # another project's values
 "${{lotar.bin}}" status ${{ticket.id}} <STATUS> --assignee <ASSIGNEE>   # or without --assignee
 "${{lotar.bin}}" assignee ${{ticket.id}} <ASSIGNEE>
 "${{lotar.bin}}" task edit ${{ticket.id}} --check <N|text> --append <text>   # tick a box, add text; no -D rewrite

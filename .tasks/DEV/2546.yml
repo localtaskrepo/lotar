@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2027-01-01T11:33:56.428095+00:00
-modified: 2027-01-01T12:36:14.891143+00:00
+modified: 2027-01-01T12:57:37.424557+00:00
 effort: 2.19pt
 relationships:
   related:
@@ -67,6 +67,30 @@ comments:
       reason: merge only
     next: Merge through the normal checks.
   job: job-20270101T123218.651Z-29
+- date: 2027-01-01T12:57:35.517953+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2546` is in `main`.
+
+    - Rebased `agent/DEV-2546` onto `main` (`52c5e932ce54`): `73662d0f3e2d`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 18 min on `73662d0f3e2d`: https://github.com/localtaskrepo/lotar/actions/runs/53139468007
+    - Fast-forwarded `main` to `73662d0f3e2d`
+    - Amended the pending `.tasks` changes into the merged commit: `45ccf85c4820`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 45ccf85c4
+      what: 'DEV-2546 Strict members refuse özil when the list has Özil, and assigning it adds a second member: letter case is ignored only for A to Z'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53139468007'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53139468007'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53139468007'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9bac0afbf63b9d924adf1af848fa4fb7bf299023a78a9d435482b651912ebc62
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae7a3b8be614ad8da63baaaa6c7aa082e9cf09a819d4dffbdf85502e8ba463a19
@@ -96,6 +120,7 @@ description: |-
 tags:
 - spare
 - critical-change
+- live-pending
 history:
 - at: 2027-01-01T11:34:03.338879+00:00
   actor: claude
@@ -178,4 +203,10 @@ history:
   - field: tags
     old: spare, critical-change, review-passed
     new: spare, critical-change
+- at: 2027-01-01T12:57:37.424557+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare, critical-change
+    new: spare, critical-change, live-pending
 fix_provider: claude

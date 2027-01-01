@@ -220,7 +220,7 @@ fn a_wrong_name_is_one_error_before_any_ticket() {
             assert!(wrong.contains(part), "{part}: {wrong}");
         }
         for (name, command) in
-            [("description", "lotar show <ID> --brief"), ("comments", "--comment <N> or --last <N>"), ("relationships", "lotar task relationships <ID>")]
+            [("description", "lotar show <ID> --description"), ("comments", "--comment <N> or --last <N>"), ("relationships", "lotar task relationships <ID>")]
         {
             let hint = error(&["SH-1", "--fields", name]);
             assert!(hint.contains(&format!("For {name}: ")) && hint.contains(command), "{hint}");

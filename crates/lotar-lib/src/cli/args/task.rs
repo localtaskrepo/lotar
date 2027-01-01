@@ -941,6 +941,11 @@ pub struct TaskShowArgs {
     // lands in `ids` and `lotar show` tells them apart (DEV-2532).
     #[arg(long, value_name = "NAMES", num_args = 0..=1, require_equals = true, conflicts_with_all = ["brief", "comment", "last"])]
     pub fields: Option<Vec<String>>,
+    /// Print only the title and the whole description, as stored, for example
+    /// to check its `## Done when` list. Takes several IDs, without --fields,
+    /// --brief, --comment or --last
+    #[arg(long, conflicts_with_all = ["fields", "brief", "comment", "last"])]
+    pub description: bool,
 }
 
 /// The comments `lotar show --comment` names.

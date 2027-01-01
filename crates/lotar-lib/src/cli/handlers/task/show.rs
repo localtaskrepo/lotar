@@ -48,7 +48,7 @@ const CHECKBOXES: &str = "checkboxes";
 
 /// What agents ask `--fields` for that it never prints, and what does.
 const PRINTED_ELSEWHERE: [(&str, &str); 3] = [
-    ("description", "lotar show <ID> --brief"),
+    ("description", "lotar show <ID> --description"),
     ("comments", "lotar show <ID> --brief, --comment <N> or --last <N>"),
     ("relationships", "lotar task relationships <ID>"),
 ];
@@ -65,7 +65,7 @@ enum Field {
 const NAMED_ATTACHMENTS: usize = 5;
 
 pub fn handle_show(args: &TaskShowArgs, project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> LoTaRResult<()> {
-    let view = View { brief: args.brief, last: args.last, fields: None };
+    let view = View { brief: args.brief, last: args.last, fields: None, description: args.description };
     let (ids, names) = ids_and_field_names(args)?;
     let [id] = ids.as_slice() else {
         if args.comment.is_some() {
@@ -174,6 +174,8 @@ struct View<'a> {
     /// Only the title and these fields; when empty, every field line that is
     /// set and the checkbox count (DEV-2484).
     fields: Option<&'a [Field]>,
+    /// Only the title and the description (DEV-2549).
+    description: bool,
 }
 
 /// The index of the `last`th newest comment, deleted ones not counted: this
@@ -232,6 +234,9 @@ impl Found {
     fn json(&self, view: View) -> LoTaRResult<Value> {
         if let Some(fields) = view.fields {
             return self.fields_json(fields);
+        }
+        if view.description {
+            return Ok(json!({ "id": self.task.id, "title": self.task.title, "description": self.task.description }));
         }
         let View { brief, last, .. } = view;
         let mut task = self.task.clone();
@@ -601,14 +606,25 @@ fn named_fields_text(task: &TaskDTO, fields: &[Field]) -> String {
     out
 }
 
+/// The ID and title line and the description as stored, for an exact copy:
+/// not indented, no attachment links shortened.
+fn description_text(task: &TaskDTO) -> String {
+    let description = task.description.as_deref().filter(|description| !description.trim().is_empty());
+    let text = description.map_or_else(|| format!("No description for {}.", task.id), |description| format!("\n{}", description.trim_end()));
+    format!("{}  {}\n{text}", task.id, task.title)
+}
+
 /// Plain-text view of a task: header, fields, relationships, description,
 /// references and comments. Empty sections are left out. A brief `view` cuts
 /// each comment to one line, but for the newest ones it asks for in full, and
 /// shortens many attachments; a `fields` view ends after the fields, with the
-/// checkbox count, or has only the named ones.
+/// checkbox count, or has only the named ones; a `description` view has only that.
 fn render_task_text(task: &TaskDTO, tasks_root: &std::path::Path, view: View) -> String {
     if let Some(fields) = view.fields.filter(|fields| !fields.is_empty()) {
         return named_fields_text(task, fields).trim_end().to_string();
+    }
+    if view.description {
+        return description_text(task);
     }
     let mut out = fields_text(task);
     if view.fields.is_some() {

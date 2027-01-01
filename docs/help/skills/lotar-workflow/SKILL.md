@@ -31,6 +31,7 @@ lotar --tasks-dir "$TASKS_DIR" config show --project "$PROJECT"
 lotar --tasks-dir "$TASKS_DIR" list -p "$PROJECT" '/word|other|third/' --limit 10   # any of the words
 lotar --tasks-dir "$TASKS_DIR" show "$TASK_ID" --brief          # comments cut to one line; takes several IDs
 lotar --tasks-dir "$TASKS_DIR" show "$TASK_ID" --fields         # only status, assignee, tags and other fields; --fields status,tags: only these; takes several IDs
+lotar --tasks-dir "$TASKS_DIR" show "$TASK_ID" --description    # only the description, such as its Done when list; takes several IDs
 lotar --tasks-dir "$TASKS_DIR" show "$TASK_ID" --comment 3,5-7  # these comments in full; --last <N>: the newest, also with --brief or several IDs
 lotar --tasks-dir "$TASKS_DIR" task relationships "$TASK_ID"
 lotar --tasks-dir "$TASKS_DIR" agent list-jobs --ticket "$TASK_ID"  # its agent jobs; also for a ticket of another registered repo
