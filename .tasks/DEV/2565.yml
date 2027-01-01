@@ -1,11 +1,10 @@
 title: Major upgrades 2027-01
-status: Merging
+status: Done
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2027-01-01T16:28:19.946359+00:00
-modified: 2027-01-01T20:31:15.565595+00:00
+modified: 2027-01-01T20:55:58.852288+00:00
 relationships:
   blocks:
   - DEV-2567
@@ -18,6 +17,8 @@ relationships:
   - DEV-2563
   - DEV-2564
   - DEV-2566
+  - DEV-2568
+  - DEV-1523
 comments:
 - date: 2027-01-01T17:20:37.345579+00:00
   author: claude
@@ -119,6 +120,46 @@ comments:
       result: failed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53175572901'
     next: The merge agent takes over in a new session
+- date: 2027-01-01T20:51:03.165920+00:00
+  author: claude
+  text: |-
+    Merged and pushed: mermaid 13.0.0 is on main. Not released yet.
+
+    - **Why the first CI run failed:** not this work. `dev892_release_merge_done_test` was broken on main by the rules copy `a27a23792`; DEV-2568 (`a4093ab51`) has fixed it since.
+    - **What I did:** rebased onto main without conflicts (`169d43275`) and ran CI again; every job passed.
+    - **Landed as** `dd64150cb`: the tested code plus open ticket files, nothing else added.
+    - **TypeScript 7:** still held. `typescript-eslint` 8.79.0, the newest, requires TypeScript below 6.1.0 (DEV-123).
+    - **`npm outdated`:** TypeScript is the only major left. Seven minor or patch updates wait for the monthly dependency pass.
+    - **Rules:** no rule or config file changed, so `lotar trust` wasn't needed.
+    - **Still open:** the hard-to-read label on red gantt bars, in [DEV-2567](https://lotar.pyxzl.net/task/DEV-2567).
+  report:
+    commits:
+    - hash: dd64150cb
+      what: mermaid 13.0.0, merged and pushed to main
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53195523867, on 169d43275'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53195523867, on 169d43275'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53195523867, on 169d43275'
+    - command: npm outdated
+      result: passed
+      reason: mermaid no longer listed; typescript listed, held
+  job: job-20270101T174634.038Z-60
+- date: 2027-01-01T20:55:53.894983+00:00
+  author: automation
+  text: DEV-2565 is on main (`@localtaskrepo/lotar` at `dd64150cb`, `step lotar` at `dd64150cb`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: dd64150cb3db5e152eca123f6b0afde623635a07
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A13e36bd116df1cc2944586e76d8a3182556009724479e776f8af0ac4bf6e2baf
 - attachment: description-after-dark-1440.2fe2c99ef25461735dbabe2b940e4e35.png
@@ -157,6 +198,8 @@ references:
 - attachment: types-v12-v13-light.e95c0706b4781dea613c46a4365af10b.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9845811547c93ad5c1df2a398200f868843bf8d814354a10e3070f4e3717c15e
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae4dcee5ea3e7f1824089f49c5d3ac9beaa2869d83434b59d6ee677ae0f60bed2
+releases:
+- 34
 description: |-
   A major version behind in this repo:
 
@@ -437,4 +480,48 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae4dcee5ea3e7f1824089f49c5d3ac9beaa2869d83434b59d6ee677ae0f60bed2
+- at: 2027-01-01T20:51:03.573425+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2568"]}'
+- at: 2027-01-01T20:51:11.325737+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare, ui
+    new: health, spare, ui, live-pending
+- at: 2027-01-01T20:55:53.573777+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2027-01-01T20:55:54.228508+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2027-01-01T20:55:54.804054+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, ui, live-pending
+    new: health, spare, ui, live-closing
+- at: 2027-01-01T20:55:56.082623+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2027-01-01T20:55:58.551378+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2027-01-01T20:55:58.852288+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, ui, live-closing
+    new: health, spare, ui
 fix_provider: claude

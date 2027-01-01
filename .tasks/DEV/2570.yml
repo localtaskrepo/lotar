@@ -1,0 +1,66 @@
+title: 'Task panel: gantt labels and dates are only a few pixels high'
+status: InProgress
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2027-01-01T21:03:05.470453+00:00
+modified: 2027-01-01T21:05:25.579223+00:00
+effort: 2.21pt
+relationships:
+  related:
+  - DEV-2567
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa8921a74be37e5e89fb835eb9fc7335376e600d6b589bccbea6cb6d37e72a8b7
+description: |-
+  A gantt diagram in a task description is scaled down to the panel's width, so its bar labels and dates are tiny: a few pixels high in the panel, smaller still on a phone.
+
+  Found: screenshots of DEV-2567 (`task-panel-after-light-1440`, `task-page-after-light-390`). `view/utils/mermaid.css` shrinks every diagram to `max-width: 100%`; the wrapper already has `overflow-x: auto`.
+
+  ## Possible fix
+
+  Draw a gantt at the panel's width (Mermaid's gantt width setting), or keep a minimum size and let it scroll sideways inside its box.
+
+  ## Done when
+
+  - [ ] Labels and dates of a one-bar and a ten-bar gantt are at least 10 px high in the panel at 1440 and at 390 px
+  - [ ] The page itself doesn't scroll sideways at 390 px
+  - [ ] Flowcharts look as before
+tags:
+- ui
+- spare
+custom_fields:
+  provider: claudeAgent
+history:
+- at: 2027-01-01T21:03:07.456313+00:00
+  actor: claude
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2027-01-01T21:03:08.642886+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.21pt
+- at: 2027-01-01T21:03:51.822271+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, spare
+- at: 2027-01-01T21:03:52.198288+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2027-01-01T21:05:22.977218+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2027-01-01T21:05:25.579223+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa8921a74be37e5e89fb835eb9fc7335376e600d6b589bccbea6cb6d37e72a8b7

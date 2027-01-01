@@ -1,32 +1,118 @@
 title: 'Task panel: text on a critical (red) gantt bar is hard to read in light mode'
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@review'
 created: 2027-01-01T17:27:54.620022+00:00
-modified: 2027-01-01T17:28:44.315255+00:00
+modified: 2027-01-01T21:03:53.984323+00:00
 effort: 2.19pt
 relationships:
   depends_on:
   - DEV-2565
   related:
   - DEV-2565
+  - DEV-2570
+comments:
+- date: 2027-01-01T21:03:10.870462+00:00
+  author: claude
+  text: |-
+    The label on a critical gantt bar is now easy to read in light and dark mode. Not live yet.
+
+    - **Light:** black on a lighter red (`#ff4d4d`), 6.4:1 (was 3.86:1)
+    - **Dark:** white on a darker red (`#cc0000`), 5.9:1. Dark mode failed too: it was 3.32:1
+    - Change: `view/utils/mermaid.ts`. Colors a diagram sets itself still win
+    - New test in `smoke/tests/ui.mermaid.smoke.spec.ts` measures the contrast in the description and in a comment, in both modes; it failed before the fix
+    - No overlap with other work: main has no newer commits, no other agent thread was running in this repo
+    - The labels are also very small in the panel, which is not part of this fix: follow-up ticket filed, related to this one
+    - At 390 px the page and the panel look identical, so those screenshot pairs are the same image
+    - My temp files overwrote four older scratch files in the Mac's shared temp folder (`d.md`, `e.py`, `e2.py`, `build.log`), left by earlier sessions. Nothing in a repo was touched
+
+    Screenshots:
+    - task-panel, light, 1920 px: [before](attachment:task-panel-before-light-1920.35c1997e4838c29b2e003cbe8b8fbe3f.png) · [after](attachment:task-panel-after-light-1920.b45726f55b10e72edc7be1bdb215e460.png)
+    - task-panel, light, 1440 px: [before](attachment:task-panel-before-light-1440.f0db6f4262721688c9df25de5e22c20b.png) · [after](attachment:task-panel-after-light-1440.fca5029c4d279f37754f2681032cf8b5.png)
+    - task-panel, light, 390 px: [before](attachment:task-panel-before-light-390.e5b672e7f0bdb49baaa42a18bc350d45.png) · [after](attachment:task-panel-after-light-390.743df92c2545f19e65c38aa43445faee.png)
+    - task-panel, dark, 1920 px: [before](attachment:task-panel-before-dark-1920.e2359151d70db58920bde79782ece3da.png) · [after](attachment:task-panel-after-dark-1920.b129e2535561d6eb6f5a94f01fa94cfd.png)
+    - task-panel, dark, 1440 px: [before](attachment:task-panel-before-dark-1440.c9aee8f17f0feb1f917302a8229741b3.png) · [after](attachment:task-panel-after-dark-1440.8d26231135366dfab7b7ed6c140f81ca.png)
+    - task-panel, dark, 390 px: [before](attachment:task-panel-before-dark-390.8921f9f731a8444a0ba72881e9fd47f4.png) · [after](attachment:task-panel-after-dark-390.fda8d6421696e65c6caf13815374722a.png)
+    - task-page, light, 1920 px: [before](attachment:task-page-before-light-1920.1083dbf3474bfb015c3808ae46961311.png) · [after](attachment:task-page-after-light-1920.ea9d4adc21dacec4eaa06b6acd2b7346.png)
+    - task-page, light, 1440 px: [before](attachment:task-page-before-light-1440.ddf34f9b3d31444e0f6353f6fbf9876e.png) · [after](attachment:task-page-after-light-1440.50597541f8c2d64c4bebbd042e715ac7.png)
+    - task-page, light, 390 px: [before](attachment:task-page-before-light-390.e5b672e7f0bdb49baaa42a18bc350d45.png) · [after](attachment:task-page-after-light-390.743df92c2545f19e65c38aa43445faee.png)
+    - task-page, dark, 1920 px: [before](attachment:task-page-before-dark-1920.bc41562659c4cc200f88173e5673e55e.png) · [after](attachment:task-page-after-dark-1920.612dc9e4986b745497eff06edee797c9.png)
+    - task-page, dark, 1440 px: [before](attachment:task-page-before-dark-1440.bbb7d9ecebebaf6c83a31ea6872ef9eb.png) · [after](attachment:task-page-after-dark-1440.6be9fa8c90fc055d8c319dc887230291.png)
+    - task-page, dark, 390 px: [before](attachment:task-page-before-dark-390.8921f9f731a8444a0ba72881e9fd47f4.png) · [after](attachment:task-page-after-dark-390.fda8d6421696e65c6caf13815374722a.png)
+  report:
+    commits:
+    - hash: 2951effd2
+      what: readable critical gantt bar in both modes, with a smoke test
+    checks:
+    - command: npm run lint (each part run separately)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: 1092 UI unit tests, 9 smoke tests
+    - command: full test and smoke suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20270101T205637.228Z-1
+- date: 2027-01-01T21:03:31.621871+00:00
+  author: automation
+  text: 'Screenshot check passed: 24 shots, 2 views; the review starts (STD-1041)'
+  job: job-20270101T210323.974Z-2
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8f369f30d2d3774e78a45e83d6c39371ae81702e3c4e2da014bc05aea5a03d5b
+- attachment: task-page-after-dark-1440.6be9fa8c90fc055d8c319dc887230291.png
+- attachment: task-page-after-dark-1920.612dc9e4986b745497eff06edee797c9.png
+- attachment: task-page-after-dark-390.fda8d6421696e65c6caf13815374722a.png
+- attachment: task-page-after-light-1440.50597541f8c2d64c4bebbd042e715ac7.png
+- attachment: task-page-after-light-1920.ea9d4adc21dacec4eaa06b6acd2b7346.png
+- attachment: task-page-after-light-390.743df92c2545f19e65c38aa43445faee.png
+- attachment: task-page-before-dark-1440.bbb7d9ecebebaf6c83a31ea6872ef9eb.png
+- attachment: task-page-before-dark-1920.bc41562659c4cc200f88173e5673e55e.png
+- attachment: task-page-before-dark-390.8921f9f731a8444a0ba72881e9fd47f4.png
+- attachment: task-page-before-light-1440.ddf34f9b3d31444e0f6353f6fbf9876e.png
+- attachment: task-page-before-light-1920.1083dbf3474bfb015c3808ae46961311.png
+- attachment: task-page-before-light-390.e5b672e7f0bdb49baaa42a18bc350d45.png
+- attachment: task-panel-after-dark-1440.8d26231135366dfab7b7ed6c140f81ca.png
+- attachment: task-panel-after-dark-1920.b129e2535561d6eb6f5a94f01fa94cfd.png
+- attachment: task-panel-after-dark-390.fda8d6421696e65c6caf13815374722a.png
+- attachment: task-panel-after-light-1440.fca5029c4d279f37754f2681032cf8b5.png
+- attachment: task-panel-after-light-1920.b45726f55b10e72edc7be1bdb215e460.png
+- attachment: task-panel-after-light-390.743df92c2545f19e65c38aa43445faee.png
+- attachment: task-panel-before-dark-1440.c9aee8f17f0feb1f917302a8229741b3.png
+- attachment: task-panel-before-dark-1920.e2359151d70db58920bde79782ece3da.png
+- attachment: task-panel-before-dark-390.8921f9f731a8444a0ba72881e9fd47f4.png
+- attachment: task-panel-before-light-1440.f0db6f4262721688c9df25de5e22c20b.png
+- attachment: task-panel-before-light-1920.35c1997e4838c29b2e003cbe8b8fbe3f.png
+- attachment: task-panel-before-light-390.e5b672e7f0bdb49baaa42a18bc350d45.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A11fbad1c46e459dd68bf8591e0977af774529c9171e9a15f67310f9d7731f448
 description: |-
-  Since mermaid 13 (DEV-2565) a `crit` gantt bar in light mode has dark text (`#1f2240`) on pure red (`#ff0000`), contrast 3.86:1. In v12 it was white on red, 4.0:1. Dark mode still has white text.
+  Since mermaid 13 (DEV-2565) the label on a `crit` gantt bar is hard to read: in light mode dark text (`#1f2240`) on pure red (`#ff0000`), contrast 3.86:1; in dark mode pale text (`#e8e9f7`) on the same red, 3.32:1 (measured here; the review that found this looked at light mode only).
 
-  Found: review of DEV-2565, `view/utils/mermaid.ts` (`mermaid.initialize`, theme `default`).
+  Found: review of DEV-2565, `view/utils/mermaid.ts` (`mermaid.initialize`).
 
-  Possible fix: set the gantt theme variables `critBkgColor` and `critTextColor` for light mode, so the label reaches 4.5:1.
+  ## Fix
+
+  `view/utils/mermaid.ts` sets the gantt variables `critBkgColor` and `critTextColor` per mode: black on `#ff4d4d` in light, white on `#cc0000` in dark. A diagram's own `themeVariables` win; one that only picks another `theme` keeps lotar's pair. If Mermaid can't draw the block, it stays code with its error, as before.
 
   Check: a task with this block, in light and dark mode:
 
-      gantt
-        dateFormat YYYY-MM-DD
-        Release :crit, b, 2027-01-06, 5d
+  ```
+  gantt
+    dateFormat YYYY-MM-DD
+    Release :crit, b, 2027-01-06, 5d
+  ```
 
-  Done when the label on a critical bar has a contrast of at least 4.5:1 in light and dark mode, with before and after screenshots.
+  ## Done when
+
+  - [x] Light mode: the label inside a critical bar has a contrast of at least 4.5:1 in the description and in comments
+  - [x] Dark mode: the same, at least 4.5:1
+  - [x] A smoke test measures both
+  - [x] Before and after screenshots of the task panel and the task page, light and dark, at 1920, 1440 and 390 px
 tags:
 - ui
+- spare
 custom_fields:
   provider: claudeAgent
 history:
@@ -40,3 +126,181 @@ history:
   changes:
   - field: effort
     new: 2.19pt
+- at: 2027-01-01T20:56:36.637210+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, spare
+- at: 2027-01-01T20:56:36.861687+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2027-01-01T20:56:53.187823+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2027-01-01T20:56:55.042052+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8f369f30d2d3774e78a45e83d6c39371ae81702e3c4e2da014bc05aea5a03d5b
+- at: 2027-01-01T20:57:25.527890+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +12 -5 lines
+- at: 2027-01-01T21:01:31.812174+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-page-after-dark-1440.6be9fa8c90fc055d8c319dc887230291.png
+- at: 2027-01-01T21:01:32.092229+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-page-after-dark-1920.612dc9e4986b745497eff06edee797c9.png
+- at: 2027-01-01T21:01:32.305244+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-page-after-dark-390.fda8d6421696e65c6caf13815374722a.png
+- at: 2027-01-01T21:01:32.549985+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-page-after-light-1440.50597541f8c2d64c4bebbd042e715ac7.png
+- at: 2027-01-01T21:01:32.788983+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-page-after-light-1920.ea9d4adc21dacec4eaa06b6acd2b7346.png
+- at: 2027-01-01T21:01:33.032873+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-page-after-light-390.743df92c2545f19e65c38aa43445faee.png
+- at: 2027-01-01T21:01:33.301144+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-page-before-dark-1440.bbb7d9ecebebaf6c83a31ea6872ef9eb.png
+- at: 2027-01-01T21:01:33.629673+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-page-before-dark-1920.bc41562659c4cc200f88173e5673e55e.png
+- at: 2027-01-01T21:01:33.902168+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-page-before-dark-390.8921f9f731a8444a0ba72881e9fd47f4.png
+- at: 2027-01-01T21:01:34.128043+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-page-before-light-1440.ddf34f9b3d31444e0f6353f6fbf9876e.png
+- at: 2027-01-01T21:01:34.346855+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-page-before-light-1920.1083dbf3474bfb015c3808ae46961311.png
+- at: 2027-01-01T21:01:34.529197+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-page-before-light-390.e5b672e7f0bdb49baaa42a18bc350d45.png
+- at: 2027-01-01T21:01:34.714428+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-panel-after-dark-1440.8d26231135366dfab7b7ed6c140f81ca.png
+- at: 2027-01-01T21:01:34.914012+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-panel-after-dark-1920.b129e2535561d6eb6f5a94f01fa94cfd.png
+- at: 2027-01-01T21:01:35.105711+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-panel-after-dark-390.fda8d6421696e65c6caf13815374722a.png
+- at: 2027-01-01T21:01:35.326533+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-panel-after-light-1440.fca5029c4d279f37754f2681032cf8b5.png
+- at: 2027-01-01T21:01:35.570387+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-panel-after-light-1920.b45726f55b10e72edc7be1bdb215e460.png
+- at: 2027-01-01T21:01:35.739735+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-panel-after-light-390.743df92c2545f19e65c38aa43445faee.png
+- at: 2027-01-01T21:01:35.935171+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-panel-before-dark-1440.c9aee8f17f0feb1f917302a8229741b3.png
+- at: 2027-01-01T21:01:36.110952+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-panel-before-dark-1920.e2359151d70db58920bde79782ece3da.png
+- at: 2027-01-01T21:01:36.294522+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-panel-before-dark-390.8921f9f731a8444a0ba72881e9fd47f4.png
+- at: 2027-01-01T21:01:36.525567+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-panel-before-light-1440.f0db6f4262721688c9df25de5e22c20b.png
+- at: 2027-01-01T21:01:36.739574+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-panel-before-light-1920.35c1997e4838c29b2e003cbe8b8fbe3f.png
+- at: 2027-01-01T21:01:36.948376+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-panel-before-light-390.e5b672e7f0bdb49baaa42a18bc350d45.png
+- at: 2027-01-01T21:03:05.209171+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +9 -7 lines
+- at: 2027-01-01T21:03:06.451951+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2570"]}'
+- at: 2027-01-01T21:03:22.920675+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2027-01-01T21:03:34.875941+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2027-01-01T21:03:53.984323+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A11fbad1c46e459dd68bf8591e0977af774529c9171e9a15f67310f9d7731f448
+fix_provider: claude

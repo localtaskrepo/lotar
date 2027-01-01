@@ -162,7 +162,7 @@ impl Repo {
             if matches!(status.as_str(), "completed" | "failed" | "cancelled" | "paused") && AgentJobService::job_settled(id) {
                 return (progress_of(id), status, fs::read_to_string(self.outside.path().join("prompt")).ok());
             }
-            assert!(Instant::now() < deadline, "the merge job didn't end: {status}; its progress:\n{}", progress_of(id).join("\n"));
+            assert!(Instant::now() < deadline, "the merge job didn't end: {}", state_of(id));
             std::thread::sleep(Duration::from_millis(50));
         }
     }
@@ -183,6 +183,13 @@ impl Repo {
 /// The progress lines of job `id` so far.
 fn progress_of(id: &str) -> Vec<String> {
     AgentJobService::events_for(id).into_iter().filter(|event| event.kind == "agent_job_progress").filter_map(|event| event.message).collect()
+}
+
+/// What job `id` is doing, for a failure message: its status, what it waits
+/// for before it starts, and its progress lines.
+fn state_of(id: &str) -> String {
+    let waits = AgentJobService::waiting_reason(id).map(|reason| format!(", {reason}")).unwrap_or_default();
+    format!("{}{waits}; its progress:\n{}", status_of(id), progress_of(id).join("\n"))
 }
 
 const CHECKS: &str = "  merge:\n    checks: ['test -f feature.txt']\n    push: true\n";
@@ -1105,7 +1112,7 @@ fn a_ticket_between_two_jobs_is_waited_for() {
     let pushed = repo.remote_head();
 
     let job = repo.start("merge");
-    wait_until("the merge didn't wait for the next job", || progress_of(&job).iter().any(|line| line.contains(&format!("the next job of {ticket}"))));
+    wait_for_progress(&job, &format!("the next job of {ticket}"));
     waiting_job(&repo, &ticket);
     let (progress, status, prompt) = repo.wait(&job);
 
@@ -3108,6 +3115,15 @@ fn wait_until(what: &str, done: impl Fn() -> bool) {
     }
 }
 
+/// Wait until a progress line of job `id` contains `text`, 30 s at most.
+fn wait_for_progress(id: &str, text: &str) {
+    let deadline = Instant::now() + Duration::from_secs(30);
+    while !progress_of(id).iter().any(|line| line.contains(text)) {
+        assert!(Instant::now() < deadline, "the job never said \"{text}\": {}", state_of(id));
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
 /// A shell command that touches `started` in `dir`, then waits for the file
 /// `release` there, 40 s at most.
 fn held_command(dir: &Path) -> String {
@@ -3472,7 +3488,7 @@ fn restore_network(repo: &Repo) {
 fn start_until_offline(repo: &Repo) -> String {
     cut_network(repo);
     let id = repo.start("merge");
-    wait_until("the merge never waited for the network", || progress_of(&id).iter().any(|line| line.contains("Waiting up to")));
+    wait_for_progress(&id, "Waiting up to");
     id
 }
 
@@ -3480,9 +3496,9 @@ fn start_until_offline(repo: &Repo) -> String {
 /// without the check lock and the merge slot, and then goes on from there.
 #[test]
 fn a_check_that_fails_without_a_network_waits_for_it_and_goes_on() {
-    use crate::common::env_mutex::EnvVarGuard;
-    let port = std::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0)).expect("a port").local_addr().expect("its number").port();
-    let _env = (EnvVarGuard::set("LOTAR_CHECK_LOCK_PORT", &port.to_string()), EnvVarGuard::clear("LOTAR_CHECK_LOCK_HELD"));
+    let lock = crate::common::check_lock::test_lock();
+    // DEV-2569: another program on a port further on doesn't hold up the merge.
+    let _other = std::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, lock.port + 2));
     let state = tempfile::tempdir().expect("tempdir");
     let repo = Repo::new(&outage_config(state.path(), NEEDS_NETWORK));
     repo.commit_fix("feature.txt", "feature\n");
@@ -3495,7 +3511,7 @@ fn a_check_that_fails_without_a_network_waits_for_it_and_goes_on() {
     let id = start_until_offline(&repo);
 
     assert!(!holds_merge_slot(), "the merge slot is free");
-    drop(std::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, port)).expect("the check lock is free"));
+    drop(std::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, lock.port)).expect("the check lock is free"));
     assert_eq!(ticket(), before);
     let log = progress_of(&id).join("\n");
     assert!(log.contains("Could not resolve host: files.example") && log.contains("`origin` can't be reached"), "{log}");
@@ -3641,7 +3657,7 @@ fn load_of(average: u32) -> crate::common::env_mutex::EnvVarGuard {
 fn start_until_overloaded(repo: &Repo) -> String {
     repo.commit_fix("feature.txt", "feature\n");
     let id = repo.start("merge");
-    wait_until("the merge never waited for the load to fall", || progress_of(&id).iter().any(|line| line.contains("Waiting up to")));
+    wait_for_progress(&id, "Waiting up to");
     id
 }
 
@@ -3649,9 +3665,9 @@ fn start_until_overloaded(repo: &Repo) -> String {
 /// load to fall, without the check lock and the merge slot, and runs again.
 #[test]
 fn a_check_that_fails_on_an_overloaded_machine_waits_for_the_load_to_fall() {
-    use crate::common::env_mutex::EnvVarGuard;
-    let port = std::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0)).expect("a port").local_addr().expect("its number").port();
-    let _env = (EnvVarGuard::set("LOTAR_CHECK_LOCK_PORT", &port.to_string()), EnvVarGuard::clear("LOTAR_CHECK_LOCK_HELD"));
+    let lock = crate::common::check_lock::test_lock();
+    // DEV-2569: another program on a port further on doesn't hold up the merge.
+    let _other = std::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, lock.port + 2));
     let high = load_of(44);
     let state = tempfile::tempdir().expect("tempdir");
     let repo = Repo::new(&outage_config(state.path(), NEEDS_CALM));
@@ -3659,7 +3675,7 @@ fn a_check_that_fails_on_an_overloaded_machine_waits_for_the_load_to_fall() {
     let id = start_until_overloaded(&repo);
 
     assert!(!holds_merge_slot(), "the merge slot is free");
-    drop(std::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, port)).expect("the check lock is free"));
+    drop(std::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, lock.port)).expect("the check lock is free"));
     let log = progress_of(&id).join("\n");
     assert!(log.contains("its first run failed (1-minute load up to 44 on 14 cores)"), "{log}");
     assert!(log.contains("failed again (1-minute load up to 44 on 14 cores)") && log.contains("for the load to fall to 28"), "{log}");
