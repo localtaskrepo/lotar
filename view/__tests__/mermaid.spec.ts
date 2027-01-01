@@ -20,6 +20,17 @@ function fakeMermaid() {
     }
 }
 
+/** Gives the block or diagram under `root` a width; 0 is hidden. */
+function setWidth(root: Element, width: number) {
+    root.querySelector('pre, .markdown-mermaid')!.getBoundingClientRect = () => new DOMRect(0, 0, width, 100)
+}
+
+/** The width Mermaid is set to draw a gantt at. */
+function drawnAt(mermaid: ReturnType<typeof fakeMermaid>): number | undefined {
+    const config = mermaid.initialize.mock.lastCall?.[0] as { gantt: { useWidth: number } } | undefined
+    return config?.gantt.useWidth
+}
+
 describe('renderMermaidBlocks', () => {
     it('does not load Mermaid for text without a diagram', async () => {
         const root = rendered('Plain text\n\n```ts\nconst x = 1\n```')
@@ -58,13 +69,51 @@ describe('renderMermaidBlocks', () => {
             [336, 560],
         ]) {
             const root = rendered('```mermaid\ngantt\n  Release :b, 2027-01-06, 5d\n```')
-            Object.defineProperty(root.querySelector('pre'), 'clientWidth', { value: box })
+            setWidth(root, box!)
             const mermaid = fakeMermaid()
             await renderMermaidBlocks(root, 'light', async () => mermaid)
             expect(mermaid.initialize).toHaveBeenLastCalledWith(
                 expect.objectContaining({ gantt: { useWidth: drawn, useMaxWidth: false } }),
             )
         }
+    })
+
+    it('draws a gantt again when its box has another width, but not while it is hidden', async () => {
+        const root = rendered('```mermaid\ngantt\n  Release :b, 2027-01-06, 5d\n```')
+        const mermaid = fakeMermaid()
+        mermaid.render.mockResolvedValue({ svg: '<svg aria-roledescription="gantt"></svg>' })
+        const widths: unknown[] = []
+        const draw = async (width: number) => {
+            setWidth(root, width)
+            await renderMermaidBlocks(root, 'light', async () => mermaid)
+            widths.push(drawnAt(mermaid))
+        }
+
+        // Drawn while hidden: again once it shows, also at the same width.
+        await draw(0)
+        await draw(336.5)
+        expect(mermaid.render).toHaveBeenCalledTimes(2)
+        // Still narrower than it stays readable, then hidden: nothing to do.
+        await draw(400)
+        await draw(0)
+        expect(mermaid.render).toHaveBeenCalledTimes(2)
+        await draw(838.7)
+        await draw(586)
+        expect(mermaid.render).toHaveBeenCalledTimes(4)
+        expect(widths).toEqual([560, 560, 560, 560, 838, 586])
+    })
+
+    it('draws two texts at the same time each at its own width', async () => {
+        const mermaid = fakeMermaid()
+        // As Mermaid: it draws with the settings of that moment.
+        mermaid.render.mockImplementation(async () => ({ svg: `<svg width="${drawnAt(mermaid)}"></svg>` }))
+        const roots = [586, 838].map((width) => {
+            const root = rendered('```mermaid\ngantt\n  Release :b, 2027-01-06, 5d\n```')
+            setWidth(root, width)
+            return root
+        })
+        await Promise.all(roots.map((root) => renderMermaidBlocks(root, 'light', async () => mermaid)))
+        expect(roots.map((root) => root.querySelector('svg')?.getAttribute('width'))).toEqual(['586', '838'])
     })
 
     it('keeps an invalid block as code with its error', async () => {

@@ -55,6 +55,17 @@ function labelContrast(diagram: Element, label: string): number {
     return (Math.max(...fills) + 0.05) / (Math.min(...fills) + 0.05);
 }
 
+/** The heights of a gantt's texts and the gaps between its dates, in px. Runs in the page. */
+function ganttText(diagram: Element): { heights: number[]; gaps: number[] } {
+    const boxes = (selector: string) =>
+        [...diagram.querySelectorAll(selector)].map((text) => text.getBoundingClientRect());
+    const dates = boxes('.tick text');
+    return {
+        heights: boxes('svg text').map((box) => box.height),
+        gaps: dates.slice(1).map((box, n) => box.left - dates[n]!.right),
+    };
+}
+
 // DEV-952: ```mermaid blocks in the description and in comments render as
 // diagrams, in light and dark, at phone width; a block Mermaid can't read
 // stays code with its error.
@@ -156,22 +167,81 @@ describe.concurrent('UI Mermaid diagrams', () => {
                                 .getByTestId('markdown-mermaid');
                             await expect.poll(() => diagrams.count()).toBe(2);
                             for (const diagram of await diagrams.all()) {
-                                const { heights, gaps } = await diagram.evaluate((element) => {
-                                    const boxes = (selector: string) =>
-                                        [...element.querySelectorAll(selector)].map((text) =>
-                                            text.getBoundingClientRect(),
-                                        );
-                                    const dates = boxes('.tick text');
-                                    return {
-                                        heights: boxes('svg text').map((box) => box.height),
-                                        gaps: dates.slice(1).map((box, n) => box.left - dates[n]!.right),
-                                    };
-                                });
+                                const { heights, gaps } = await diagram.evaluate(ganttText);
                                 expect(Math.min(...heights)).toBeGreaterThanOrEqual(10);
                                 expect(gaps.length).toBeGreaterThan(1);
                                 expect(Math.min(...gaps)).toBeGreaterThan(0);
                             }
                             expect(await page.evaluate(() => document.scrollingElement!.scrollWidth)).toBe(width);
+                        },
+                        { context: { viewport: { width, height: 900 } } },
+                    );
+                } finally {
+                    await server.stop();
+                }
+            } finally {
+                await workspace.dispose();
+            }
+        });
+    }
+
+    // DEV-2573: a gantt kept the width it was first drawn at. 1441 and 1919 px give the boxes other widths, which may
+    // be fractions of a pixel.
+    for (const width of [1440, 1441, 1919, 1920]) {
+        it(`fits gantts to the panel when it opens and switches to the large view at ${width} px`, async ({
+            expect,
+        }) => {
+            const workspace = await SmokeWorkspace.create();
+            try {
+                const created = await workspace.addTask('Gantt task', { args: ['--description', gantt(1)] });
+                await workspace.runLotar(['comment', created.id, gantt(10)]);
+                const server = await startLotarServer(workspace);
+                try {
+                    await withPage(
+                        `${server.url}/task/${created.id}`,
+                        async (page) => {
+                            await page.getByRole('tab', { name: 'Comments', exact: true }).click();
+                            const diagrams = page.locator('.task-panel').getByTestId('markdown-mermaid');
+                            await expect.poll(() => diagrams.count()).toBe(2);
+                            /** Waits until each gantt fills its box without scrolling; returns the boxes' widths. */
+                            const fitted = async () => {
+                                const sizes = () =>
+                                    diagrams.evaluateAll((boxes) =>
+                                        boxes.map((box) => ({
+                                            box: box.getBoundingClientRect().width,
+                                            unused:
+                                                box.getBoundingClientRect().width -
+                                                box.querySelector('svg')!.getBoundingClientRect().width,
+                                            scrolls: box.scrollWidth > box.clientWidth,
+                                        })),
+                                    );
+                                await expect
+                                    .poll(async () =>
+                                        (await sizes()).map(
+                                            ({ unused, scrolls }) => !scrolls && unused >= 0 && unused < 1,
+                                        ),
+                                    )
+                                    .toEqual([true, true]);
+                                for (const diagram of await diagrams.all()) {
+                                    const { heights, gaps } = await diagram.evaluate(ganttText);
+                                    expect(Math.min(...heights)).toBeGreaterThanOrEqual(10);
+                                    expect(gaps.length).toBeGreaterThan(1);
+                                    expect(Math.min(...gaps)).toBeGreaterThan(0);
+                                }
+                                return (await sizes()).map(({ box }) => box);
+                            };
+                            const side = await fitted();
+                            await page.getByRole('button', { name: 'Switch to large view' }).click();
+                            // The box has its new width at once, the gantt a moment later.
+                            await expect
+                                .poll(() => diagrams.first().evaluate((box) => box.clientWidth))
+                                .toBeGreaterThan(side[0]! + 100);
+                            await fitted();
+                            await page.getByRole('button', { name: 'Switch to side panel' }).click();
+                            await expect
+                                .poll(() => diagrams.first().evaluate((box) => box.clientWidth))
+                                .toBeLessThan(side[0]! + 10);
+                            expect(await fitted()).toEqual(side);
                         },
                         { context: { viewport: { width, height: 900 } } },
                     );

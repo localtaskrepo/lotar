@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2027-01-01T21:56:19.559567+00:00
-modified: 2027-01-01T22:07:11.070517+00:00
+modified: 2027-01-01T22:29:55.767045+00:00
 relationships:
   related:
   - DEV-2571
@@ -72,6 +72,30 @@ comments:
       reason: the merge runs them
     next: Merge
   job: job-20270101T220428.284Z-2
+- date: 2027-01-01T22:29:53.619997+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2575` is in `main`.
+
+    - Rebased `agent/DEV-2575` onto `main` (`52b99f463db2`): `01e3b3cc4e44`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 20 min on `01e3b3cc4e44`: https://github.com/localtaskrepo/lotar/actions/runs/53206913859
+    - Fast-forwarded `main` to `01e3b3cc4e44`
+    - Amended the pending `.tasks` changes into the merged commit: `649421d3d262`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 649421d3d
+      what: DEV-2575 Status feed doesn't say which agent hosts are only switched on when needed, so one that is off counts as a problem
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53206913859'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53206913859'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53206913859'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A91dc3b03b81e2fcc9ce526e8bcf073246f683ff9d4288d0c750edab559cb5925
 - attachment: agents-after-dark-1440.ab6cfe35752dd2fc14a9f97ab3405689.png
@@ -112,6 +136,7 @@ tags:
 - agent
 - ui
 - spare
+- live-pending
 custom_fields:
   provider: claudeAgent
 history:
@@ -195,4 +220,10 @@ history:
   - field: tags
     old: agent, ui, spare, review-passed
     new: agent, ui, spare
+- at: 2027-01-01T22:29:55.767045+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agent, ui, spare
+    new: agent, ui, spare, live-pending
 fix_provider: claude

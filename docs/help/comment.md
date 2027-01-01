@@ -300,7 +300,7 @@ flowchart LR
 EOF
 ````
 
-- Diagrams follow the light or dark mode and shrink to the page width. A gantt keeps its text size instead: on a narrow screen it scrolls sideways in its box.
+- Diagrams follow the light or dark mode and shrink to the page width. A gantt keeps its text size instead and is drawn again when the page or panel changes width: on a narrow screen it scrolls sideways in its box.
 - Labels are plain text: Mermaid runs with `securityLevel: 'strict'`, so a diagram can't run scripts. A `click` link to a web page works.
 - A block Mermaid can't read stays code, with Mermaid's error below it ("Diagram not drawn: …").
 - The page loads Mermaid only when it shows a diagram.
