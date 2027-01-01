@@ -1,11 +1,10 @@
 title: Job limits don't guard built-in fields such as priority on a new ticket
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2027-01-01T00:19:55.153592+00:00
-modified: 2027-01-01T02:38:13.936911+00:00
+modified: 2027-01-01T03:01:29.795011+00:00
 effort: 2.22pt
 relationships:
   depends_on:
@@ -14,6 +13,7 @@ relationships:
   - DEV-2516
   - DEV-2520
   - DEV-2522
+  - DEV-1523
 comments:
 - date: 2027-01-01T01:56:08.329942+00:00
   author: claude
@@ -147,11 +147,50 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53074644404'
     next: The merge agent takes over in a new session
+- date: 2027-01-01T02:58:15.883822+00:00
+  author: claude
+  text: |-
+    Merged into `main` and pushed
+
+    - **Conflict:** `dev2516_job_identity_test.rs` only. DEV-2522 and this ticket added tests at the same place; both sets are kept unchanged.
+    - **Checks:** a new CI run passed on the rebased commit `c5274d2e0`. The landed `6840522b9` differs from it only in `.tasks` files.
+    - **Ticket files:** pending changes to DEV-1523, 2517, 2521, 2522, 2524 and 2525 went in with the last commit.
+    - **Trust:** not needed, no rules or agent profiles changed.
+    - **Follow-ups:** none left open by the fix or review. The temporary CI branch is deleted.
+  report:
+    commits:
+    - hash: 4f1d3673b
+      what: guarded built-in fields refused on a new ticket
+    - hash: 6840522b9
+      what: guarded defaults come from the config files only; plus pending ticket files
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53077054685, on c5274d2e0'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53077054685, on c5274d2e0'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53077054685, on c5274d2e0'
+  job: job-20270101T021419.506Z-10
+- date: 2027-01-01T03:01:21.641748+00:00
+  author: automation
+  text: DEV-2521 is on main (`@localtaskrepo/lotar` at `6840522b9`, `step lotar` at `6840522b9`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 6840522b96f0e83c6f62faf81df398232c44d0f1
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A97784ec32e016f7798b674f16c2a9abb8cdf62a60bce99abb7549b8b855d2493
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af1ab5d9316e93c92c8ce92ca18a0c5dcfb4843e958c5491798c08f35b10689c1
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa30c3e5a03501723b7a07e1bbe2aee773215768bffe00c330f7d35727a72ba2c
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5775a0c83b9e5852398e9f32c4f6f79830c7839874c721e88f38960164ea9661
+releases:
+- 34
 description: |-
   Found in the review of DEV-2516 (commit `82543cddb`).
 
@@ -174,7 +213,8 @@ tags:
 - security
 - spare
 - critical-change
-- review-returned
+custom_fields:
+  provider: claudeAgent
 history:
 - at: 2027-01-01T00:19:56.710072+00:00
   actor: claude
@@ -315,4 +355,54 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5775a0c83b9e5852398e9f32c4f6f79830c7839874c721e88f38960164ea9661
+- at: 2027-01-01T02:58:16.523297+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2027-01-01T02:58:25.608270+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agent-jobs, security, spare, critical-change, review-returned
+    new: agent-jobs, security, spare, critical-change
+- at: 2027-01-01T02:58:26.051350+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agent-jobs, security, spare, critical-change
+    new: agent-jobs, security, spare, critical-change, live-pending
+- at: 2027-01-01T03:01:20.182067+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2027-01-01T03:01:20.723005+00:00
+  actor: automation
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2027-01-01T03:01:22.851031+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agent-jobs, security, spare, critical-change, live-pending
+    new: agent-jobs, security, spare, critical-change, live-closing
+- at: 2027-01-01T03:01:25.035484+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2027-01-01T03:01:28.839406+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2027-01-01T03:01:29.795011+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agent-jobs, security, spare, critical-change, live-closing
+    new: agent-jobs, security, spare, critical-change
 fix_provider: claude

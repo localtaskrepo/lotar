@@ -1693,12 +1693,13 @@ impl TaskService {
         let holder = lease.filter(|holder| !context.bypass_work_lease && !crate::hooks::get().caller_holds_lease(holder, &canonical));
         // Checked here, not only where the file is written: a held change is saved later, by lotar itself (DEV-2516).
         // Held, also a cleared or unchanged value counts: it replaces or drops what is held already (DEV-2522).
-        let holds = holder.is_some() && (patch.assignee.is_some() || parsed.status.is_some());
+        let asked = [("assignee", patch.assignee.is_some()), ("status", parsed.status.is_some())];
+        let held: Vec<&str> = asked.into_iter().filter(|(_, asked)| *asked && holder.is_some()).map(|(field, _)| field).collect();
         let assignee = patch.assignee.as_deref().map(str::trim).filter(|name| !name.is_empty());
         let assignee = assignee.and_then(|name| resolve_me_alias_for_project(name, Some(&storage.root_path), Some(&derived)));
         let assignee = assignee.map(|name| crate::utils::member::normalize_member_value(&name, |name| config.is_agent(name)));
         let status = parsed.status.as_ref().map(TaskStatus::as_str);
-        job_identity::check_status_and_assignee(&storage.root_path, &canonical, &existing, status, assignee.as_deref(), holds)
+        job_identity::check_status_and_assignee(&storage.root_path, &canonical, &existing, status, assignee.as_deref(), &held)
             .map_err(LoTaRError::ValidationError)?;
         if let Some(holder) = holder {
             let held = crate::hooks::HeldChanges { holder, keep_assignee: context.keep_assignee && patch.assignee.is_some(), ..Default::default() };

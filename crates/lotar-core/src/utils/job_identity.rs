@@ -200,10 +200,19 @@ impl JobCaller {
         let Some(limits) = self.limits.as_ref().filter(|limits| !limits.allows(JobPermission::Fields)) else { return Ok(()) };
         for field in &limits.fields {
             if field_value(before, field) != field_value(after, field) {
-                return Err(self.refusal(&format!("change the field {field} of {id}"), "Ask for it in a comment"));
+                return Err(self.refuse_field(id, field));
             }
         }
         Ok(())
+    }
+
+    fn refuse_field(&self, id: &str, field: &str) -> String {
+        self.refusal(&format!("change the field {field} of {id}"), "Ask for it in a comment")
+    }
+
+    /// Whether the limits guard `field` from this job.
+    fn guards_field(&self, field: &str) -> bool {
+        self.limits.as_ref().is_some_and(|limits| limits.guards_field(field))
     }
 
     /// Comments stay as they are, except the agent's own, and new ones carry its name.
@@ -296,13 +305,19 @@ pub fn check_change(root: &Path, id: &str, before: &Task, after: &Task) -> Resul
 }
 
 /// Whether the caller may ask for these changes of status and assignee, also
-/// where a running job holds them back until it ends. With `holds` the write
-/// changes what is held back, whatever its values: a cleared assignee too.
-pub fn check_status_and_assignee(root: &Path, id: &str, before: &Task, status: Option<&str>, assignee: Option<&str>, holds: bool) -> Result<(), String> {
+/// where a running job holds them back until it ends. `held` names the fields
+/// the write changes in what is held back, whatever their values: a cleared
+/// assignee too. [`check_change`] never sees those, so the guarded ones are
+/// refused here.
+pub fn check_status_and_assignee(root: &Path, id: &str, before: &Task, status: Option<&str>, assignee: Option<&str>, held: &[&str]) -> Result<(), String> {
     let Some(job) = limited()? else { return Ok(()) };
     job.check_assignee(id, before.assignee.as_deref(), assignee)?;
-    let changes =
-        holds || status.is_some_and(|status| status != before.status.as_str()) || assignee.is_some_and(|name| before.assignee.as_deref() != Some(name));
+    if let Some(field) = held.iter().find(|field| job.guards_field(field)) {
+        return Err(job.refuse_field(id, field));
+    }
+    let changes = !held.is_empty()
+        || status.is_some_and(|status| status != before.status.as_str())
+        || assignee.is_some_and(|name| before.assignee.as_deref() != Some(name));
     if changes && !job.owns(root, id) && !job.may(JobPermission::Tickets) {
         return Err(job.refusal(&format!("change {id}"), COMMENT_INSTEAD));
     }
@@ -313,8 +328,8 @@ pub fn check_status_and_assignee(root: &Path, id: &str, before: &Task, status: O
 /// sprint's file holds its members, so [`check_change`] doesn't see it.
 pub fn check_sprints(root: &Path, id: &str) -> Result<(), String> {
     let Some(job) = limited()? else { return Ok(()) };
-    if job.limits.as_ref().is_some_and(|limits| limits.guards_field("sprints")) {
-        return Err(job.refusal(&format!("change the field sprints of {id}"), "Ask for it in a comment"));
+    if job.guards_field("sprints") {
+        return Err(job.refuse_field(id, "sprints"));
     }
     if job.owns(root, id) || job.may(JobPermission::Tickets) || job.may(JobPermission::Workspace) {
         return Ok(());
@@ -438,11 +453,27 @@ mod tests {
         assert_eq!(change("TP-2", |task| task.relationships.related.push("TP-1".into())), Ok(()));
         assert!(change("TP-2", |task| task.relationships.depends_on.clear()).is_err(), "removing a dependency can start work");
         assert!(change("TP-2", |task| task.title = "New".into()).is_err());
-        assert!(check_status_and_assignee(Path::new("/none/.tasks"), "TP-2", &Task::default(), Some("Done"), None, false).is_err());
-        assert!(check_status_and_assignee(Path::new("/none/.tasks"), "TP-1", &Task::default(), Some("Done"), None, false).is_ok());
-        assert!(check_status_and_assignee(Path::new("/none/.tasks"), "TP-2", &Task::default(), None, None, true).is_err());
-        assert!(check_status_and_assignee(Path::new("/none/.tasks"), "TP-1", &Task::default(), None, None, true).is_ok());
-        assert!(check_status_and_assignee(Path::new("/none/.tasks"), "TP-1", &Task::default(), None, Some("@fix"), false).is_err());
+        assert!(check_status_and_assignee(Path::new("/none/.tasks"), "TP-2", &Task::default(), Some("Done"), None, &[]).is_err());
+        assert!(check_status_and_assignee(Path::new("/none/.tasks"), "TP-1", &Task::default(), Some("Done"), None, &[]).is_ok());
+        assert!(check_status_and_assignee(Path::new("/none/.tasks"), "TP-2", &Task::default(), None, None, &["assignee"]).is_err());
+        assert!(check_status_and_assignee(Path::new("/none/.tasks"), "TP-1", &Task::default(), None, None, &["assignee"]).is_ok());
+        assert!(check_status_and_assignee(Path::new("/none/.tasks"), "TP-1", &Task::default(), None, Some("@fix"), &[]).is_err());
+    }
+
+    #[test]
+    fn a_held_change_keeps_the_guard_of_the_field_it_names() {
+        let held = |allow: &[JobPermission], id: &str, fields: &[&str]| {
+            let mut caller = job(allow);
+            caller.limits.as_mut().unwrap().fields = vec![" Assignee ".into()];
+            let _job = act_as_job(caller);
+            check_status_and_assignee(Path::new("/none/.tasks"), id, &Task::default(), None, None, fields)
+        };
+        for id in ["TP-1", "TP-2"] {
+            let refusal = held(&[JobPermission::Tickets], id, &["assignee", "status"]).expect_err(id);
+            assert!(refusal.contains(&format!("the field assignee of {id}")), "{refusal}");
+            assert_eq!(held(&[JobPermission::Tickets], id, &["status"]), Ok(()));
+            assert_eq!(held(&[JobPermission::Tickets, JobPermission::Fields], id, &["assignee", "status"]), Ok(()));
+        }
     }
 
     #[test]

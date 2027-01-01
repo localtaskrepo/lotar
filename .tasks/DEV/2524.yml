@@ -5,7 +5,7 @@ type: Bug
 reporter: codex
 assignee: '@merge'
 created: 2027-01-01T02:05:24.068426+00:00
-modified: 2027-01-01T02:45:47.164633+00:00
+modified: 2027-01-01T02:58:47.543252+00:00
 effort: 2.22pt
 relationships:
   depends_on:
@@ -66,9 +66,16 @@ comments:
       reason: merge only
     next: Merge through automation
   job: job-20270101T024255.818Z-17
+- date: 2027-01-01T02:58:45.491256+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-2524` onto `main` conflicts in `crates/lotar-core/src/utils/job_identity.rs`, `crates/lotar-lib/tests/dev2516_job_identity_test.rs`; lotar aborted the rebase, `agent/DEV-2524` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abf61b48712b09580cfa9709e4e2c7497df219c58b5a67c9fe3e46286d80bfcf2
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A10db1b89271f16dc6535627b17fa7385e67080dc07f966276df8c4d7594277d3
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A009df6439447fbb2412b4ffeae1b95ee0e3db61d221a0c933f8467425bd7e7dd
 description: |-
   Found by reading DEV-2522. This separate case predates that fix. It needs a profile allowed to edit other tickets but restricted by field. Not reproduced in a running instance.
 
@@ -162,4 +169,9 @@ history:
   - field: tags
     old: agent-jobs, security, spare, critical-change, review-passed
     new: agent-jobs, security, spare, critical-change
+- at: 2027-01-01T02:58:47.543252+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A009df6439447fbb2412b4ffeae1b95ee0e3db61d221a0c933f8467425bd7e7dd
 fix_provider: claude

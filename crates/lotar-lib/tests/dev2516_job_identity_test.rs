@@ -628,12 +628,44 @@ fn a_profile_that_may_change_other_tickets_plans_them() {
     assert_eq!(sprints(&ws), [vec![], vec!["TEST-2".to_string()]]);
 }
 
+/// Another job, `job_id`, runs on `ticket_id` and holds its status and assignee.
+fn running(ws: &Workspace, job_id: &str, ticket_id: &str) {
+    use lotar::services::agent_active_jobs::{ActiveJob, register};
+
+    register(
+        &ws.fixtures.tasks_root,
+        &ActiveJob {
+            job_id: job_id.into(),
+            ticket_id: ticket_id.into(),
+            runner: "t3".into(),
+            agent: Some("fix".into()),
+            owner_pid: 1,
+            owner_started: None,
+            child_pid: 1,
+            started_at: "2026-11-11T00:00:00Z".into(),
+            session_id: None,
+            merge: false,
+            assignee_at_start: None,
+            in_setup: false,
+            request: None,
+            unrouted_request: None,
+            fallback_not_before: None,
+            fallback_limited: Vec::new(),
+            host: Default::default(),
+            provider: None,
+            starting_since: None,
+            child_started: None,
+            check: None,
+        },
+    );
+}
+
 /// DEV-2522: what a running job holds back is saved later by lotar itself,
 /// so a limited job is refused at once: it can't clear another ticket's
 /// assignee, nor replace or drop a change held for that ticket.
 #[test]
 fn a_job_changes_nothing_held_for_another_ticket() {
-    use lotar::services::agent_active_jobs::{self, ActiveJob};
+    use lotar::services::agent_active_jobs;
 
     let ws = workspace(LIMITS);
     lotar(&ws, "ann").succeeds(&["assignee", "TEST-2", "ann"]);
@@ -641,32 +673,7 @@ fn a_job_changes_nothing_held_for_another_ticket() {
     lotar(&ws, "ann").succeeds(&["assignee", "TEST-3", "--clear"]);
     let tasks_dir = &ws.fixtures.tasks_root;
     for (job_id, ticket_id) in [("job-2", "TEST-2"), ("job-3", "TEST-3")] {
-        agent_active_jobs::register(
-            tasks_dir,
-            &ActiveJob {
-                job_id: job_id.into(),
-                ticket_id: ticket_id.into(),
-                runner: "t3".into(),
-                agent: Some("fix".into()),
-                owner_pid: 1,
-                owner_started: None,
-                child_pid: 1,
-                started_at: "2026-11-11T00:00:00Z".into(),
-                session_id: None,
-                merge: false,
-                assignee_at_start: None,
-                in_setup: false,
-                request: None,
-                unrouted_request: None,
-                fallback_not_before: None,
-                fallback_limited: Vec::new(),
-                host: Default::default(),
-                provider: None,
-                starting_since: None,
-                child_started: None,
-                check: None,
-            },
-        );
+        running(&ws, job_id, ticket_id);
     }
     let held = |job_id: &str| agent_active_jobs::peek_outcome(tasks_dir, job_id).and_then(|outcome| outcome.assignee);
     let limited = job(&ws, Place::Local, "fix");
@@ -879,4 +886,65 @@ fn a_profile_that_may_set_fields_files_a_ticket_with_them() {
     let job = job(&ws, Place::Local, "triage");
     job.lotar().succeeds(&["add", "urgent", "--priority", "High"]);
     assert!(text(&ws, 3).contains("priority: High"), "{}", text(&ws, 3));
+}
+
+/// DEV-2524: a field the limits guard stays guarded while another job holds
+/// the ticket, also for a profile that may change other tickets.
+#[test]
+fn a_guarded_field_is_refused_whether_or_not_a_job_holds_the_ticket() {
+    use lotar::services::agent_active_jobs;
+
+    let ws = workspace("{ enabled: true, fields: [assignee, status], allow: { merge: [tickets], triage: [tickets, fields] } }");
+    lotar(&ws, "ann").succeeds(&["assignee", "TEST-2", "ann"]);
+    let tasks_dir = &ws.fixtures.tasks_root;
+    let held = || agent_active_jobs::peek_outcome(tasks_dir, "job-2").map(|outcome| (outcome.assignee, outcome.status));
+    let refused = |field: &str, value: &str| {
+        let limited = job(&ws, Place::Local, "merge");
+        let says = format!("may not change the field {field} of TEST-2");
+        let command = [field, "TEST-2", if value.is_empty() { "--clear" } else { value }];
+        let (ok, text) = limited.lotar().text(&command);
+        assert!(!ok && text.contains(&says), "{command:?}: {text}");
+        let (status, answer) = limited.rest("/api/tasks/update", &json!({"id": "TEST-2", field: value}));
+        assert!((400..500).contains(&status) && answer.contains(&says), "{field} '{value}': {status} {answer}");
+    };
+    let changes = [("assignee", "sam"), ("assignee", ""), ("status", "Done")];
+
+    let before = text(&ws, 2);
+    for (field, value) in changes {
+        refused(field, value);
+    }
+    assert_eq!(text(&ws, 2), before);
+    let allowed = || job(&ws, Place::Local, "triage");
+    allowed().lotar().succeeds(&["assignee", "TEST-2", "--clear"]);
+    allowed().lotar().succeeds(&["status", "TEST-2", "InProgress"]);
+    allowed().lotar().succeeds(&["assignee", "TEST-2", "ann"]);
+
+    running(&ws, "job-2", "TEST-2");
+    let before = text(&ws, 2);
+    for (field, value) in changes {
+        refused(field, value);
+    }
+    assert_eq!(held(), None, "nothing is held for a refused change");
+
+    // A person hands the ticket on while its job runs.
+    lotar(&ws, "ann").succeeds(&["assignee", "TEST-2", "eve"]);
+    lotar(&ws, "ann").succeeds(&["status", "TEST-2", "Todo"]);
+    let handover = Some((Some("eve".to_string()), Some("Todo".to_string())));
+    assert_eq!(held(), handover);
+    // The ticket's current values too: held, they would undo that.
+    for (field, value) in changes.into_iter().chain([("assignee", "ann"), ("status", "InProgress")]) {
+        refused(field, value);
+    }
+    assert_eq!(held(), handover);
+    // What the limits don't guard is still open to the profile.
+    job(&ws, Place::Local, "merge").lotar().succeeds(&["priority", "TEST-2", "High"]);
+    assert_eq!(held(), handover);
+    assert_ne!(text(&ws, 2), before);
+
+    allowed().lotar().succeeds(&["assignee", "TEST-2", "--clear"]);
+    allowed().lotar().succeeds(&["status", "TEST-2", "Done"]);
+    assert_eq!(held(), Some((Some(String::new()), Some("Done".to_string()))));
+    let (status, answer) = allowed().rest("/api/tasks/update", &json!({"id": "TEST-2", "assignee": "sam"}));
+    assert_eq!(status, 200, "{answer}");
+    assert_eq!(held(), Some((Some("sam".to_string()), Some("Done".to_string()))));
 }
