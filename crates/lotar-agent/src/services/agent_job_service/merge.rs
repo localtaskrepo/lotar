@@ -489,18 +489,18 @@ fn checks_note(checks: &[String]) -> String {
 /// repository's checks in (DEV-2517); empty without one.
 fn sandbox_note(settings: &AgentMergeConfig, sandbox: Option<&AgentCheckSandbox>) -> String {
     let commands = settings.install.iter().chain(&settings.checks).chain(&settings.finding_check).map(|command| command.trim());
-    let wrapped: Vec<_> = commands
+    let (outside, inside): (Vec<_>, Vec<_>) = commands
         .filter(|command| !command.is_empty())
         .map(|command| (command, check_sandbox::wrapped(sandbox, command)))
-        .filter(|(command, wrapped)| command != wrapped)
-        .map(|(_, wrapped)| format!("\n- `{wrapped}`"))
-        .collect();
-    if wrapped.is_empty() {
+        .partition(|(command, wrapped)| command == wrapped);
+    if inside.is_empty() {
         return String::new();
     }
+    let list = |commands: Vec<(&str, String)>| commands.into_iter().map(|(_, run)| format!("\n- `{run}`")).collect::<String>();
+    let outside = if outside.is_empty() { String::new() } else { format!("\n\nIt runs these without the sandbox; run them as they are:{}", list(outside)) };
     format!(
-        "\nLoTaR runs this repository's commands in a sandbox, as the branch can change what they do. Run them the same way, unless your own shell is sandboxed already, and report them under their usual names:{}\n",
-        wrapped.concat()
+        "\nLoTaR runs this repository's commands in a sandbox, as the branch can change what they do. Run them the same way, unless your own shell is sandboxed already, and report them under their usual names:{}{outside}\n",
+        list(inside)
     )
 }
 

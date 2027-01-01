@@ -1461,6 +1461,31 @@ fn the_merge_hand_off_names_the_checks_lotar_waits_for() {
     assert!(!prompt.contains("GitHub Actions"), "{prompt}");
 }
 
+/// DEV-2527: with some commands in the sandbox and some outside it, the
+/// merge agent is told which are which.
+#[test]
+fn the_merge_hand_off_names_the_commands_that_run_outside_the_sandbox() {
+    let summary = merge::Summary { text: "lotar's merge needs the merge agent: a check failed.".to_string(), report: Default::default(), ci_note: None };
+    let settings =
+        crate::config::types::AgentMergeConfig { install: Some("npm ci".to_string()), checks: vec!["npm run -s check".to_string()], ..Default::default() };
+    let sandbox = |outside: &[&str]| crate::config::types::AgentCheckSandbox {
+        command: "/opt/box".to_string(),
+        outside: outside.iter().map(ToString::to_string).collect(),
+    };
+    let prompt = |outside: &[&str]| merge::hand_off_prompt(&summary, &settings, Some(&sandbox(outside)));
+
+    let mixed = prompt(&["npm run -s check"]);
+    assert!(
+        mixed.contains(
+            "under their usual names:\n- `/opt/box /bin/sh -c 'npm ci'`\n\nIt runs these without the sandbox; run them as they are:\n- `npm run -s check`\n"
+        ),
+        "{mixed}"
+    );
+    let all_inside = prompt(&[]);
+    assert!(all_inside.contains("- `/opt/box /bin/sh -c 'npm run -s check'`") && !all_inside.contains("without the sandbox"), "{all_inside}");
+    assert!(!prompt(&["npm ci", "npm run -s check"]).contains("sandbox"));
+}
+
 /// DEV-1079: a merge agent the merge of a repository with
 /// `agent.merge.ci` hands to reruns the checks on CI, and takes no
 /// share of the machine's check lock for them.

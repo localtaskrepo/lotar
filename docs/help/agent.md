@@ -988,7 +988,7 @@ LoTaR puts the command in front of what it runs: `/opt/tools/job-sandbox /bin/sh
 | --- | --- |
 | git hooks of the leftover commit, the worktree's checkout, and a merge's rebase, landing and push | yes |
 | `agent.merge`'s `install`, `checks` and `finding_check` | yes |
-| The same checks run by the merge agent after a hand-off | the agent is told the wrapped commands |
+| The same checks run by the merge agent after a hand-off | the agent is told the wrapped commands, and which ones run outside |
 | `agent.merge.ci` | no: GitHub runs them |
 | The agent, with its own commits and pushes | no: its runner's [permissions](#permissions) apply |
 | A leftover commit on an [agent host](#agent-hosts) | no: its hooks run on that host; those of the local checkout are in the sandbox |
