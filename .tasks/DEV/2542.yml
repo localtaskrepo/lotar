@@ -1,0 +1,66 @@
+title: 'Jobs waiting in lotar serve''s memory ignore priority and queue: first/machine'
+status: InProgress
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2027-01-01T09:20:44.185915+00:00
+modified: 2027-01-01T09:22:04.059736+00:00
+effort: 2.21pt
+relationships:
+  blocks:
+  - DEV-2539
+  related:
+  - DEV-2539
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af6b1b20024692ad65b1541b5bb809877bed489a6c1b913521183c2c8d12bd501
+description: |-
+  **Found** (DEV-2539): a job started by an automation rule inside `lotar serve` waits in the server's memory when no slot is free. That list starts in arrival order.
+
+  - It ignores ticket priority and kind: `start_job_inner` in `agent_job_service/api.rs` does `pending_queue.push_back`, and `process_pending_queue` in `dispatch.rs` starts the first job that can run.
+  - A rule's `queue: first` or `queue: machine` does nothing there, without a message: `move_waiting_first` in `agent_queue_service.rs` only reorders the queue file.
+  - Seen 2026-12-31: STD-1697 (Low, queued 07:43:27 UTC) started before STD-1304 (Medium, queued 07:44:10 with `queue: machine`).
+  - `docs/help/automation.md` names the limit for the move. `docs/help/agent.md` (Queue order) doesn't.
+
+  **Proposed fix** (waits for the owner's answer on DEV-2539): when no slot is free, the server puts the job in the queue file, as `enqueue_job` already does in some cases, so one order applies to every waiting job. Alternative: sort and move the in-memory list too, which keeps two orders in step.
+
+  **Done when**
+  - [ ] A test through the server path (`AgentOrchestratorMode::Server`, no free slot) fails first, then passes: a later Medium job starts before an earlier Low one, and `queue: machine` puts its job first.
+  - [ ] The existing CLI tests (`dev2335_queue_after_rules_test.rs`) still pass.
+  - [ ] Queue order in `docs/help/agent.md` and "Moving the job to the front" in `docs/help/automation.md` describe the new behaviour.
+tags:
+- health
+- spare
+history:
+- at: 2027-01-01T09:20:46.092027+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.21pt
+- at: 2027-01-01T09:21:17.059960+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2027-01-01T09:21:17.449387+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2027-01-01T09:21:48.861550+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2027-01-01T09:21:51.615596+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af6b1b20024692ad65b1541b5bb809877bed489a6c1b913521183c2c8d12bd501
+- at: 2027-01-01T09:22:04.059736+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-2539"]}'

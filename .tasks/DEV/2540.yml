@@ -1,17 +1,79 @@
 title: 'lotar task edit --untag übung leaves the tag Übung: letter case is ignored only for A to Z'
-status: InProgress
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2027-01-01T09:04:58.036871+00:00
-modified: 2027-01-01T09:05:48.203494+00:00
+modified: 2027-01-01T09:14:41.528400+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2534
+  - DEV-2535
+  - DEV-2541
+comments:
+- date: 2027-01-01T09:11:38.401815+00:00
+  author: claude
+  text: |-
+    `--untag übung` now removes `Übung`; `--untag ubung` leaves it.
+
+    - Cause: tags were compared without letter case only for A to Z. They now use `eq_letters`, the same helper as DEV-2534. New tests failed first, then passed.
+    - **New ticket, tag from the folder** (`task_service.rs`): had the bug, fixed. A default tag `Übung` in folder `packages/übung` gave both tags. The same comparison in `cli/handlers/mod.rs` and `instance_writes.rs` is fixed too.
+    - **`config validate`** (`validator.rs`): had the bug, fixed for tag properties, default tags and custom field properties.
+    - Also changed, same comparison: custom fields replaced in an edit (`task_edit.rs`, tested), and the planner's start tag (`budget_planner.rs`, no test of its own for these letters; nor has `instance_writes.rs`).
+    - Overlap: none with `main` (DEV-2535 landed meanwhile), and it merges cleanly with the branch of DEV-2534.
+    - No commit hash: the sandbox can't sign, so lotar commits when this job ends.
+  report:
+    checks:
+    - command: cargo nextest (186 tests on tags, config validate, edits, planner)
+      result: failed
+      reason: 183 passed; 1 was a mistake in my new test, fixed and rerun; dev626 and dev503 start agent jobs, which the sandbox blocks
+    - command: cargo nextest dev2352_tag_letter_case, task_edit (20)
+      result: passed
+    - command: npm run lint, all steps except zizmor
+      result: passed
+    - command: zizmor (lint:workflows)
+      result: not_run
+      reason: sandbox refuses uv's cache; no workflow file changed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches these files
+    next: Review
+  job: job-20270101T090522.625Z-40
+- date: 2027-01-01T09:14:36.465180+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    `--untag übung` removes `Übung`, and `--untag ubung` leaves it. Reviewed `35b5181fd`.
+
+    - **Tried on both builds:** the installed `0.18.0-next.136` still says "Nothing changed" and `config validate` warns about the listed tag `übung`. The branch's build does both right.
+    - **Tests before the fix:** I didn't run the new tests on the old code; the comparison above shows the same bug for untag and for tag properties.
+    - **Both places found by reading** are fixed: the folder tag on a new ticket, and `config validate`.
+    - **Beyond the ticket, justified:** the same comparison in the two other places that add the folder tag, in custom field edits and in the planner's start tag. I read the planner and `instance_writes.rs` changes; neither has a test for these letters.
+    - **Depends on DEV-2534 (merging now):** `config validate` here accepts a field type listed as `übung` for the field `Übung`, but the type only applies once DEV-2534 is in `main`. It also makes the agent job limits on tags and fields ignore case the same way.
+    - **Merge:** no conflict with `main` (`a5598392a`) or `agent/DEV-2534`.
+
+    **Filed, minor:** [DEV-2541](https://lotar.pyxzl.net/task/DEV-2541): `lotar task move --field übung=` keeps the field `Übung`. Older code, not from this branch.
+  report:
+    checks:
+    - command: cargo nextest run (dev2352, task_edit, config validation)
+      result: passed
+      reason: '80'
+    - command: cargo nextest run (planner, instance writes, validator, task service, tags, custom fields, job identity)
+      result: passed
+      reason: '181'
+    - command: cargo clippy --all-targets on core, tasks, agent, lotar; rustfmt --check
+      result: passed
+    - command: npm run lint as a whole, npm run test:changed
+      result: not_run
+      reason: ran the Rust parts that fit the changed files
+    next: Merge
+  job: job-20270101T091153.112Z-43
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5bbc6aa2df1c9db274704c22e184e30deeeb44bae0bfc4087c7c94faaf75aa32
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4fce3226330de08cb9174360d113a4ed3197feff90ce485e58cdb83f595818c7
 description: |-
   `lotar task edit <ID> --untag übung` leaves the tag `Übung` and says "Nothing changed", while `--untag PLAIN` removes `plain`.
 
@@ -22,8 +84,8 @@ description: |-
   By reading, not reproduced: the same comparison of tags in `task_service.rs` (the tag from the path on a new ticket) and `config/validation/validator.rs` (`tags.values`).
 
   ## Done when
-  - [ ] A failing test first, then `--untag übung` removes `Übung`, and `--untag ubung` doesn't.
-  - [ ] The two places found by reading are checked, and changed if they have the same bug.
+  - [x] A failing test first, then `--untag übung` removes `Übung`, and `--untag ubung` doesn't.
+  - [x] The two places found by reading are checked, and changed if they have the same bug.
 tags:
 - cli
 - spare
@@ -55,3 +117,51 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5bbc6aa2df1c9db274704c22e184e30deeeb44bae0bfc4087c7c94faaf75aa32
+- at: 2027-01-01T09:11:38.181855+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +2 -2 lines
+- at: 2027-01-01T09:11:38.801300+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2535"]}'
+- at: 2027-01-01T09:11:52.650695+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2027-01-01T09:11:59.109270+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4fce3226330de08cb9174360d113a4ed3197feff90ce485e58cdb83f595818c7
+- at: 2027-01-01T09:14:28.841939+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2541"]}'
+- at: 2027-01-01T09:14:41.211432+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, review-passed
+- at: 2027-01-01T09:14:41.528400+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: cli, spare, review-passed
+    new: cli, spare
+fix_provider: claude

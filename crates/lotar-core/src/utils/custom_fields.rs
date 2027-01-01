@@ -1,5 +1,5 @@
 use crate::config::types::ResolvedConfig;
-use crate::types::{CustomFieldValue, CustomFields, custom_value_items};
+use crate::types::{CustomFieldValue, CustomFields, custom_value_items, eq_letters};
 
 /// The custom field that holds a ticket's finding key.
 pub const FINDING_FIELD: &str = "finding";
@@ -84,7 +84,7 @@ pub fn declared_name(raw_key: &str, config: &ResolvedConfig) -> Option<String> {
     if trimmed.eq_ignore_ascii_case(FINDING_FIELD)
         || trimmed.eq_ignore_ascii_case(FINDING_SEEN_FIELD)
         || trimmed.eq_ignore_ascii_case(FINDING_BUNDLE_FIELD)
-        || config.custom_fields.values.iter().any(|value| value != "*" && value.eq_ignore_ascii_case(trimmed))
+        || config.custom_fields.values.iter().any(|value| value != "*" && eq_letters(value, trimmed))
     {
         return Some(trimmed.to_string());
     }
@@ -112,7 +112,7 @@ pub fn find_value<'a, V>(fields: impl IntoIterator<Item = (&'a String, &'a V)>, 
         if key == name {
             return Some(value);
         }
-        if other_case.is_none() && key.eq_ignore_ascii_case(name) {
+        if other_case.is_none() && eq_letters(key, name) {
             other_case = Some(value);
         }
     }
@@ -121,7 +121,7 @@ pub fn find_value<'a, V>(fields: impl IntoIterator<Item = (&'a String, &'a V)>, 
 
 /// Set a task's custom field, under the spelling the task already has for it.
 pub fn set_value(fields: &mut CustomFields, name: &str, value: CustomFieldValue) {
-    let key = if fields.contains_key(name) { None } else { fields.keys().find(|key| key.eq_ignore_ascii_case(name)).cloned() };
+    let key = if fields.contains_key(name) { None } else { fields.keys().find(|key| eq_letters(key, name)).cloned() };
     fields.insert(key.unwrap_or_else(|| name.to_string()), value);
 }
 

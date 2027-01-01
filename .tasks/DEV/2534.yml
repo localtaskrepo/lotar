@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2027-01-01T08:00:09.189706+00:00
-modified: 2027-01-01T09:05:13.953005+00:00
+modified: 2027-01-01T09:20:48.408168+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -15,6 +15,7 @@ relationships:
   - DEV-2533
   - DEV-2529
   - DEV-2540
+  - DEV-2541
 comments:
 - date: 2027-01-01T08:46:27.442329+00:00
   author: claude
@@ -221,4 +222,9 @@ history:
   - field: tags
     old: automation, spare, critical-change, review-passed
     new: automation, spare, critical-change
+- at: 2027-01-01T09:20:48.408168+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2541"]}'
 fix_provider: claude

@@ -6,6 +6,7 @@ use crate::config::AgentConfigExt;
 use crate::config::types::ResolvedConfig;
 use crate::storage::TaskId;
 use crate::storage::moves::MoveResolver;
+use crate::types::eq_letters;
 use crate::utils::custom_fields::find_value;
 use crate::utils::effort::same_effort;
 use crate::utils::tags::normalize_tags;
@@ -628,7 +629,7 @@ fn matches_field_map(
                 // (DEV-373): `affects: { version: ">=0.13" }`.
                 // Relationships are checked as they are now, like sprints
                 // (DEV-494), unless a custom field of that name is declared.
-                let declared = config.custom_fields.values.iter().any(|value| value.eq_ignore_ascii_case(key));
+                let declared = config.custom_fields.values.iter().any(|value| eq_letters(value, key));
                 if !declared && let Some(links) = relationship_value(field_key.as_str(), current) {
                     if matches_links(condition, links, &state.moves) {
                         continue;
@@ -843,10 +844,10 @@ fn matches_assignee_placeholder_str(condition: &AutomationFieldCondition, assign
         _ => return false,
     };
     match raw.to_ascii_lowercase().as_str() {
-        "@agent" => config.agent().agent_profiles.keys().any(|name| assignee.eq_ignore_ascii_case(&format!("@{}", name))),
+        "@agent" => config.agent().agent_profiles.keys().any(|name| eq_letters(assignee, &format!("@{}", name))),
         "@any" => !assignee.trim().is_empty(),
-        "@user" => !config.agent().agent_profiles.keys().any(|name| assignee.eq_ignore_ascii_case(&format!("@{}", name))),
-        _ => assignee.eq_ignore_ascii_case(raw),
+        "@user" => !config.agent().agent_profiles.keys().any(|name| eq_letters(assignee, &format!("@{}", name))),
+        _ => eq_letters(assignee, raw),
     }
 }
 
@@ -941,11 +942,17 @@ fn matches_value_condition(condition: &AutomationFieldCondition, value: Option<&
     true
 }
 
+/// `text` in lower case, to look for a part of it. `Σ` becomes `ς` only at the
+/// end of a word, so a part would end in another letter than the whole text.
+fn lower_letters(text: &str) -> String {
+    text.to_lowercase().replace('ς', "σ")
+}
+
 fn value_equals(value: &AutomationValue, expected: &str) -> bool {
     match value {
-        AutomationValue::String(v) => v.eq_ignore_ascii_case(expected.trim()),
+        AutomationValue::String(v) => eq_letters(v, expected.trim()),
         AutomationValue::Effort(v) => same_effort(v, expected),
-        AutomationValue::List(values) => values.iter().any(|entry| entry.eq_ignore_ascii_case(expected.trim())),
+        AutomationValue::List(values) => values.iter().any(|entry| eq_letters(entry, expected.trim())),
     }
 }
 
@@ -956,15 +963,15 @@ fn value_has(value: &AutomationValue, entry: &str) -> bool {
 
 fn value_contains(value: &AutomationValue, expected: &str) -> bool {
     match value {
-        AutomationValue::String(v) | AutomationValue::Effort(v) => v.to_ascii_lowercase().contains(&expected.to_ascii_lowercase()),
-        AutomationValue::List(values) => values.iter().any(|entry| entry.eq_ignore_ascii_case(expected.trim())),
+        AutomationValue::String(v) | AutomationValue::Effort(v) => lower_letters(v).contains(&lower_letters(expected)),
+        AutomationValue::List(values) => values.iter().any(|entry| eq_letters(entry, expected.trim())),
     }
 }
 
 fn value_starts_with(value: &AutomationValue, prefix: &str) -> bool {
     match value {
-        AutomationValue::String(v) | AutomationValue::Effort(v) => v.to_ascii_lowercase().starts_with(&prefix.to_ascii_lowercase()),
-        AutomationValue::List(values) => values.iter().any(|entry| entry.to_ascii_lowercase().starts_with(&prefix.to_ascii_lowercase())),
+        AutomationValue::String(v) | AutomationValue::Effort(v) => lower_letters(v).starts_with(&lower_letters(prefix)),
+        AutomationValue::List(values) => values.iter().any(|entry| lower_letters(entry).starts_with(&lower_letters(prefix))),
     }
 }
 

@@ -922,7 +922,7 @@ impl ResolvedConfig {
     /// without one hold text.
     pub fn custom_field_type(&self, name: &str) -> CustomFieldType {
         let name = name.trim();
-        self.custom_field_properties.iter().find(|(field, _)| field.eq_ignore_ascii_case(name)).map(|(_, props)| props.kind()).unwrap_or_default()
+        self.custom_field_properties.iter().find(|(field, _)| crate::types::eq_letters(field, name)).map(|(_, props)| props.kind()).unwrap_or_default()
     }
 
     /// The task's web link when `server.public_url` is set: the same link

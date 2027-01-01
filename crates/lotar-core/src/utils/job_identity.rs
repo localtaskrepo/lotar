@@ -10,7 +10,7 @@
 //! epics, sync) runs without one: see [`own_work`].
 
 use crate::storage::task::Task;
-use crate::types::{TaskComment, TaskRelationships};
+use crate::types::{TaskComment, TaskRelationships, eq_letters};
 use std::cell::RefCell;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -46,11 +46,11 @@ impl JobLimits {
     }
 
     fn guards_tag(&self, tag: &str) -> bool {
-        !self.allows(JobPermission::Tags) && self.tags.iter().any(|guarded| guarded.trim().eq_ignore_ascii_case(tag.trim()))
+        !self.allows(JobPermission::Tags) && self.tags.iter().any(|guarded| eq_letters(guarded.trim(), tag.trim()))
     }
 
     fn guards_field(&self, field: &str) -> bool {
-        !self.allows(JobPermission::Fields) && self.fields.iter().any(|guarded| stored_name(guarded).eq_ignore_ascii_case(stored_name(field)))
+        !self.allows(JobPermission::Fields) && self.fields.iter().any(|guarded| eq_letters(stored_name(guarded), stored_name(field)))
     }
 }
 
@@ -161,7 +161,7 @@ pub fn actor_verified(actor: Option<&str>) -> bool {
         Some(Caller::Job(job)) => job.verified && !job.ended,
         Some(Caller::Person) => true,
         Some(Caller::Service(service)) => {
-            actor.map(str::trim).filter(|name| !name.is_empty()).is_some_and(|name| service.users.iter().any(|user| user.trim().eq_ignore_ascii_case(name)))
+            actor.map(str::trim).filter(|name| !name.is_empty()).is_some_and(|name| service.users.iter().any(|user| eq_letters(user.trim(), name)))
         }
         None => false,
     })
@@ -216,7 +216,7 @@ impl JobCaller {
     fn check_tags(&self, id: &str, before: &[String], after: &[String]) -> Result<(), String> {
         let Some(limits) = self.limits.as_ref() else { return Ok(()) };
         let changed = |from: &[String], to: &[String]| {
-            to.iter().find(|tag| limits.guards_tag(tag) && !from.iter().any(|other| other.trim().eq_ignore_ascii_case(tag.trim()))).cloned()
+            to.iter().find(|tag| limits.guards_tag(tag) && !from.iter().any(|other| eq_letters(other.trim(), tag.trim()))).cloned()
         };
         let (verb, tag) = match (changed(before, after), changed(after, before)) {
             (Some(tag), _) => ("set", tag),
@@ -269,7 +269,7 @@ fn stored_name(field: &str) -> &str {
 /// A field's value by the name the config uses: a built-in one or a custom one.
 fn field_value(task: &Task, field: &str) -> Option<serde_yaml_ng::Value> {
     let field = stored_name(field);
-    if let Some((_, value)) = task.custom_fields.iter().find(|(name, _)| name.eq_ignore_ascii_case(field)) {
+    if let Some((_, value)) = task.custom_fields.iter().find(|(name, _)| eq_letters(name, field)) {
         return serde_yaml_ng::to_value(value).ok();
     }
     let task = serde_yaml_ng::to_value(task).ok()?;
@@ -587,6 +587,26 @@ mod tests {
         assert!(!is_person());
         let _own = own_work();
         assert!(!actor_verified(Some("ann")));
+    }
+
+    #[test]
+    fn a_service_verifies_a_name_in_any_letter_case_with_its_accents() {
+        let _service = act_as_service(ServiceCaller { name: "desk".into(), users: vec!["änne".into()] });
+        assert!(actor_verified(Some("Änne")));
+        assert!(actor_verified(Some("ÄNNE")));
+        assert!(!actor_verified(Some("anne")));
+        assert!(!actor_verified(Some("Änne2")));
+    }
+
+    /// Rules match `Übung` with `übung`, so a job can't get past a guard by the spelling.
+    #[test]
+    fn limits_guard_a_tag_and_a_field_in_any_letter_case() {
+        let limits = JobLimits { tags: vec!["übung".into()], fields: vec!["größe".into()], ..job(&[]).limits.unwrap() };
+        let _job = act_as_job(JobCaller { limits: Some(limits), ..job(&[]) });
+        assert!(change("TP-1", |task| task.tags.push("Übung".into())).is_err());
+        assert!(change("TP-1", |task| task.tags.push("ubung".into())).is_ok());
+        assert!(guards_field("GRÖßE"));
+        assert!(change("TP-1", |task| drop(task.custom_fields.insert("GRÖßE".into(), serde_yaml_ng::Value::from(1)))).is_err());
     }
 
     #[test]

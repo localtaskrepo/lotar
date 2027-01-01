@@ -80,7 +80,7 @@ pub fn validate_custom_field_name(field_name: &str, config: &ResolvedConfig) -> 
     if config.custom_fields.has_wildcard() {
         return Ok(field_name.to_string());
     }
-    if let Some(existing) = config.custom_fields.values.iter().find(|value| value.eq_ignore_ascii_case(field_name.trim())) {
+    if let Some(existing) = config.custom_fields.values.iter().find(|value| crate::types::eq_letters(value, field_name.trim())) {
         return Ok(existing.clone());
     }
     let suggestion = find_closest_match(field_name, &config.custom_fields.values);
@@ -296,7 +296,7 @@ impl PersonCheck<'_> {
 }
 
 fn configured_field_key(field_name: &str, config: &ResolvedConfig) -> Option<String> {
-    config.custom_fields.values.iter().find(|value| value.eq_ignore_ascii_case(field_name.trim())).cloned()
+    config.custom_fields.values.iter().find(|value| crate::types::eq_letters(value, field_name.trim())).cloned()
 }
 
 /// Find the closest match for a string in a list (edit distance).

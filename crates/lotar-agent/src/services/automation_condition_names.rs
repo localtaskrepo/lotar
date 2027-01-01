@@ -13,6 +13,7 @@ use crate::services::automation_service::CheckedField;
 use crate::services::automation_validation::is_configured;
 use crate::storage::layout::ArchiveFilter;
 use crate::storage::{TaskFilter, manager::Storage};
+use crate::types::eq_letters;
 use crate::utils::custom_fields::{FINDING_BUNDLE_FIELD, FINDING_FIELD, FINDING_SEEN_FIELD};
 use crate::utils::effort::parse_effort;
 use crate::utils::fields::is_reserved_field;
@@ -185,7 +186,7 @@ impl<'a> Scope<'a> {
     }
 
     pub(crate) fn is_declared(&self, name: &str) -> bool {
-        self.declared.iter().any(|declared| declared.eq_ignore_ascii_case(name))
+        self.declared.iter().any(|declared| eq_letters(declared, name))
     }
 
     /// Whether a ticket of the scope, archived ones included, has the custom field `name`.
@@ -193,9 +194,9 @@ impl<'a> Scope<'a> {
         let used = self.used.get_or_init(|| {
             let filter = TaskFilter { project: self.project.map(str::to_string), archived: ArchiveFilter::All, ..TaskFilter::default() };
             let tasks = self.folders.iter().filter_map(|folder| Storage::try_open(folder)).flat_map(|storage| storage.search_shared(&filter));
-            tasks.flat_map(|(_, task)| task.custom_fields.into_iter().map(|(name, _)| name.to_ascii_lowercase()).collect::<Vec<_>>()).collect()
+            tasks.flat_map(|(_, task)| task.custom_fields.into_iter().map(|(name, _)| name.to_lowercase()).collect::<Vec<_>>()).collect()
         });
-        used.contains(&name.to_ascii_lowercase())
+        used.contains(&name.to_lowercase())
     }
 }
 

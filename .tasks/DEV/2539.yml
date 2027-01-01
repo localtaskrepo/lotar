@@ -1,11 +1,80 @@
 title: 'An older Low job started before a Medium one moved first with queue: machine in the same folder'
-status: Todo
+status: Blocked
 priority: Low
 type: Research
 reporter: claude
-assignee: '@research'
 created: 2027-01-01T08:13:31.674349+00:00
-modified: 2027-01-01T08:13:34.242785+00:00
+modified: 2027-01-01T09:22:12.532559+00:00
+relationships:
+  depends_on:
+  - DEV-2542
+  related:
+  - DEV-2542
+comments:
+- date: 2027-01-01T09:16:44.391956+00:00
+  author: claude
+  text: 'Stalled since 2027-01-01T08:13Z with no lotar job: the live check restarted @research as the next turn of its thread, its last start started no job, with the research prompt (lotar rule "Stalled: restart the research agent"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2027-01-01T09:20:56.320417+00:00
+  author: claude
+  text: |-
+    **Why STD-1697 went first: both jobs waited in `lotar serve`'s memory, where neither priority nor `queue: machine` counts.** It is not that a worker had already taken it.
+
+    **Findings** (lotar code at this branch, job logs in `.tasks/@agent-logs`; no web source applies)
+    - **Two waiting lists:** a job an automation rule starts inside the server waits in the server's memory (`start_job_inner`, `agent_job_service/api.rs`). Only the queue file is sorted by priority and kind.
+    - **The move does nothing there:** `queue: machine` only reorders the queue file (`move_waiting_first`, `agent_queue_service.rs`) and gives no message when the ticket isn't in it.
+    - **Logs, 2026-12-31 UTC:** STD-1697 queued 07:43:27, started 07:46:41. STD-1304 queued 07:44:10, started 07:48:04. Their job IDs carry the queue time and share one number series across folders, which points to one server holding them.
+    - **Docs:** `docs/help/automation.md` says a job in server memory doesn't move. Queue order in `docs/help/agent.md` doesn't say so.
+    - **Effect:** your rule "a comment by the owner puts its job first" (STD-1638) doesn't work for a job that waits in the server's memory.
+    - **STD-1647:** it was closed as confirmed on FND-410, but that job looks server-held too, so the rule's move can't be why it started early. That proof doesn't hold.
+
+    **Recommendation:** treat it as a bug. When no slot is free, the server puts the job in the queue file, so one order applies to all waiting jobs. Filed as DEV-2542 (Medium, not started), with a failing test first and both help pages.
+
+    **Cost:** one agent job with its review and merge; no extra money beyond agent usage; less upkeep than sorting two lists. Only documenting it is a smaller job, but the rule stays unreliable.
+
+    **Not certain**
+    - Cause comes from code and logs; no test reproduced it. That the server held these jobs is inferred from the job IDs.
+    - Why FND-410 overtook older jobs in the same list: the logs don't say.
+    - The sandbox refused `lotar agent queue` (`Operation not permitted`), and asking other threads isn't allowed in it, so neither was done.
+  report:
+    checks:
+    - command: npm run lint
+      result: not_run
+      reason: no files changed
+    - command: npm run test:changed
+      result: not_run
+      reason: no files changed
+    next: Owner answers the question; then start DEV-2542 or reduce it to the docs
+  job: job-20270101T091721.101Z-1
+- date: 2027-01-01T09:20:57.244849+00:00
+  author: claude
+  text: |-
+    Jobs waiting inside lotar serve ignore priority and your "my comment goes first" rule. Should they follow the same order as the queue (DEV-2542)?
+
+    Options:
+    - fix: Yes, one order for all waiting jobs (recommended)
+    - docs: No, only describe it in the help
+  question:
+    options:
+    - key: fix
+      label: Yes, one order for all waiting jobs
+    - key: docs
+      label: No, only describe it in the help
+    recommended: fix
+  job: job-20270101T091721.101Z-1
+- date: 2027-01-01T09:22:01.186657+00:00
+  author: triage
+  text: |-
+    Answer: fix (Yes, one order for all waiting jobs)
+
+    Triage: yes, one order for all waiting jobs, in DEV-2542. It is a bug fix, not your preference: `docs/help/agent.md` (Queue order) promises priority order, and STD-1614 set that the job your comment starts goes first. Decision: standards `docs/decisions/2026-12-19-agents-own-failures.md` point 3. Undo: revert DEV-2542's commit. This ticket waits for DEV-2542.
+  answer:
+    to: 2027-01-01T09:20:57.244849+00:00
+    choice:
+    - fix
+    note: 'Triage: yes, one order for all waiting jobs, in DEV-2542. It is a bug fix, not your preference: `docs/help/agent.md` (Queue order) promises priority order, and STD-1614 set that the job your comment starts goes first. Decision: standards `docs/decisions/2026-12-19-agents-own-failures.md` point 3. Undo: revert DEV-2542''s commit. This ticket waits for DEV-2542.'
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9ecd7a069ddb0622026b7f21c577661b8e0b146a00bb5d90e7f8ea65a825d89b
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A290b21c172d46674d27ffa5204608d948195548f06c1c4d27374c23ebcde5af3
 description: |-
   Found while checking STD-1647 (standards). In the standards folder on 2026-12-31 (UTC), both jobs profile `fix`, provider `claude`:
 
@@ -31,3 +100,74 @@ history:
   changes:
   - field: assignee
     new: '@research'
+- at: 2027-01-01T09:16:42.090969+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2027-01-01T09:17:51.878196+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9ecd7a069ddb0622026b7f21c577661b8e0b146a00bb5d90e7f8ea65a825d89b
+- at: 2027-01-01T09:20:44.668342+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2542"]}'
+- at: 2027-01-01T09:21:07.751560+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@research'
+    new: mallox
+- at: 2027-01-01T09:21:09.527887+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, triage-start
+- at: 2027-01-01T09:21:10.249146+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@triage'
+  - field: tags
+    old: health, triage-start
+    new: health
+- at: 2027-01-01T09:21:17.279855+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, triaged
+- at: 2027-01-01T09:21:18.289882+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A290b21c172d46674d27ffa5204608d948195548f06c1c4d27374c23ebcde5af3
+- at: 2027-01-01T09:22:04.059481+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-2542"]}'
+- at: 2027-01-01T09:22:11.667258+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+  - field: assignee
+    old: '@triage'
+- at: 2027-01-01T09:22:12.532559+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, triaged
+    new: health
+fix_provider: claude

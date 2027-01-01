@@ -1,0 +1,157 @@
+title: 'lotar task move --field übung= keeps the field Übung, and übung=2 stores both: letter case is ignored only for A to Z'
+status: Merging
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2027-01-01T09:14:28.390976+00:00
+modified: 2027-01-01T09:23:26.204405+00:00
+effort: 2.21pt
+relationships:
+  related:
+  - DEV-2540
+  - DEV-2534
+comments:
+- date: 2027-01-01T09:20:48.121605+00:00
+  author: claude
+  text: |-
+    `task move --field übung=` now drops `Übung`, and `--field übung=2` replaces it; `--field ubung=` leaves it.
+
+    - **Cause:** `task_move.rs` ignored letter case only for A to Z. It now uses `eq_letters`, as `task edit` does in DEV-2540.
+    - **Also changed:** a ticket that already holds several spellings (`Übung` and `ÜBUNG`) loses all of them; before, only the first was replaced. `task edit` does the same.
+    - **Test:** `a_field_override_replaces_every_spelling_of_the_stored_field` in `dev183_move_test.rs`.
+    - **Needs DEV-2534 for one case:** when the target project lists its fields by name (`fields: [Übung]`), `--field übung=2` is still refused as an unknown field on this branch. DEV-2534 (merging) changes that check; I read its diff, but didn't run both together.
+    - **Failed tests:** `dev1786` and `dev503` are refused a file or folder by the sandbox. `dev2515` (push notifications) timed out waiting for a message; probably the sandbox too, not confirmed. None touches moving tickets.
+    - **Overlap:** none with `main`; merges cleanly with the branches of DEV-2534 and DEV-2540.
+    - No commit hash: the sandbox can't sign, so lotar commits when this job ends.
+  report:
+    checks:
+    - command: cargo nextest dev183_move_test, new test before the fix
+      result: failed
+      reason: as expected, Übung stayed
+    - command: cargo nextest test(/move/), 230 tests
+      result: failed
+      reason: 227 passed, dev183_move_test all; dev1786, dev503 and dev2515 failed, see comment
+    - command: npm run lint, all steps except zizmor
+      result: passed
+    - command: zizmor (lint:workflows)
+      result: not_run
+      reason: sandbox refuses uv's cache; no workflow file changed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches these files
+    next: Review
+  job: job-20270101T091452.986Z-45
+- date: 2027-01-01T09:23:18.978144+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    `task move --field übung=` drops `Übung`, `--field übung=2` replaces it, and `--field ubung=` leaves it. Reviewed `25c5cba42`.
+
+    - **Tried on both builds** in a scratch project: the installed `0.18.0-next.136` keeps `Übung`, and stores `Übung` and `übung` side by side. The branch's build does all three right, and the move's output names the dropped field.
+    - **Several spellings on one ticket** (`Übung` and `ÜBUNG`) are now all replaced. Beyond the ticket's wording, but it is the same rule, and the new test covers it.
+    - **Known gap until DEV-2534 is in `main`:** with `fields: [Übung, Plain]` in the target project, `--field übung=2` is refused with a clear error and nothing moves. Dropping the field works there. By its diff, DEV-2534 fixes this check (`configured_field_key`); I didn't run both branches together.
+    - **Merge:** no conflict with `agent/DEV-2534` or `agent/DEV-2540`; the branch sits directly on `main` (`a5598392a`).
+    - **Findings:** none, no tickets filed.
+  report:
+    checks:
+    - command: cargo nextest run (dev183_move_test, custom_field, task_move), 89 tests
+      result: passed
+    - command: cargo clippy --all-targets on lotar-tasks and lotar; rustfmt --check
+      result: passed
+    - command: new test on the old code
+      result: not_run
+      reason: compared the old and new builds by hand instead
+    - command: npm run lint as a whole, npm run test:changed
+      result: not_run
+      reason: ran the Rust parts that fit the two changed files
+    next: Merge
+  job: job-20270101T092101.818Z-49
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7b0af06ecdeb931ff27229c2d37d99ff2dbe3b9b8010488d1e9b6c80476c52a4
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A31e25090bfab2c454f4b8023261f842fc81da9c7c031fad40647d0e35d6bbf5c
+description: |-
+  `lotar task move <ID> --to <PROJECT> --field übung=` keeps the field `Übung`, and `--field übung=2` stores `Übung` and `übung` side by side. `--field plain=` does drop `Plain`.
+
+  Reproduced in a scratch project with `custom.fields: ["*"]`, on a build of `agent/DEV-2540` (`35b5181fd`). Older code, not from that branch.
+
+  Cause: `eq_ignore_ascii_case` where the overrides replace stored fields in `crates/lotar-tasks/src/services/task_move.rs` (about line 405). `lotar task edit` uses `eq_letters` there from DEV-2540 on; reuse it.
+
+  ## Done when
+  - [x] A failing test first, then `task move --field übung=` drops `Übung` and `--field übung=2` replaces it.
+  - [x] `--field ubung=` still leaves `Übung`.
+tags:
+- cli
+- spare
+history:
+- at: 2027-01-01T09:14:29.914264+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.21pt
+- at: 2027-01-01T09:14:52.385837+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli
+    new: cli, spare
+- at: 2027-01-01T09:14:52.604375+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2027-01-01T09:15:08.615972+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2027-01-01T09:15:10.745937+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7b0af06ecdeb931ff27229c2d37d99ff2dbe3b9b8010488d1e9b6c80476c52a4
+- at: 2027-01-01T09:20:47.889815+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +2 -2 lines
+- at: 2027-01-01T09:20:48.408545+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2534"]}'
+- at: 2027-01-01T09:21:01.253800+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2027-01-01T09:21:10.387408+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A31e25090bfab2c454f4b8023261f842fc81da9c7c031fad40647d0e35d6bbf5c
+- at: 2027-01-01T09:23:25.845274+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, review-passed
+- at: 2027-01-01T09:23:26.204405+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: cli, spare, review-passed
+    new: cli, spare
+fix_provider: claude

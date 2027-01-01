@@ -25,7 +25,7 @@ use crate::services::task_service::{CommentContext, TaskService, TaskUpdateConte
 use crate::services::task_validation as validation;
 use crate::storage::manager::Storage;
 use crate::trust::{SkippedRun, TrustService};
-use crate::types::{Priority, TaskChange, TaskStatus, TaskType};
+use crate::types::{Priority, TaskChange, TaskStatus, TaskType, eq_letters};
 use crate::utils::identity::resolve_me_alias;
 use crate::utils::member::is_builtin_directive;
 use crate::utils::tags::normalize_tags;
@@ -596,7 +596,7 @@ impl AutomationService {
         };
         let assignee = format!("@{profile}");
         let next = TaskDTO { assignee: Some(assignee.clone()), ..task.clone() };
-        let previous = TaskDTO { assignee: task.assignee.clone().filter(|current| !current.eq_ignore_ascii_case(&assignee)), ..task };
+        let previous = TaskDTO { assignee: task.assignee.clone().filter(|current| !eq_letters(current, &assignee)), ..task };
         // A runner without a profile is an agent too: `@agent` matches it.
         let mut config = config.clone();
         config.agent_mut().agent_profiles.entry(profile.to_string()).or_default();
@@ -3579,7 +3579,7 @@ fn rest_of_step(
     let handed_over = assigns(&step) && matches!(moves.as_slice(), [changes] if changes.iter().any(|change| change.field == "assignee"));
     let status = step.set.as_ref().and_then(|set| set.status.as_deref()).map(|status| tmpl.expand(status));
     let set_status = matches!(moves.as_slice(), [changes] if changes.iter().all(|change| {
-        change.field == "status" && change.new.as_deref().zip(status.as_deref()).is_some_and(|(new, status)| new.eq_ignore_ascii_case(status.trim()))
+        change.field == "status" && change.new.as_deref().zip(status.as_deref()).is_some_and(|(new, status)| eq_letters(new, status.trim()))
     }));
     let ours = moves.is_empty() || handed_over || set_status;
     if !ours {
@@ -4046,7 +4046,7 @@ fn apply_action_steps(
 /// 2026-11-14, DEV-528). `None` when nothing is left to apply.
 fn without_agent_reporter_hand_back(outcome: crate::api_types::JobOutcome, reporter: Option<&str>, rule_assigns: bool) -> Option<crate::api_types::JobOutcome> {
     let to_agent_reporter = outcome.assignee.as_deref().is_some_and(|assignee| {
-        reporter.is_some_and(|reporter| reporter.eq_ignore_ascii_case(assignee))
+        reporter.is_some_and(|reporter| eq_letters(reporter, assignee))
             && crate::config::types::AgentRunnerKind::NAMES.iter().any(|runner| runner.eq_ignore_ascii_case(assignee))
     });
     if rule_assigns && to_agent_reporter { None } else { Some(outcome) }
@@ -4104,7 +4104,7 @@ fn apply_job_outcome(
         if let [changes, later @ ..] = moves.as_slice() {
             let recorded = |change: &&TaskChange| {
                 let value = if change.field == "status" { &outcome.status } else { &outcome.assignee };
-                value.as_deref().zip(change.new.as_deref()).is_some_and(|(value, new)| value.eq_ignore_ascii_case(new))
+                value.as_deref().zip(change.new.as_deref()).is_some_and(|(value, new)| eq_letters(value, new))
             };
             if !later.is_empty() || !changes.iter().all(recorded) {
                 return Ok(());
@@ -4431,7 +4431,7 @@ fn apply_tag_actions(add: Option<&AutomationTagAction>, remove: Option<&Automati
     if added.is_empty() && removed.is_empty() {
         return;
     }
-    let holds = |tags: &[String], tag: &str| tags.iter().any(|held| held.eq_ignore_ascii_case(tag));
+    let holds = |tags: &[String], tag: &str| tags.iter().any(|held| eq_letters(held, tag));
     let stays = |tag: &String| !holds(&removed, tag) || (added.contains(tag) && !removed.contains(tag));
     let mut merged = normalize_tags(std::mem::take(tags));
     merged.retain(stays);
@@ -5401,7 +5401,7 @@ pub(crate) fn queued_stage_refusal(tasks_dir: &Path, req: &AgentJobCreateRequest
     let project = crate::storage::TaskId::parse(&task.id).map(|parsed| parsed.project).unwrap_or_default();
     let config = resolve_config_for_project(tasks_dir, Some(&project)).ok()?;
     let now = task.assignee.as_deref().and_then(|assignee| assignee.strip_prefix('@')).filter(|name| config.is_agent(name))?;
-    if now.eq_ignore_ascii_case(agent) {
+    if eq_letters(now, agent) {
         return None;
     }
     let message = format!("The queued @{agent} job didn't start: {} is assigned to @{now} now.", task.id);
@@ -5450,7 +5450,7 @@ fn resolve_assignee_value(value: &str, task: &TaskDTO, config: &ResolvedConfig, 
         "@reporter" => task.reporter.clone(),
         "@assignee_or_reporter" => {
             if let Some(assignee) = task.assignee.clone()
-                && config.agent().agent_profiles.keys().any(|name| assignee.eq_ignore_ascii_case(&format!("@{}", name)))
+                && config.agent().agent_profiles.keys().any(|name| eq_letters(&assignee, &format!("@{}", name)))
             {
                 return task.reporter.clone();
             }
@@ -5470,7 +5470,7 @@ fn real_members(config: &ResolvedConfig) -> Vec<String> {
         .members
         .iter()
         .filter(|m| !m.starts_with('@') && !crate::utils::member::names_nobody(m))
-        .filter(|m| !config.agent().agent_profiles.keys().any(|name| m.eq_ignore_ascii_case(name)))
+        .filter(|m| !config.agent().agent_profiles.keys().any(|name| eq_letters(m, name)))
         .cloned()
         .collect()
 }

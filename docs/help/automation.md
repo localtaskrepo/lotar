@@ -128,6 +128,8 @@ Supported combinators:
 - `job`: conditions on the agent job of a job event
 - `work`: whether the ticket's commits are on main (see [Work conditions](#work-conditions))
 
+Conditions ignore letter case, of names, tags and text alike, and keep accents: `übung` matches `Übung`, `anne` doesn't match `Änne`. Only a regular expression (`matches`) counts letter case, unless it starts with `(?i)`.
+
 A field condition can also test the value with a regular expression, e.g. `title: { matches: '^\[ops\]' }`. Patterns use the same syntax as [search text](list.md#search-text); an invalid pattern is rejected when the rules are saved through LoTaR.
 
 The web UI's rule editor separates the entries of a list with commas. It shows a rule with a comma inside an entry (`title: { any: ["a, b", c] }`, a tag, a `run` argument), but edits it only in YAML.
