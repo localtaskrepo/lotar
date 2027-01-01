@@ -2,6 +2,7 @@ import { nextTick, onUnmounted, ref, watch, type Ref } from 'vue'
 import { showToast } from '../../components/toast'
 import { attachmentDisplayName, attachmentKind } from '../../utils/taskAttachments'
 import type { useTaskPanelState } from '../useTaskPanelState'
+import { trackPastePositions } from './pastePositions'
 import { pastedFiles } from './useTaskPanelAttachmentDrop'
 import type { useTaskPanelAttachments } from './useTaskPanelAttachments'
 
@@ -28,6 +29,33 @@ export function useTaskDescriptionEditor(options: {
     const descriptionEditorRoot = ref<HTMLElement | null>(null)
     const descriptionTextarea = ref<HTMLTextAreaElement | null>(null)
     const descriptionFocusoutTick = ref(0)
+
+    const pastePositions = trackPastePositions()
+    watch(
+        () => form.description || '',
+        (text, before) => {
+            const textarea = descriptionTextarea.value
+            pastePositions.textChanged(before, text, textarea?.value === text ? textarea.selectionEnd : null)
+        },
+        // Each edit on its own, while the text cursor still shows where it was.
+        { flush: 'sync' },
+    )
+
+    /** New text in the field moves the cursor to its end: put it back where the user has it. */
+    function keepCursor(replaced: { start: number; end: number }, length: number) {
+        const textarea = descriptionTextarea.value
+        if (!textarea || document.activeElement !== textarea) return
+        const moved = (offset: number) => {
+            if (offset < replaced.start) return offset
+            return offset >= replaced.end ? offset + length - (replaced.end - replaced.start) : replaced.start + length
+        }
+        const start = moved(textarea.selectionStart)
+        const end = moved(textarea.selectionEnd)
+        const text = form.description
+        void nextTick(() => {
+            if (textarea.value === text) textarea.setSelectionRange(start, end)
+        })
+    }
 
     // Pasting a screenshot into the description attaches it and links it inline.
     async function onDescriptionPaste(event: ClipboardEvent) {
@@ -58,17 +86,26 @@ export function useTaskDescriptionEditor(options: {
             return
         }
         const current = requestScope(task.id)
+        // The field stays editable during the upload, so the place to link moves with the text.
+        const position = pastePositions.add(form.description || '', start, end)
         const stored = await referenceMutations.uploadFiles(files)
         // DEV-995: the links belong in the description of the ticket they were pasted into.
-        if (!stored.length || !current()) return
+        if (!stored.length || !current()) {
+            pastePositions.remove(position)
+            return
+        }
         const snippet = stored
             .map((path) => `${isImage(path) ? '!' : ''}[${attachmentDisplayName(path)}](attachment:${path})`)
             .join('\n')
-        const text = form.description || ''
-        form.description = text.slice(0, start) + snippet + text.slice(end)
+        const replaced = pastePositions.insert(form.description || '', position, snippet, (text) => {
+            form.description = text
+        })
+        keepCursor(replaced, snippet.length)
         onDescriptionInput()
-        // The editor may have closed while the upload ran; save in that case.
-        if (!editingDescription.value) void save()
+        // The editor may have closed while the upload ran; save in that case. The panel ignores
+        // saves until the tick after it took in the upload's answer.
+        await nextTick()
+        if (!editingDescription.value && current()) void save()
     }
 
     function autosizeDescriptionTextarea() {

@@ -163,6 +163,7 @@ vi.mock('../composables/useProjects', () => {
     return {
         useProjects: () => ({
             projects: ref([{ prefix: 'TP', name: 'Typed Project' }]),
+            status: ref('ready'),
             refresh,
         }),
     }
@@ -424,5 +425,185 @@ describe('working with attached files', () => {
         await drains()
         expect(apiFixtures.uploadTaskAttachmentMock).toHaveBeenCalledTimes(1)
         expect((textarea.element as HTMLTextAreaElement).value).toBe(`Steps: [early.bin](attachment:early.${HASH}.bin)`)
+    })
+
+    describe('with an upload still running (DEV-2554)', () => {
+        const LINK = `[early.bin](attachment:early.${HASH}.bin)`
+
+        async function openDescription(text: string, start: number, end = start) {
+            apiFixtures.state.tasks['TP-1']!.description = text
+            const wrapper = await mountPanel('TP-1')
+            wrappers.push(wrapper)
+            await wrapper.find('.task-panel__description-display').trigger('click')
+            await nextTick()
+            const field = wrapper.find('.task-panel__description-body textarea').element as HTMLTextAreaElement
+            field.focus()
+            field.setSelectionRange(start, end)
+            return { wrapper, field }
+        }
+
+        /** Pastes a file and keeps its upload open until the returned function runs. */
+        async function pasteHeld(field: HTMLTextAreaElement, files = [png()], storedPath?: string) {
+            const upload = apiFixtures.uploadTaskAttachmentMock.getMockImplementation()!
+            let release!: (fails: boolean) => void
+            const held = new Promise<boolean>((resolve) => (release = resolve))
+            apiFixtures.uploadTaskAttachmentMock.mockImplementationOnce(async (payload) => {
+                if (await held) throw new Error('upload failed')
+                const response = await upload(payload)
+                return storedPath ? { ...response, stored_path: storedPath } : response
+            })
+            // Reading a file takes real time, more on a busy machine.
+            const before = apiFixtures.uploadTaskAttachmentMock.mock.calls.length
+            const uploadsStarted = (count: number) =>
+                vi.waitFor(() =>
+                    expect(apiFixtures.uploadTaskAttachmentMock.mock.calls.length).toBeGreaterThanOrEqual(
+                        before + count,
+                    ),
+                )
+            paste(field, files)
+            await uploadsStarted(1)
+            return async (fails = false) => {
+                release(fails)
+                await uploadsStarted(files.length)
+                await drains()
+            }
+        }
+
+        /** Types like a browser: one input event a character, replacing the selection. */
+        function type(field: HTMLTextAreaElement, text: string) {
+            for (const character of text) {
+                field.setRangeText(character, field.selectionStart, field.selectionEnd, 'end')
+                field.dispatchEvent(new Event('input', { bubbles: true }))
+            }
+        }
+
+        function remove(field: HTMLTextAreaElement, start: number, end: number) {
+            field.setRangeText('', start, end, 'end')
+            field.dispatchEvent(new Event('input', { bubbles: true }))
+        }
+
+        it('keeps text typed over the selection', async () => {
+            const { field } = await openDescription('replace me', 0, 10)
+            const finish = await pasteHeld(field)
+            type(field, 'my new words')
+            await finish()
+            expect(field.value).toBe(`${LINK}my new words`)
+        })
+
+        it('moves the link with text typed in front, and leaves the cursor there', async () => {
+            const { field } = await openDescription('end', 3)
+            const finish = await pasteHeld(field)
+            field.setSelectionRange(0, 0)
+            type(field, 'Start of text. ')
+            await finish()
+            expect(field.value).toBe(`Start of text. end${LINK}`)
+            expect(field.selectionStart).toBe(15)
+            expect(field.selectionEnd).toBe(15)
+        })
+
+        it('replaces the selection when nothing was typed, or only text around it', async () => {
+            const { field } = await openDescription('a replace b', 2, 9)
+            const finish = await pasteHeld(field)
+            field.setSelectionRange(0, 0)
+            type(field, 'so ')
+            field.setSelectionRange(field.value.length, field.value.length)
+            type(field, ' c')
+            await finish()
+            expect(field.value).toBe(`so a ${LINK} b c`)
+
+            field.setSelectionRange(0, 2)
+            await (
+                await pasteHeld(field)
+            )()
+            expect(field.value).toBe(`${LINK} a ${LINK} b c`)
+            expect(field.selectionEnd).toBe(LINK.length)
+        })
+
+        it('keeps a selection the user edited inside', async () => {
+            const { field } = await openDescription('replace me', 0, 10)
+            const finish = await pasteHeld(field)
+            field.setSelectionRange(8, 8)
+            type(field, 'only ')
+            await finish()
+            expect(field.value).toBe(`${LINK}replace only me`)
+        })
+
+        it('follows deleted text, also among equal letters', async () => {
+            const { field } = await openDescription('aaaa aaaa', 5)
+            const finish = await pasteHeld(field)
+            remove(field, 1, 3)
+            field.setSelectionRange(3, 3)
+            type(field, 'a')
+            await finish()
+            expect(field.value).toBe(`aa ${LINK}aaaaa`)
+        })
+
+        it('does not split a word finished during the upload', async () => {
+            const { field } = await openDescription('See scr', 7)
+            const finish = await pasteHeld(field)
+            type(field, 'een now')
+            await finish()
+            expect(field.value).toBe(`See screen${LINK} now`)
+        })
+
+        it('links two pastes at one place in the order they were pasted', async () => {
+            const { field } = await openDescription('x', 1)
+            const first = await pasteHeld(field, [png()], ONE)
+            const second = await pasteHeld(field, [png()], TWO)
+            await first()
+            expect(field.value).toBe(`x![one.png](attachment:${ONE})`)
+            await second()
+            expect(field.value).toBe(`x![one.png](attachment:${ONE})![two.png](attachment:${TWO})`)
+        })
+
+        it('keeps that order when the later upload finishes first', async () => {
+            const { field } = await openDescription('x', 1)
+            const first = await pasteHeld(field, [png()], ONE)
+            const second = await pasteHeld(field, [png()], TWO)
+            await second()
+            await first()
+            expect(field.value).toBe(`x![one.png](attachment:${ONE})![two.png](attachment:${TWO})`)
+        })
+
+        it('leaves the description alone when the upload fails', async () => {
+            const { field } = await openDescription('replace me', 0, 7)
+            const finish = await pasteHeld(field)
+            field.setSelectionRange(10, 10)
+            type(field, ' now')
+            await finish(true)
+            expect(field.value).toBe('replace me now')
+        })
+
+        it('links only the stored ones of several files', async () => {
+            const { field } = await openDescription('end', 3)
+            const finish = await pasteHeld(field, [png(), new File(['x'], 'two.bin')])
+            field.setSelectionRange(0, 0)
+            type(field, 'The ')
+            await finish(true)
+            expect(field.value).toBe(`The end${LINK}`)
+        })
+
+        it('saves the link when the editor closed during the upload', async () => {
+            const { wrapper, field } = await openDescription('end', 3)
+            const finish = await pasteHeld(field)
+            field.setSelectionRange(0, 0)
+            type(field, 'The ')
+            field.blur()
+            await drains()
+            apiFixtures.state.tasks['TP-1']!.description = 'The end'
+            expect(wrapper.find('.task-panel__description-display').exists()).toBe(true)
+            await finish()
+            expect(last(apiFixtures.updateTaskMock.mock.calls)[1]).toEqual({ description: `The end${LINK}` })
+        })
+
+        it('does not link into another ticket opened during the upload', async () => {
+            const { wrapper, field } = await openDescription('end', 3)
+            apiFixtures.state.tasks['TP-2']!.description = 'other'
+            const finish = await pasteHeld(field)
+            await wrapper.setProps({ taskId: 'TP-2' })
+            await drains()
+            await finish()
+            expect((wrapper.vm as any).form.description).toBe('other')
+        })
     })
 })
