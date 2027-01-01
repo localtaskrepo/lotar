@@ -2,7 +2,10 @@ use super::*;
 use crate::api_types::{
     AgentFolderQueue, AgentJob, AgentJobEvent, AgentJobListResponse, AgentProviderHold, AgentQueueOverview, AgentQueuePause, AgentQueueStats,
 };
-use crate::services::{agent_job_service::AgentJobService, agent_queue_service::AgentQueueService};
+use crate::services::{
+    agent_job_service::{AgentJobService, ListedJob},
+    agent_queue_service::AgentQueueService,
+};
 use lotar_agent::errors::AgentResult;
 use std::path::Path;
 
@@ -39,9 +42,9 @@ pub(super) fn register(api_server: &mut ApiServer) {
         }
         let resolver = resolve_tasks_dir().ok();
         let mut jobs = match &resolver {
-            Some(resolver) if query.active => AgentJobService::active_jobs_in(&resolver.path),
-            Some(resolver) => AgentJobService::list_jobs_in(&resolver.path),
-            None => crate::services::agent_job_service::AgentJobService::list_jobs(),
+            Some(resolver) if query.active => listed(AgentJobService::active_jobs_in(&resolver.path)),
+            Some(resolver) => AgentJobService::listed_jobs_in(&resolver.path),
+            None => listed(AgentJobService::list_jobs()),
         };
         if let Some(ticket_id) = &query.ticket {
             let root = resolver.as_ref().map(|resolver| resolver.path.as_path());
@@ -308,8 +311,19 @@ fn list_hub_jobs(hub: &hub::Hub, query: &JobQuery) -> HttpResponse {
     };
     let _read_once = crate::services::agent_active_jobs::read_once();
     for (index, folder) in hub.folders().iter().enumerate() {
-        let mut folder_jobs = if query.active { AgentJobService::active_folder_jobs(&folder.path) } else { AgentJobService::folder_jobs(&folder.path) };
-        folder_jobs.retain(|job| job.project.as_deref().and_then(|project| hub.project_owner(project)).is_none_or(|root| root == folder.path));
+        let mut folder_jobs =
+            if query.active { listed(AgentJobService::active_folder_jobs(&folder.path)) } else { AgentJobService::listed_folder_jobs(&folder.path) };
+        // Thousands of jobs of a few projects: each project's owner is looked up once.
+        let mut ours = std::collections::HashMap::new();
+        folder_jobs.retain(|job| {
+            let Some(project) = job.project() else { return true };
+            if let Some(ours) = ours.get(project) {
+                return *ours;
+            }
+            let own = hub.project_owner(project).is_none_or(|root| root == folder.path);
+            ours.insert(project.to_string(), own);
+            own
+        });
         if let Some(trace) = &trace {
             retain_tickets(&mut folder_jobs, Some(&folder.path), &trace_ids_in(trace, &folder.path));
         }
@@ -529,88 +543,92 @@ impl JobQuery {
     }
 
     /// The job's group in the order: failed and cancelled jobs first with `failed_first`, else one group.
-    fn rank(&self, job: &AgentJob) -> u8 {
-        u8::from(self.failed_first && !["failed", "cancelled"].iter().any(|status| job.status.eq_ignore_ascii_case(status)))
+    fn rank(&self, job: &ListedJob) -> u8 {
+        u8::from(self.failed_first && !["failed", "cancelled"].iter().any(|status| job.status().eq_ignore_ascii_case(status)))
     }
 
     /// Filter, count and page the jobs, newest first (failed first with `failed_first`, oldest first with
     /// `oldest_first`); `roots` are the task
     /// folders the ticket text search reads.
-    fn page(&self, mut jobs: Vec<AgentJob>, roots: &[&Path]) -> AgentJobListResponse {
+    fn page(&self, mut jobs: Vec<ListedJob>, roots: &[&Path]) -> AgentJobListResponse {
         let paged = self.limit.is_some();
         // First, so the counts and names never depend on which ended jobs were read (DEV-1611).
         if self.active {
-            jobs.retain(|job| ACTIVE_JOB_STATUSES.iter().any(|status| job.status.eq_ignore_ascii_case(status)));
+            jobs.retain(|job| ACTIVE_JOB_STATUSES.iter().any(|status| job.status().eq_ignore_ascii_case(status)));
         }
-        let mut agents: Vec<String> = if paged { jobs.iter().filter_map(|job| job.agent.clone()).collect() } else { Vec::new() };
-        agents.sort();
-        agents.dedup();
-        let mut projects: Vec<String> = if paged { jobs.iter().map(|job| job_project(job).to_ascii_uppercase()).collect() } else { Vec::new() };
-        projects.sort();
-        projects.dedup();
-        let mut providers: Vec<String> = if paged { jobs.iter().map(job_provider).collect() } else { Vec::new() };
-        providers.sort();
-        providers.dedup();
-        let mut models: Vec<String> = if paged { jobs.iter().filter_map(|job| job.model.clone()).collect() } else { Vec::new() };
-        models.sort();
-        models.dedup();
+        let named = if paged { jobs.as_slice() } else { &[] };
+        let agents = names(named.iter().filter_map(|job| job.agent()), str::to_string);
+        let projects = names(named.iter().map(job_project), str::to_ascii_uppercase);
+        let providers = names(named.iter().map(ListedJob::provider), str::to_ascii_lowercase);
+        let models = names(named.iter().filter_map(|job| job.model()), str::to_string);
         if let Some(agent) = &self.agent {
-            jobs.retain(|job| job.agent.as_deref() == Some(agent.as_str()));
+            jobs.retain(|job| job.agent() == Some(agent.as_str()));
         }
         if let Some(project) = &self.project {
             jobs.retain(|job| job_project(job).eq_ignore_ascii_case(project));
         }
         if let Some(provider) = &self.provider {
-            jobs.retain(|job| job_provider(job) == *provider);
+            jobs.retain(|job| job.provider().eq_ignore_ascii_case(provider));
         }
         if let Some(model) = &self.model {
-            jobs.retain(|job| job.model.as_deref() == Some(model.as_str()));
+            jobs.retain(|job| job.model() == Some(model.as_str()));
         }
         if let Some(since) = self.since {
-            jobs.retain(|job| crate::utils::time::parse_rfc3339(&job.created_at).is_ok_and(|created| created >= since));
+            jobs.retain(|job| crate::utils::time::parse_rfc3339(job.created_at()).is_ok_and(|created| created >= since));
         }
         if let Some(text) = &self.text {
             let tickets = tickets_matching(roots, text);
-            AgentJobService::read_texts(&mut jobs);
-            jobs.retain(|job| {
+            let mut built: Vec<AgentJob> = jobs.into_iter().map(ListedJob::into_job).collect();
+            AgentJobService::read_texts(&mut built);
+            built.retain(|job| {
                 tickets.contains(&job.ticket_id)
                     || [Some(&job.ticket_id), job.agent.as_ref(), Some(&job.runner), job.summary.as_ref(), job.last_message.as_ref()]
                         .into_iter()
                         .flatten()
                         .any(|value| value.to_lowercase().contains(text))
             });
+            jobs = listed(built);
         }
         let mut status_counts = std::collections::BTreeMap::new();
         if paged {
             for job in &jobs {
-                *status_counts.entry(job.status.to_ascii_lowercase()).or_insert(0) += 1;
+                *status_counts.entry(job.status().to_ascii_lowercase()).or_insert(0) += 1;
             }
         }
         if !self.statuses.is_empty() {
-            jobs.retain(|job| self.statuses.iter().any(|status| job.status.eq_ignore_ascii_case(status)));
-        }
-        if self.oldest_first {
-            jobs.sort_by(|a, b| a.created_at.cmp(&b.created_at).then_with(|| a.id.cmp(&b.id)));
-        } else {
-            jobs.sort_by(|a, b| self.rank(a).cmp(&self.rank(b)).then_with(|| b.created_at.cmp(&a.created_at)).then_with(|| b.id.cmp(&a.id)));
+            jobs.retain(|job| self.statuses.iter().any(|status| job.status().eq_ignore_ascii_case(status)));
         }
         if let Some((rank, created_at, id)) = &self.before {
             let cursor = (created_at.as_str(), id.as_str());
             jobs.retain(|job| {
                 let own = self.rank(job);
-                let key = (job.created_at.as_str(), job.id.as_str());
+                let key = (job.created_at(), job.id());
                 if self.oldest_first { key > cursor } else { own > *rank || (own == *rank && key < cursor) }
             });
         }
+        let order = |a: &ListedJob, b: &ListedJob| {
+            if self.oldest_first {
+                a.created_at().cmp(b.created_at()).then_with(|| a.id().cmp(b.id()))
+            } else {
+                self.rank(a).cmp(&self.rank(b)).then_with(|| b.created_at().cmp(a.created_at())).then_with(|| b.id().cmp(a.id()))
+            }
+        };
+        let cut = self.limit.filter(|limit| jobs.len() > *limit);
+        // Only the page is put in order and built in full, not every job that ever ran (DEV-2566).
+        if let Some(limit) = cut {
+            let mut page: Vec<usize> = (0..jobs.len()).collect();
+            page.select_nth_unstable_by(limit, |&a, &b| order(&jobs[a], &jobs[b]));
+            page.truncate(limit);
+            jobs = page.into_iter().map(|index| jobs[index].clone()).collect();
+        }
+        jobs.sort_by(order);
         let mut next_before = None;
-        if let Some(limit) = self.limit
-            && jobs.len() > limit
-        {
-            jobs.truncate(limit);
+        if cut.is_some() {
             next_before = jobs.last().map(|job| {
-                if self.failed_first { format!("{}|{}|{}", self.rank(job), job.created_at, job.id) } else { format!("{}|{}", job.created_at, job.id) }
+                if self.failed_first { format!("{}|{}|{}", self.rank(job), job.created_at(), job.id()) } else { format!("{}|{}", job.created_at(), job.id()) }
             });
         }
+        let mut jobs: Vec<AgentJob> = jobs.into_iter().map(ListedJob::into_job).collect();
         AgentJobService::read_texts(&mut jobs);
         AgentJobListResponse {
             jobs,
@@ -642,14 +660,19 @@ fn t3_thread_in(tasks_dir: &Path, id: &str) -> Option<AgentResult<crate::api_typ
     AgentJobService::job_with_events_in(tasks_dir, id).map(|_| Err("this lotar was built without cargo feature `t3`, so it runs no T3 Code threads".into()))
 }
 
-/// The provider of a job for the filter: the one its usage names, else its runner.
-fn job_provider(job: &AgentJob) -> String {
-    job.usage.as_ref().and_then(|usage| usage.provider.clone()).unwrap_or_else(|| job.runner.clone()).to_ascii_lowercase()
+fn listed(jobs: Vec<AgentJob>) -> Vec<ListedJob> {
+    jobs.into_iter().map(ListedJob::from).collect()
+}
+
+/// Each name once, as `spell` writes it, sorted.
+fn names<'a>(of_jobs: impl Iterator<Item = &'a str>, spell: fn(&str) -> String) -> Vec<String> {
+    let distinct: std::collections::HashSet<&str> = of_jobs.collect();
+    distinct.into_iter().map(spell).collect::<std::collections::BTreeSet<_>>().into_iter().collect()
 }
 
 /// The project of a job: its own, else the prefix of its ticket ID.
-fn job_project(job: &AgentJob) -> &str {
-    job.project.as_deref().unwrap_or_else(|| job.ticket_id.split_once('-').map_or(job.ticket_id.as_str(), |(project, _)| project))
+fn job_project(job: &ListedJob) -> &str {
+    job.project().unwrap_or_else(|| job.ticket_id().split_once('-').map_or(job.ticket_id(), |(project, _)| project))
 }
 
 /// `ticket` and, with `children`, its children and theirs, each with the tasks folder that holds it (DEV-1360).
@@ -763,9 +786,9 @@ fn unreadable_task(root: &Path, id: &str) -> bool {
 }
 
 /// Keeps the jobs of the tickets `ids`, also those from before a move that name an old ID (DEV-183).
-fn retain_tickets(jobs: &mut Vec<AgentJob>, root: Option<&Path>, ids: &[String]) {
+fn retain_tickets(jobs: &mut Vec<ListedJob>, root: Option<&Path>, ids: &[String]) {
     let moves = root.map(crate::storage::moves::MoveResolver::new);
-    jobs.retain(|job| ids.iter().any(|id| job.ticket_id.eq_ignore_ascii_case(id) || moves.as_ref().is_some_and(|moves| moves.same(&job.ticket_id, id))));
+    jobs.retain(|job| ids.iter().any(|id| job.ticket_id().eq_ignore_ascii_case(id) || moves.as_ref().is_some_and(|moves| moves.same(job.ticket_id(), id))));
 }
 
 /// The T3 Code link of each listed t3 job whose log records one, read from the folder `root_of` names for its

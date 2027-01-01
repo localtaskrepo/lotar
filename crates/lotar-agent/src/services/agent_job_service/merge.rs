@@ -1642,10 +1642,10 @@ impl Merge<'_> {
             return None;
         }
         let running: Vec<String> = crate::services::agent_active_jobs::list_all()
-            .into_iter()
+            .iter()
             .filter(|(_, job)| job.merge && job.owner_pid != std::process::id())
             .filter(|(dir, _)| dir.as_deref().is_some_and(|dir| super::dispatch::shares_merge_slot(self.tasks_dir, dir)))
-            .map(|(_, job)| job.ticket_id)
+            .map(|(_, job)| job.ticket_id.clone())
             .collect();
         let mut tickets =
             others.iter().map(|line| running.iter().find(|ticket| names_ticket(subject_of(line), ticket)).cloned()).collect::<Option<Vec<_>>>()?;

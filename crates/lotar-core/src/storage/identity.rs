@@ -97,6 +97,15 @@ impl TaskId {
     /// prefix. Parsing performs no trimming, folding, or normalization beyond
     /// collapsing padded numeric spellings to their numeric value.
     pub fn parse(input: &str) -> Result<Self, TaskIdError> {
+        Self::split(input).map(|(project, number)| Self { project: project.to_string(), number })
+    }
+
+    /// The project of the ID `input`, `None` if [`Self::parse`] refuses it: for a list of thousands, without a copy.
+    pub fn project_of(input: &str) -> Option<&str> {
+        Self::split(input).ok().map(|(project, _)| project)
+    }
+
+    fn split(input: &str) -> Result<(&str, u64), TaskIdError> {
         if input.is_empty() {
             return Err(TaskIdError::Empty);
         }
@@ -108,7 +117,7 @@ impl TaskId {
             return Err(TaskIdError::InvalidNumericSuffix(suffix.to_string()));
         }
         let number = suffix.parse::<u64>().map_err(|_| TaskIdError::NumericOverflow(suffix.to_string()))?;
-        Ok(Self { project: prefix.to_string(), number })
+        Ok((prefix, number))
     }
 
     /// Canonical spelling: unpadded number, exact-case prefix.

@@ -666,6 +666,11 @@ impl AgentJobService {
     /// [`Self::list_jobs`], plus the jobs only the job logs hold (DEV-518): jobs of an earlier server run or of
     /// another process. A job this process holds wins over its log. Show their texts only after [`Self::read_texts`].
     pub fn list_jobs_in(tasks_dir: &std::path::Path) -> Vec<AgentJob> {
+        Self::listed_jobs_in(tasks_dir).into_iter().map(ListedJob::into_job).collect()
+    }
+
+    /// [`Self::list_jobs_in`] for a reader that shows few of the jobs.
+    pub fn listed_jobs_in(tasks_dir: &std::path::Path) -> Vec<ListedJob> {
         Self::add_logged_jobs(tasks_dir, Self::list_jobs())
     }
 
@@ -696,6 +701,11 @@ impl AgentJobService {
 
     /// [`Self::list_jobs_in`] restricted to a single tasks folder, for the serve hub.
     pub fn folder_jobs(tasks_dir: &std::path::Path) -> Vec<AgentJob> {
+        Self::listed_folder_jobs(tasks_dir).into_iter().map(ListedJob::into_job).collect()
+    }
+
+    /// [`Self::folder_jobs`] for a reader that shows few of the jobs.
+    pub fn listed_folder_jobs(tasks_dir: &std::path::Path) -> Vec<ListedJob> {
         Self::add_logged_jobs(tasks_dir, Self::own_folder_jobs(tasks_dir))
     }
 
@@ -728,17 +738,23 @@ impl AgentJobService {
         jobs
     }
 
-    pub(super) fn add_logged_jobs(tasks_dir: &std::path::Path, mut jobs: Vec<AgentJob>) -> Vec<AgentJob> {
-        let mut seen: HashSet<String> = jobs.iter().map(|job| job.id.clone()).collect();
+    fn add_logged_jobs(tasks_dir: &std::path::Path, jobs: Vec<AgentJob>) -> Vec<ListedJob> {
         let mut active: HashMap<_, _> = agent_active_jobs::records(tasks_dir).into_iter().map(|job| (job.job_id.clone(), job)).collect();
-        for saved in saved_job_summaries(tasks_dir) {
-            if seen.insert(saved.header.job_id.clone()) {
-                let record = active.remove(&saved.header.job_id);
-                jobs.push(logged_job_snapshot(&saved, record.as_ref()));
+        let logged = saved_job_summaries(tasks_dir);
+        let mut seen: HashSet<&str> = jobs.iter().map(|job| job.id.as_str()).collect();
+        let mut listed = Vec::with_capacity(logged.len());
+        for saved in &logged {
+            let id = saved.header.job_id.as_str();
+            if seen.insert(id) {
+                listed.push(match active.remove(id) {
+                    Some(record) => logged_job_snapshot(saved, Some(&record)).into(),
+                    None => ListedJob::Logged(saved.clone()),
+                });
             }
         }
-        jobs.extend(active.into_values().filter(|record| !seen.contains(&record.job_id)).filter_map(orphan_without_log));
-        jobs
+        active.retain(|id, _| !seen.contains(id.as_str()));
+        listed.extend(active.into_values().filter_map(orphan_without_log).map(ListedJob::from));
+        jobs.into_iter().map(ListedJob::from).chain(listed).collect()
     }
 
     /// The job and its whole thread (DEV-518): the job from this process while it holds it, else from its log;

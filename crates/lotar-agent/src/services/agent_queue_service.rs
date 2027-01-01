@@ -3270,7 +3270,7 @@ impl HeldLook {
         let files = [queue.clone(), queue.with_extension("holds.json")]
             .map(|file| std::fs::metadata(file).ok().and_then(|meta| Some((meta.len(), meta.modified().ok()?))));
         let stats = AgentJobService::queue_stats();
-        let mut records: Vec<String> = crate::services::agent_active_jobs::list_all().into_iter().map(|(_, job)| job.job_id).collect();
+        let mut records: Vec<String> = crate::services::agent_active_jobs::list_all().iter().map(|(_, job)| job.job_id.clone()).collect();
         records.extend(crate::services::agent_active_jobs::merge_slots(tasks_dir).into_iter().map(|slot| format!("{} merges", slot.job_id)));
         records.sort_unstable();
         let gate = crate::services::provider_gate::usage_holds(tasks_dir);
@@ -3749,7 +3749,7 @@ fn reserve_on_host(_tasks_dir: &Path, _entry: &AgentQueueEntry) -> bool {
 }
 
 /// Whether the job runs on an agent host (DEV-901); never without feature `machine`.
-fn job_on_host(job_id: &str, others: &[crate::services::agent_active_jobs::ActiveJob]) -> bool {
+fn job_on_host<'a>(job_id: &str, others: impl Iterator<Item = &'a crate::services::agent_active_jobs::ActiveJob>) -> bool {
     #[cfg(feature = "machine")]
     return crate::services::agent_hosts::on_host(job_id, others);
     #[cfg(not(feature = "machine"))]
@@ -3921,7 +3921,7 @@ fn job_slots_for(tasks_dir: &Path, projects: impl Iterator<Item = String>, own_j
     jobs.extend(others.iter().map(|job| (job.ticket_id.clone(), job.job_id.clone())));
     let waiting: HashSet<String> = folders.iter().flat_map(|folder| crate::services::agent_active_jobs::mac_waiting(folder)).collect();
     // A job on an agent host holds a slot there, not here (DEV-901).
-    jobs.retain(|(_, job)| !job_on_host(job, &others) && !waiting.contains(job) && Some(job.as_str()) != except);
+    jobs.retain(|(_, job)| !job_on_host(job, others.iter()) && !waiting.contains(job) && Some(job.as_str()) != except);
     let global = ConfigManager::new_manager_with_tasks_dir_readonly(&folders[0]).map_err(|e| LoTaRError::ValidationError(e.to_string()))?;
     let total = Slot { running: jobs.len(), limit: global.get_resolved_config().agent().agent_worktree.max_parallel_jobs };
     #[cfg(feature = "machine")]
@@ -3956,15 +3956,14 @@ fn job_slots_for(tasks_dir: &Path, projects: impl Iterator<Item = String>, own_j
 /// (DEV-1242), but not those on agent hosts or `except`.
 #[cfg(feature = "machine")]
 fn supervised_slots(tasks_dir: &Path, own_jobs: &[(String, String)], except: Option<&str>) -> (Option<crate::services::load_supervisor::Allowance>, usize) {
-    let (mac_dirs, mac_others): (Vec<_>, Vec<_>) = crate::services::agent_active_jobs::list_all().into_iter().unzip();
+    let mac_others = crate::services::agent_active_jobs::list_all();
     let mac_waiting = crate::services::agent_active_jobs::mac_waiting_all();
-    let mut mac_jobs: HashSet<String> = own_jobs.iter().map(|(_, job)| job.clone()).chain(mac_others.iter().map(|job| job.job_id.clone())).collect();
-    mac_jobs.retain(|job| !job_on_host(job, &mac_others) && !mac_waiting.contains(job) && Some(job.as_str()) != except);
+    let mut mac_jobs: HashSet<String> = own_jobs.iter().map(|(_, job)| job.clone()).chain(mac_others.iter().map(|(_, job)| job.job_id.clone())).collect();
+    mac_jobs.retain(|job| !job_on_host(job, mac_others.iter().map(|(_, job)| job)) && !mac_waiting.contains(job) && Some(job.as_str()) != except);
     let records: Vec<_> = mac_others
         .iter()
-        .zip(&mac_dirs)
-        .filter(|(job, _)| mac_jobs.contains(&job.job_id))
-        .map(|(job, dir)| {
+        .filter(|(_, job)| mac_jobs.contains(&job.job_id))
+        .map(|(dir, job)| {
             // A job is light by its own folder's profiles (DEV-1271).
             let job_dir = dir.as_deref().unwrap_or(tasks_dir);
             let light = crate::services::agent_active_jobs::light_once(job, || {
@@ -4624,7 +4623,9 @@ pub fn queue_dir() -> PathBuf {
 /// spelling of one folder (`.tasks`, its absolute path) shares one queue and a
 /// relative path never joins another repo's queue (DEV-887).
 pub fn canonical_tasks_dir(tasks_dir: &Path) -> PathBuf {
-    tasks_dir.canonicalize().or_else(|_| std::path::absolute(tasks_dir)).unwrap_or_else(|_| tasks_dir.to_path_buf())
+    crate::services::agent_active_jobs::canonical_once(tasks_dir, || {
+        tasks_dir.canonicalize().or_else(|_| std::path::absolute(tasks_dir)).unwrap_or_else(|_| tasks_dir.to_path_buf())
+    })
 }
 
 pub fn queue_hash(tasks_dir: &Path) -> String {

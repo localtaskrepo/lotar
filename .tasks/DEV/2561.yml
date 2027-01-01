@@ -1,11 +1,10 @@
 title: 'lotar stats time-in-status and effort --transitions take minutes on a large repo: git history is read again for every ticket'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2027-01-01T15:24:21.148775+00:00
-modified: 2027-01-01T18:58:19.960301+00:00
+modified: 2027-01-01T19:20:50.718653+00:00
 effort: 2.21pt
 relationships:
   depends_on:
@@ -20,6 +19,8 @@ relationships:
   - DEV-995
   - DEV-2568
   - DEV-2564
+  - DEV-2566
+  - DEV-1523
 comments:
 - date: 2027-01-01T15:36:11.753927+00:00
   author: claude
@@ -235,6 +236,43 @@ comments:
     lotar's merge needs the merge agent: rebasing `agent/DEV-2561` onto `main` conflicts in `crates/lotar-lib/src/cli/handlers/stats/status.rs`; lotar aborted the rebase, `agent/DEV-2561` is unchanged.
   report:
     next: The merge agent takes over in a new session
+- date: 2027-01-01T19:16:38.903364+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `lotar stats time-in-status` and `effort --transitions` no longer read the git history again for every ticket.
+
+    - **Commit:** `2484d0464` on main. It is the tested `327d0c846` plus pending ticket files from `.tasks`; the code is identical.
+    - **Conflict:** in `stats/status.rs`, DEV-2562 changed the type of the results list on the line where this branch adds the shared history reader. Both changes are kept; nothing else differs from the reviewed commit.
+    - **Full CI run passed** on `327d0c846`: 5,856 Rust tests, 2,991 UI unit tests and 551 smoke tests (1 skipped). This covers the 793 tests the earlier run didn't reach.
+    - **Trust:** not needed, no rules or config changed.
+    - **Not run again:** the timing on this repo after the rebase (9.8 s in the review).
+    - **Follow-up tickets:** none new.
+  report:
+    commits:
+    - hash: 2484d0464
+      what: stats time-in-status and effort --transitions read git history once per command
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53184296099'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53184296099'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53184296099'
+    next: DEV-2563 merges next and changes the same lines of stats/effort.rs; comment 3 here says how to resolve it
+  job: job-20270101T185811.484Z-99
+- date: 2027-01-01T19:20:46.276240+00:00
+  author: automation
+  text: DEV-2561 is on main (`@localtaskrepo/lotar` at `2484d0464`, `step lotar` at `2484d0464`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 2484d0464efb98f181acf707029396a7aab71c18
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af988a9e9796d63e93533b0a2b206349825fb62405b736c46584935a7d06cf475
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aff58d83769f4757a7d37f4322708ca26ecddf8dec351462a5892c6cf7d877952
@@ -243,6 +281,8 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af76e239799cdbcb678306da6c6fb742194c59b7323ec86d8c13c394783836522
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac1250457b8ed1b72b09ba27624c72d8ff5168a1362859aa892c2780df39f91ff
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A601e33519119fc7fb3694a6a66d997b59b36afce5a32093a2b3c3d5879f9dd90
+releases:
+- 34
 description: |-
   `lotar stats time-in-status` didn't finish within 100 s on this repo (spare pass DEV-2559). The time grows with the number of tickets looked at, also with a short `--since`.
 
@@ -523,4 +563,48 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A601e33519119fc7fb3694a6a66d997b59b36afce5a32093a2b3c3d5879f9dd90
+- at: 2027-01-01T19:16:46.174819+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
+- at: 2027-01-01T19:16:46.558145+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2566"]}'
+- at: 2027-01-01T19:20:45.985035+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2027-01-01T19:20:46.541373+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2027-01-01T19:20:47.057339+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2027-01-01T19:20:48.381+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2027-01-01T19:20:50.414502+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2027-01-01T19:20:50.718653+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
+    new: spare
 fix_provider: claude

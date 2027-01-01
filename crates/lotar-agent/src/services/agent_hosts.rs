@@ -669,8 +669,8 @@ pub(crate) fn job_placement(job_id: &str) -> Option<HostJob> {
 }
 
 /// Whether the job, of this process or another, runs on a host.
-pub(crate) fn on_host(job_id: &str, others: &[crate::services::agent_active_jobs::ActiveJob]) -> bool {
-    job_host(job_id).is_some() || others.iter().any(|job| job.job_id == job_id && job.host.is_some())
+pub(crate) fn on_host<'a>(job_id: &str, mut others: impl Iterator<Item = &'a crate::services::agent_active_jobs::ActiveJob>) -> bool {
+    job_host(job_id).is_some() || others.any(|job| job.job_id == job_id && job.host.is_some())
 }
 
 /// Queue entries placed on a host whose job doesn't exist yet: ticket to placement.

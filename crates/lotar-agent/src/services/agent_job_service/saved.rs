@@ -303,12 +303,105 @@ pub(super) fn merged_thread(saved: Option<&crate::services::agent_log_service::S
     by_sequence.into_values().collect()
 }
 
+/// How often a logged job was built in full, for tests of what builds them (DEV-2566).
+#[cfg(any(test, feature = "test-support"))]
+pub static SAVED_JOB_BUILDS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// A job of a list. One whose log no record names any more stays the cached log: a list filters and counts every job
+/// that ever ran and shows a page of them, so only the page is built in full (DEV-2566).
+#[derive(Debug, Clone)]
+pub enum ListedJob {
+    Built(Box<AgentJob>),
+    Logged(Arc<crate::services::agent_log_service::SavedJob>),
+}
+
+impl From<AgentJob> for ListedJob {
+    fn from(job: AgentJob) -> Self {
+        Self::Built(Box::new(job))
+    }
+}
+
+impl ListedJob {
+    /// The whole job, as [`AgentJobService::folder_jobs`] lists it.
+    pub fn into_job(self) -> AgentJob {
+        match self {
+            Self::Built(job) => *job,
+            Self::Logged(saved) => logged_job_snapshot(&saved, None),
+        }
+    }
+
+    pub fn id(&self) -> &str {
+        match self {
+            Self::Built(job) => &job.id,
+            Self::Logged(saved) => &saved.header.job_id,
+        }
+    }
+
+    pub fn ticket_id(&self) -> &str {
+        match self {
+            Self::Built(job) => &job.ticket_id,
+            Self::Logged(saved) => &saved.header.ticket_id,
+        }
+    }
+
+    pub fn project(&self) -> Option<&str> {
+        match self {
+            Self::Built(job) => job.project.as_deref(),
+            Self::Logged(saved) => crate::storage::TaskId::project_of(&saved.header.ticket_id),
+        }
+    }
+
+    pub fn agent(&self) -> Option<&str> {
+        match self {
+            Self::Built(job) => job.agent.as_deref(),
+            Self::Logged(saved) => saved.header.agent_profile.as_deref(),
+        }
+    }
+
+    pub fn status(&self) -> &str {
+        match self {
+            Self::Built(job) => &job.status,
+            Self::Logged(saved) => logged_status(saved, false),
+        }
+    }
+
+    pub fn created_at(&self) -> &str {
+        match self {
+            Self::Built(job) => &job.created_at,
+            Self::Logged(saved) => &saved.header.created_at,
+        }
+    }
+
+    pub fn model(&self) -> Option<&str> {
+        match self {
+            Self::Built(job) => job.model.as_deref(),
+            Self::Logged(saved) => saved.header.model.as_deref(),
+        }
+    }
+
+    /// The provider its usage names, else its runner.
+    pub fn provider(&self) -> &str {
+        let (usage, runner) = match self {
+            Self::Built(job) => (job.usage.as_ref(), &job.runner),
+            Self::Logged(saved) => (saved.status.as_ref().and_then(|status| status.usage.as_ref()), &saved.header.runner),
+        };
+        usage.and_then(|usage| usage.provider.as_deref()).unwrap_or(runner)
+    }
+}
+
+/// The status of a logged job: its end's, else running or, without a live process, failed.
+fn logged_status(saved: &crate::services::agent_log_service::SavedJob, running: bool) -> &str {
+    let fallback = if running { AgentJobStatus::Running } else { AgentJobStatus::Failed };
+    saved.status.as_ref().map_or(fallback.as_str(), |status| &status.status)
+}
+
 /// A logged job. One without an end in its log is running when a live process holds it, else it ended with
 /// the process that ran it.
 pub(super) fn saved_job_dto(saved: &crate::services::agent_log_service::SavedJob, running: bool) -> AgentJob {
+    #[cfg(any(test, feature = "test-support"))]
+    SAVED_JOB_BUILDS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let header = &saved.header;
     let status = saved.status.as_ref();
-    let fallback = if running { AgentJobStatus::Running } else { AgentJobStatus::Failed };
     let stalled_since = if status.is_none_or(|status| status.status == AgentJobStatus::Failed.as_str()) {
         saved
             .events
@@ -326,7 +419,7 @@ pub(super) fn saved_job_dto(saved: &crate::services::agent_log_service::SavedJob
         ticket_id: header.ticket_id.clone(),
         runner: header.runner.clone(),
         agent: header.agent_profile.clone(),
-        status: status.map_or_else(|| fallback.as_str().to_string(), |status| status.status.clone()),
+        status: logged_status(saved, running).to_string(),
         created_at: header.created_at.clone(),
         orphaned_since: None,
         stalled_since,

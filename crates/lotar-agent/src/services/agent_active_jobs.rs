@@ -217,7 +217,20 @@ fn process_zombie(pid: u32) -> bool {
 /// job is never started twice. Start times within
 /// `OWNER_START_TOLERANCE_SECS` match: Linux derives them from the boot
 /// time, which moves when the wall clock is stepped (DEV-1120).
+/// Asked once per process in a [`ReadOnce`] scope: each served folder's
+/// queue judges every job of the machine (DEV-2566).
 pub fn owner_alive(pid: u32, started: Option<u64>) -> bool {
+    once(|reads| &mut reads.owners, &(pid, started), || look_at_owner(pid, started))
+}
+
+/// How often a process was looked at for [`owner_alive`], for tests of what
+/// asks (DEV-2566).
+#[cfg(any(test, feature = "test-support"))]
+pub static OWNER_LOOKS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+fn look_at_owner(pid: u32, started: Option<u64>) -> bool {
+    #[cfg(any(test, feature = "test-support"))]
+    OWNER_LOOKS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     process_alive(pid) && started.is_none_or(|started| process_started(pid).is_none_or(|now| now.abs_diff(started) <= OWNER_START_TOLERANCE_SECS))
 }
 
@@ -914,7 +927,12 @@ fn read_records(paths: &[PathBuf]) -> Vec<Stamped> {
 struct Folder {
     paths: Vec<PathBuf>,
     records: std::cell::OnceCell<Vec<Stamped>>,
+    /// The jobs of its `.macwait` files ([`mac_waiting`]).
+    mac_waiting: std::cell::OnceCell<std::collections::HashSet<String>>,
 }
+
+/// Running jobs of the machine, each with its tasks folder ([`list_all`]).
+pub type MachineJobs = Rc<Vec<(Option<PathBuf>, ActiveJob)>>;
 
 /// What a [`ReadOnce`] has read so far.
 #[derive(Default)]
@@ -927,6 +945,11 @@ struct Reads {
     sources: std::collections::HashMap<PathBuf, Rc<Vec<CommandSource>>>,
     /// By tasks folder and agent profile.
     untrusted: std::collections::HashMap<(PathBuf, String), Option<String>>,
+    /// By pid and start time ([`owner_alive`]).
+    owners: std::collections::HashMap<(u32, Option<u64>), bool>,
+    /// By tasks folder ([`canonical_once`]).
+    canonical: std::collections::HashMap<PathBuf, PathBuf>,
+    machine_jobs: Option<MachineJobs>,
 }
 
 thread_local! {
@@ -962,52 +985,45 @@ impl Drop for ReadOnce {
     }
 }
 
+/// The value of `key` a [`ReadOnce`] scope holds, else a new one, kept if a
+/// scope is open.
+fn once<K: Clone + Eq + std::hash::Hash, V: Clone>(held: impl Fn(&mut Reads) -> &mut std::collections::HashMap<K, V>, key: &K, read: impl FnOnce() -> V) -> V {
+    if let Some(value) = READS.with_borrow_mut(|reads| held(reads).get(key).cloned()) {
+        return value;
+    }
+    let value = read();
+    READS.with_borrow_mut(|reads| {
+        if reads.scopes > 0 {
+            held(reads).insert(key.clone(), value.clone());
+        }
+    });
+    value
+}
+
+/// The tasks folder's canonical path, resolved once in a [`ReadOnce`] scope:
+/// it names the folder's records and queue files (DEV-2566).
+pub(super) fn canonical_once(tasks_dir: &Path, resolve: impl FnOnce() -> PathBuf) -> PathBuf {
+    once(|reads| &mut reads.canonical, &tasks_dir.to_path_buf(), resolve)
+}
+
 /// Whether the job's profile is `light`, resolved once in a [`ReadOnce`]
 /// scope: each folder's slots judge every job of the machine.
 #[cfg(feature = "machine")]
 pub(super) fn light_once(job: &ActiveJob, resolve: impl FnOnce() -> bool) -> bool {
-    if let Some(light) = READS.with_borrow(|reads| reads.light.get(&job.job_id).copied()) {
-        return light;
-    }
-    let light = resolve();
-    READS.with_borrow_mut(|reads| {
-        if reads.scopes > 0 {
-            reads.light.insert(job.job_id.clone(), light);
-        }
-    });
-    light
+    once(|reads| &mut reads.light, &job.job_id, resolve)
 }
 
 /// The folder's command sources, read once in a [`ReadOnce`] scope: a queue
 /// overview asks for each queued entry whether its profile is trusted, and
 /// each answer parsed every config file of the folder (DEV-1600).
 pub(crate) fn sources_once(tasks_dir: &Path, read: impl FnOnce() -> Vec<CommandSource>) -> Rc<Vec<CommandSource>> {
-    if let Some(sources) = READS.with_borrow(|reads| reads.sources.get(tasks_dir).cloned()) {
-        return sources;
-    }
-    let sources = Rc::new(read());
-    READS.with_borrow_mut(|reads| {
-        if reads.scopes > 0 {
-            reads.sources.insert(tasks_dir.to_path_buf(), sources.clone());
-        }
-    });
-    sources
+    once(|reads| &mut reads.sources, &tasks_dir.to_path_buf(), || Rc::new(read()))
 }
 
 /// Why the folder's agent profile may not run, if so, resolved once in a
 /// [`ReadOnce`] scope (DEV-1600).
 pub(super) fn untrusted_once(tasks_dir: &Path, profile: &str, resolve: impl FnOnce() -> Option<String>) -> Option<String> {
-    let key = (tasks_dir.to_path_buf(), profile.to_string());
-    if let Some(untrusted) = READS.with_borrow(|reads| reads.untrusted.get(&key).cloned()) {
-        return untrusted;
-    }
-    let untrusted = resolve();
-    READS.with_borrow_mut(|reads| {
-        if reads.scopes > 0 {
-            reads.untrusted.insert(key, untrusted.clone());
-        }
-    });
-    untrusted
+    once(|reads| &mut reads.untrusted, &(tasks_dir.to_path_buf(), profile.to_string()), resolve)
 }
 
 /// How often a record directory was listed, for tests of what reads them (DEV-1611).
@@ -1016,19 +1032,16 @@ pub static FOLDER_READS: std::sync::atomic::AtomicUsize = std::sync::atomic::Ato
 
 /// The directory's reading: the [`ReadOnce`] scope's, else a new one.
 fn folder(dir: &Path) -> Rc<Folder> {
-    if let Some(folder) = READS.with_borrow(|reads| reads.folders.get(dir).cloned()) {
-        return folder;
-    }
-    #[cfg(any(test, feature = "test-support"))]
-    FOLDER_READS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let paths = std::fs::read_dir(dir).map(|entries| entries.flatten().map(|entry| entry.path()).collect()).unwrap_or_default();
-    let folder = Rc::new(Folder { paths, records: std::cell::OnceCell::new() });
-    READS.with_borrow_mut(|reads| {
-        if reads.scopes > 0 {
-            reads.folders.insert(dir.to_path_buf(), folder.clone());
-        }
-    });
-    folder
+    once(
+        |reads| &mut reads.folders,
+        &dir.to_path_buf(),
+        || {
+            #[cfg(any(test, feature = "test-support"))]
+            FOLDER_READS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            let paths = std::fs::read_dir(dir).map(|entries| entries.flatten().map(|entry| entry.path()).collect()).unwrap_or_default();
+            Rc::new(Folder { paths, records: std::cell::OnceCell::new(), mac_waiting: std::cell::OnceCell::new() })
+        },
+    )
 }
 
 /// How often a process sweeps the queue's stale lock files.
@@ -1159,15 +1172,34 @@ pub fn list_all_still_running() -> Vec<(Option<PathBuf>, ActiveJob, bool)> {
 
 /// Records of running jobs of every tasks folder on this machine: their
 /// owning process is alive (DEV-1242). Each with its tasks folder (`None`:
-/// written before DEV-763), whose profiles judge the job (DEV-1271).
-pub fn list_all() -> Vec<(Option<PathBuf>, ActiveJob)> {
-    all_dirs()
-        .iter()
-        .flat_map(|dir| records_in(dir))
-        .filter(|record| job_owner_alive(&record.job))
-        .map(|record| (record.tasks_dir.map(PathBuf::from), record.job))
-        .collect()
+/// written before DEV-763), whose profiles judge the job (DEV-1271). Put
+/// together once in a [`ReadOnce`] scope (DEV-2566).
+pub fn list_all() -> MachineJobs {
+    if let Some(jobs) = READS.with_borrow(|reads| reads.machine_jobs.clone()) {
+        return jobs;
+    }
+    #[cfg(any(test, feature = "test-support"))]
+    MACHINE_LISTS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let jobs: MachineJobs = Rc::new(
+        all_dirs()
+            .iter()
+            .flat_map(|dir| records_in(dir))
+            .filter(|record| job_owner_alive(&record.job))
+            .map(|record| (record.tasks_dir.map(PathBuf::from), record.job))
+            .collect(),
+    );
+    READS.with_borrow_mut(|reads| {
+        if reads.scopes > 0 {
+            reads.machine_jobs = Some(jobs.clone());
+        }
+    });
+    jobs
 }
+
+/// How often [`list_all`] put the machine's jobs together, for tests of what
+/// asks for them (DEV-2566).
+#[cfg(any(test, feature = "test-support"))]
+pub static MACHINE_LISTS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
 /// The record directories of every tasks folder on this machine.
 fn all_dirs() -> Vec<PathBuf> {
@@ -1380,8 +1412,13 @@ pub fn mac_waiting_all() -> std::collections::HashSet<String> {
 }
 
 fn mac_waiting_in(dir: &Path) -> std::collections::HashSet<String> {
+    let folder = folder(dir);
+    folder.mac_waiting.get_or_init(|| read_mac_waiting(&folder.paths)).clone()
+}
+
+fn read_mac_waiting(paths: &[PathBuf]) -> std::collections::HashSet<String> {
     let mut jobs = std::collections::HashSet::new();
-    for path in &folder(dir).paths {
+    for path in paths {
         if path.extension().is_none_or(|ext| ext != "macwait") {
             continue;
         }

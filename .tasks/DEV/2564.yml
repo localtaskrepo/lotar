@@ -5,7 +5,7 @@ type: Chore
 reporter: claude
 assignee: '@merge'
 created: 2027-01-01T16:20:44.464856+00:00
-modified: 2027-01-01T18:22:13.726472+00:00
+modified: 2027-01-01T19:16:46.559929+00:00
 effort: 1.68pt
 relationships:
   depends_on:
@@ -14,6 +14,7 @@ relationships:
   - DEV-838
   - DEV-2561
   - DEV-2563
+  - DEV-2566
 comments:
 - date: 2027-01-01T16:31:07.424188+00:00
   author: claude
@@ -459,4 +460,9 @@ history:
   - field: tags
     old: health, continues, small-diff, merge-retried, review-passed
     new: health, continues, small-diff, merge-retried
+- at: 2027-01-01T19:16:46.559929+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2566"]}'
 fix_provider: claude

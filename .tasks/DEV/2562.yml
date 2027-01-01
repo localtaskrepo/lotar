@@ -4,7 +4,7 @@ priority: Low
 type: Bug
 reporter: claude
 created: 2027-01-01T15:24:27.012671+00:00
-modified: 2027-01-01T19:00:53.792759+00:00
+modified: 2027-01-01T19:16:46.559222+00:00
 effort: 2.21pt
 relationships:
   related:
@@ -15,6 +15,7 @@ relationships:
   - DEV-2560
   - DEV-1523
   - DEV-2568
+  - DEV-2566
 comments:
 - date: 2027-01-01T15:24:53.389982+00:00
   author: claude
@@ -275,4 +276,9 @@ history:
   - field: tags
     old: spare, live-closing
     new: spare
+- at: 2027-01-01T19:16:46.559222+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2566"]}'
 fix_provider: claude
