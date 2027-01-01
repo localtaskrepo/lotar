@@ -18,11 +18,11 @@ fn built() -> Command {
     cli
 }
 
-/// Whether a line of `help` starts with this option (`-t, --type`, `--status`).
+/// Whether a line of `help` starts with this option (`-t, --type`, `--status`, `--fields[=<NAMES>]`).
 fn lists_option(help: &str, long: &str) -> bool {
     help.lines().any(|line| {
         let line = line.trim_start();
-        line.starts_with('-') && line.split([' ', ',']).take(3).any(|word| word == format!("--{long}"))
+        line.starts_with('-') && line.split([' ', ',', '[']).take(3).any(|word| word == format!("--{long}"))
     })
 }
 

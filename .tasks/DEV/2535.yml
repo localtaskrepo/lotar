@@ -1,18 +1,76 @@
 title: lotar agent list-jobs ignores --project, and agent usage takes an unknown project as one without jobs
-status: InProgress
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2027-01-01T08:00:26.294125+00:00
-modified: 2027-01-01T08:16:08.036355+00:00
+modified: 2027-01-01T08:50:16.713640+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-1694
   - DEV-2531
+comments:
+- date: 2027-01-01T08:40:17.344922+00:00
+  author: claude
+  text: |-
+    `lotar agent list-jobs -p <PROJECT>` now lists only that project's jobs, and both commands refuse an unknown project like `lotar list`.
+
+    - **list-jobs**: takes prefix or full name in any case. `-n` and the "shown of" line count only that project's jobs. Without `-p` it lists all, also with a default project.
+    - **usage**: takes the full name too (it gave 0 jobs before). A project whose folder is gone still works by its prefix when the history has its jobs.
+    - **Differs from the ticket's "as today"**: `-p WEB --ticket OPS-1` failed with "Project mismatch" in `list-jobs`. Now the full ID wins, as "Done when" asks.
+    - **Moved tickets**: with `-p`, a job counts to the project of the ID it ran under, as in `usage`.
+    - **Side effect**: `list-jobs -p <gone project>` is refused, also with a bare `--ticket` number; the full ID still works.
+    - `agent queue` is untouched. `docs/help/agent.md` names the option for both.
+    - Files: `cli/handlers/agent/run.rs`, `cli/handlers/agent/queue.rs`, new `dev2535_agent_project_filter_test.rs`. No overlap or conflict with main. No commit hash: lotar commits when the job ends.
+  report:
+    checks:
+    - command: cargo nextest run dev2535 (6 tests, 5 failed before the fix)
+      result: passed
+    - command: cargo nextest run help|docs tests
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: every step passed up to zizmor (workflow files, none changed), which the sandbox refuses (uv folder)
+    - command: dev584 and dev2001 agent-job tests
+      result: not_run
+      reason: 14 fail in the sandbox, the same 14 before the change
+    next: Review
+  job: job-20270101T080432.223Z-8
+- date: 2027-01-01T08:50:04.476331+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    Both commands now handle `-p` as the ticket asks. No findings, no tickets filed.
+
+    - **Read**: `f89092133` in full, the changed functions with their callers, `existing_project`, the usage history code, DEV-1694, DEV-2531 and recent commits to both files on main.
+    - **Bug confirmed on the old build**: on this repo's jobs, `0.18.0-next.136` lists DEV's jobs for `list-jobs -p NOPE`, and `usage -p NOPE` says `No ended agent jobs match.`
+    - **Fixed on the branch build**: both answer `Project 'NOPE' not found. Existing projects: DEV.`; `-p dev` and no `-p` give the same jobs and totals as before.
+    - **Full ticket ID**: `list-jobs -p NOPE --ticket DEV-2535` lists that ticket's jobs. Before, it failed with "Project mismatch". This follows "Done when", and the fix comment names it.
+    - **Not rechecked**: I didn't rerun the new tests against the old code, so "5 of 6 failed before" is the fix agent's word; the old build's output above shows the same faults.
+    - `agent queue` is unchanged, `docs/help/agent.md` matches the behaviour, and the branch merges with main without conflicts.
+  report:
+    checks:
+    - command: cargo nextest run dev2535, list_jobs, agent_usage, dev1729, help and docs tests
+      result: passed
+    - command: cargo clippy -p lotar-lib --all-targets
+      result: passed
+    - command: rustfmt and prettier on the changed files
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm run lint (whole)
+      result: not_run
+      reason: the merge runs it
+    next: Merge
+  job: job-20270101T084034.721Z-24
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac2a1254ea2c22608e785de386f49c19e69985b1a23f2b0817a86be535f0e7168
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A476ce961bd5cc2e3ab100f25e3cafa28d69202e5ac2b3b684228c4ad9f343805
 description: |-
   `-p`/`--project` is a global option, but two agent commands don't handle it as the other commands do:
 
@@ -22,13 +80,13 @@ description: |-
   Reproduced with `0.18.0-next.134` in this repo, where only DEV exists: `lotar agent list-jobs -n 3 -p NOPE` lists DEV's jobs and exits 0. `lotar list`, `lotar stats`, `lotar changelog` and `lotar config show` answer `Project 'NOPE' not found. Existing projects: …` and exit 1.
 
   ## Done when
-  - [ ] `lotar agent list-jobs -p <PROJECT>` lists only that project's jobs, by prefix or full name in any letter case. `-n` counts after the filter, and the "shown of" line counts only that project's jobs. Text and JSON agree.
-  - [ ] Without `-p` it lists all projects' jobs as today, also when a default project is set.
-  - [ ] `--ticket <full ID>` wins over `-p`: it lists that ticket's jobs as today. `-p <PROJECT> --ticket 3` still means that project's ticket 3.
-  - [ ] Both commands refuse an unknown project with the message and exit code 1 that `lotar list` gives.
-  - [ ] `lotar agent usage -p <PROJECT>` still reports a project whose folder is gone when the usage history has jobs for it.
-  - [ ] `lotar agent queue` is unchanged: the queue belongs to the whole tasks folder.
-  - [ ] A failing test first for both commands. `docs/help/agent.md` names the option for both.
+  - [x] `lotar agent list-jobs -p <PROJECT>` lists only that project's jobs, by prefix or full name in any letter case. `-n` counts after the filter, and the "shown of" line counts only that project's jobs. Text and JSON agree.
+  - [x] Without `-p` it lists all projects' jobs as today, also when a default project is set.
+  - [x] `--ticket <full ID>` wins over `-p`: it lists that ticket's jobs as today. `-p <PROJECT> --ticket 3` still means that project's ticket 3.
+  - [x] Both commands refuse an unknown project with the message and exit code 1 that `lotar list` gives.
+  - [x] `lotar agent usage -p <PROJECT>` still reports a project whose folder is gone when the usage history has jobs for it.
+  - [x] `lotar agent queue` is unchanged: the queue belongs to the whole tasks folder.
+  - [x] A failing test first for both commands. `docs/help/agent.md` names the option for both.
 tags:
 - cli
 - spare
@@ -65,3 +123,71 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac2a1254ea2c22608e785de386f49c19e69985b1a23f2b0817a86be535f0e7168
+- at: 2027-01-01T08:40:11.071408+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2027-01-01T08:40:11.797921+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2027-01-01T08:40:12.933390+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2027-01-01T08:40:13.818838+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2027-01-01T08:40:14.771524+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2027-01-01T08:40:15.715764+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2027-01-01T08:40:16.779287+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2027-01-01T08:40:33.731137+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2027-01-01T08:47:14.446164+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A476ce961bd5cc2e3ab100f25e3cafa28d69202e5ac2b3b684228c4ad9f343805
+- at: 2027-01-01T08:50:14.515815+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, review-passed
+- at: 2027-01-01T08:50:16.713640+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: cli, spare, review-passed
+    new: cli, spare
+fix_provider: claude

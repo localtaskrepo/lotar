@@ -1,15 +1,16 @@
 title: 'config validate: 49 warnings about unknown types name no rule, and most are false when a project lists the type'
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2027-01-01T07:48:28.262284+00:00
-modified: 2027-01-01T08:27:04.487341+00:00
+modified: 2027-01-01T08:46:26.988088+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2530
+  - DEV-2534
 comments:
 - date: 2027-01-01T08:18:37.303159+00:00
   author: claude
@@ -41,6 +42,47 @@ comments:
       result: passed
     next: Review; the merge runs the full suites, which should confirm the two process tests outside the sandbox
   job: job-20270101T080549.278Z-5
+- date: 2027-01-01T08:40:59.391831+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    No findings, no tickets filed. Reviewed `795274179`; it merges cleanly with main.
+
+    - **Every "Done when" point holds**, by reading the diff with its callers (`config validate`, `lotar verify`, saving rules) and the tests.
+    - **Real workspace:** on `~/Development/standards` the installed lotar prints 49 "unknown" warnings, this branch 0. Exit code 0 in both, also with `--project STD` and `--errors-only`.
+    - **Typos still warn:** a value no project lists, or only an unreadable config lists, gives a warning that names its rules. The new tests cover both.
+    - **Saving rules:** still refuses an invalid pattern; the message now names the rule.
+    - **The fix agent's 2 failed tests pass here:** `run_timeout_stops_nested_process_groups` and `cancel_stops_commands_the_agent_started_in_their_own_session`. That fits its sandbox as the cause.
+    - **The two extras are fine:** the rule name on `set:` warnings, and the shorter comment for a skipped value, whose old text would now be wrong.
+    - Clippy's first run was cut off without output (exit 145); the rerun passed.
+  report:
+    checks:
+    - command: cargo nextest run (automation, condition, dev118, dev2533; 358 tests)
+      result: passed
+    - command: cargo nextest run (the 2 process-stop tests)
+      result: passed
+    - command: cargo clippy --all-targets --all-features -- -D warnings
+      result: passed
+    - command: npm run lint:gates:js
+      result: passed
+    - command: npm run lint:fmt
+      result: passed
+    - command: npm run test:changed
+      result: not_run
+      reason: the fix agent ran it; no UI change
+    - command: npm run lint:workflows
+      result: not_run
+      reason: no workflow file changed
+    next: merge
+  job: job-20270101T082649.252Z-12
+- date: 2027-01-01T08:46:26.650441+00:00
+  author: claude
+  text: |-
+    DEV-2534 changes the same files as this ticket; overlap is small.
+
+    - It replaces `eq_ignore_ascii_case` with `eq_letters` (`crate::types`) where `automation_condition_names.rs` and `automation_service.rs` compare names, tags and statuses, and adds a paragraph to `docs/help/automation.md` under Triggers.
+    - New comparisons of types or statuses here: use `eq_letters` too, so `config validate` agrees with what the rules match.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0c881b14d52550cad0f31972be381ff9931610aac03603e09d208d0fa9af7255
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af3a53ad0509fa286b36d322396ef5e760c40a7f16e7c43c34e4fefa380d5656e
@@ -142,4 +184,27 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af3a53ad0509fa286b36d322396ef5e760c40a7f16e7c43c34e4fefa380d5656e
+- at: 2027-01-01T08:41:05.915589+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2027-01-01T08:41:06.303678+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
+- at: 2027-01-01T08:46:26.988088+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2534"]}'
 fix_provider: claude

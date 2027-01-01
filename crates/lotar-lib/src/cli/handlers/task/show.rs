@@ -20,42 +20,62 @@ use std::path::PathBuf;
 /// How long a comment's line in `--brief` may get (DEV-884).
 const BRIEF_COMMENT_CHARS: usize = 200;
 
-/// The JSON keys of the lines [`fields_text`] prints, which `--fields` keeps (DEV-2484).
-const FIELD_KEYS: [&str; 18] = [
-    "id",
-    "url",
-    "title",
-    "status",
-    "priority",
-    "task_type",
-    "deleted_at",
-    "archived",
-    "assignee",
-    "reporter",
-    "due_date",
-    "effort",
-    "tags",
-    "sprints",
-    "releases",
-    "created",
-    "modified",
-    "custom_fields",
+/// What `--fields` prints (DEV-2484): the JSON key and the label of each line.
+/// Both can name the field (DEV-2532).
+const FIELDS: [(&str, &str); 19] = [
+    ("id", "ID"),
+    ("url", "URL"),
+    ("title", "Title"),
+    ("status", "Status"),
+    ("priority", "Priority"),
+    ("task_type", "Type"),
+    ("deleted_at", "Deleted"),
+    ("archived", "Archived"),
+    ("assignee", "Assignee"),
+    ("reporter", "Reporter"),
+    ("due_date", "Due"),
+    ("effort", "Effort"),
+    ("tags", "Tags"),
+    ("sprints", "Sprints"),
+    ("releases", "Releases"),
+    ("created", "Created"),
+    ("modified", "Modified"),
+    (CUSTOM_FIELDS, "Custom fields"),
+    (CHECKBOXES, "Checkboxes"),
 ];
+const CUSTOM_FIELDS: &str = "custom_fields";
+const CHECKBOXES: &str = "checkboxes";
+
+/// What agents ask `--fields` for that it never prints, and what does.
+const PRINTED_ELSEWHERE: [(&str, &str); 3] = [
+    ("description", "lotar show <ID> --brief"),
+    ("comments", "lotar show <ID> --brief, --comment <N> or --last <N>"),
+    ("relationships", "lotar task relationships <ID>"),
+];
+
+/// A field named with `--fields`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Field {
+    BuiltIn { key: &'static str, label: &'static str },
+    Custom(String),
+}
 
 /// How many attachments `--brief`, `--last` and `--comment` name in full, in
 /// the references and in each text; more are shortened (DEV-2478).
 const NAMED_ATTACHMENTS: usize = 5;
 
 pub fn handle_show(args: &TaskShowArgs, project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> LoTaRResult<()> {
-    let view = View { brief: args.brief, last: args.last, fields: args.fields };
-    let ids = split_ids(&args.ids);
+    let view = View { brief: args.brief, last: args.last, fields: None };
+    let (ids, names) = ids_and_field_names(args)?;
     let [id] = ids.as_slice() else {
         if args.comment.is_some() {
             return Err("--comment reads the comments of one ticket; name only one".into());
         }
-        return show_several(&ids, view, project, resolver, renderer);
+        return show_several(&ids, names.as_deref(), view, project, resolver, renderer);
     };
     let found = Found::load(id, project, resolver)?;
+    let fields = names.map(|names| named_fields(&names, std::slice::from_ref(&found))).transpose()?;
+    let view = View { fields: fields.as_deref(), ..view };
     match (&args.comment, args.last) {
         (Some(CommentNumbers::One(number)), _) => show_comment(&found, *number, renderer),
         (Some(CommentNumbers::Several { alone, ranges }), _) => show_listed(&found, alone, ranges, renderer),
@@ -77,15 +97,83 @@ pub fn handle_show(args: &TaskShowArgs, project: Option<&str>, resolver: &TasksD
     }
 }
 
+/// The ticket IDs and, with `--fields`, the field names: those given as its value
+/// (`--fields=status`) and every other word that is no ID (DEV-2532).
+fn ids_and_field_names(args: &TaskShowArgs) -> LoTaRResult<(Vec<String>, Option<Vec<String>>)> {
+    let words = split_ids(&args.ids);
+    let Some(values) = &args.fields else {
+        return Ok((words, None));
+    };
+    // A blank word stays an ID, which has its own error.
+    let (ids, more): (Vec<_>, Vec<_>) = words.into_iter().partition(|word| word.trim().is_empty() || looks_like_id(word));
+    if ids.is_empty() {
+        return Err(format!("--fields needs a ticket ID (such as AUTH-123 or 123); '{}' is none", more.join(", ")).into());
+    }
+    let names = values.iter().flat_map(|value| crate::utils::tags::split_tag_list(value)).map(str::to_string).chain(more).collect();
+    Ok((ids, Some(names)))
+}
+
+/// `12`, `DEV-12`, `lotar:DEV-12`: a number, or a word that ends in one.
+fn looks_like_id(word: &str) -> bool {
+    word.rsplit(['-', ':']).next().is_some_and(crate::storage::identity::is_bare_number)
+}
+
+/// The fields `names` mean, each once: a built-in one before a custom one,
+/// which one of the tickets has or its project declares. One error for all
+/// names that are neither.
+fn named_fields(names: &[String], tickets: &[Found]) -> LoTaRResult<Vec<Field>> {
+    let mut custom: Vec<&str> = Vec::new();
+    for name in tickets.iter().flat_map(|found| found.task.custom_fields.keys().chain(&found.declared)) {
+        if !custom.contains(&name.as_str()) {
+            custom.push(name);
+        }
+    }
+    let mut fields = Vec::new();
+    let mut unknown: Vec<&str> = Vec::new();
+    for name in names {
+        let built_in = FIELDS.iter().find(|(key, label)| key.eq_ignore_ascii_case(name) || label.eq_ignore_ascii_case(name));
+        let field = match built_in {
+            Some((key, label)) => Field::BuiltIn { key, label },
+            None => match custom.iter().find(|known| *known == name).or_else(|| custom.iter().find(|known| known.eq_ignore_ascii_case(name))) {
+                Some(known) => Field::Custom((*known).to_string()),
+                None => {
+                    if !unknown.contains(&name.as_str()) {
+                        unknown.push(name);
+                    }
+                    continue;
+                }
+            },
+        };
+        if !fields.contains(&field) {
+            fields.push(field);
+        }
+    }
+    if unknown.is_empty() {
+        return Ok(fields);
+    }
+    let mut message = format!("--fields has no field '{}'.", unknown.join("', '"));
+    for (name, command) in PRINTED_ELSEWHERE {
+        if unknown.iter().any(|unknown| unknown.eq_ignore_ascii_case(name)) {
+            message.push_str(&format!(" For {name}: {command}."));
+        }
+    }
+    // The label as the name where it is one word: `type`, `due`.
+    let built_in = FIELDS.iter().map(|(key, label)| if label.contains(' ') { (*key).to_string() } else { label.to_ascii_lowercase() });
+    let valid: Vec<String> = built_in.chain(custom.into_iter().map(str::to_string)).collect();
+    message.push_str(&format!(" Valid names: {}", valid.join(", ")));
+    Err(message.into())
+}
+
 /// How much of a ticket and its comments to show.
 #[derive(Clone, Copy)]
-struct View {
+struct View<'a> {
     /// Cut each comment to one line, but for the `last` ones (DEV-884).
     brief: bool,
     /// The newest comments to show in full; without `brief`, only these (DEV-1708).
     last: Option<usize>,
-    /// Only the title, the field lines and the checkbox count (DEV-2484).
-    fields: bool,
+    /// Only the title and these fields; when empty, every field line that is
+    /// set and the checkbox count (DEV-2484).
+    fields: Option<&'a [Field]>,
 }
 
 /// The index of the `last`th newest comment, deleted ones not counted: this
@@ -100,6 +188,8 @@ struct Found {
     target: ReadTarget,
     task: TaskDTO,
     storage_root: PathBuf,
+    /// The custom fields its project declares.
+    declared: Vec<String>,
 }
 
 impl Found {
@@ -107,7 +197,9 @@ impl Found {
         let target = ReadTarget::find(id, resolver)?;
         let mut ctx = TaskCommandContext::for_reading(&target.resolver, project, Some(&target.id))?;
         let loaded = load_task_including_deleted(&mut ctx, &target.id, project).map_err(|e| target.explain(e.to_string()))?;
-        Ok(Self { task: loaded.task, storage_root: ctx.storage_root().to_path_buf(), target })
+        // Loading sets the config to that of the ticket's own project.
+        let declared = ctx.config.custom_fields.get_suggestions();
+        Ok(Self { task: loaded.task, storage_root: ctx.storage_root().to_path_buf(), declared, target })
     }
 
     fn print_text(&self, view: View, renderer: &OutputRenderer) {
@@ -138,8 +230,8 @@ impl Found {
     }
 
     fn json(&self, view: View) -> LoTaRResult<Value> {
-        if view.fields {
-            return self.fields_json();
+        if let Some(fields) = view.fields {
+            return self.fields_json(fields);
         }
         let View { brief, last, .. } = view;
         let mut task = self.task.clone();
@@ -171,16 +263,48 @@ impl Found {
     }
 
     /// The task's JSON for `--fields`: its fields as in the full JSON, and
-    /// `checkboxes` when the description has some.
-    fn fields_json(&self) -> LoTaRResult<Value> {
+    /// `checkboxes` when the description has some. With names only the ID, the
+    /// title and those, `null` where the full JSON leaves one out.
+    fn fields_json(&self, named: &[Field]) -> LoTaRResult<Value> {
         let mut value = serde_json::to_value(&self.task).map_err(|e| format!("Failed to serialize {}: {e}", self.task.id))?;
         if let Some(object) = value.as_object_mut() {
-            object.retain(|key, _| FIELD_KEYS.contains(&key.as_str()));
+            object.retain(|key, _| FIELDS.iter().any(|(field, _)| field == key));
             if let Some((done, total)) = ticked_checkboxes(&self.task) {
                 object.insert("checkboxes".to_string(), json!({ "done": done, "total": total }));
             }
+            if !named.is_empty() {
+                return Ok(self.named_json(object, named));
+            }
         }
         Ok(value)
+    }
+
+    /// The ID, the title and the `named` ones of `all` fields.
+    fn named_json(&self, all: &serde_json::Map<String, Value>, named: &[Field]) -> Value {
+        let value = |key: &str| all.get(key).cloned().unwrap_or(if key == "archived" { json!(false) } else { Value::Null });
+        let mut shown = serde_json::Map::new();
+        for key in ["id", "title"] {
+            shown.insert(key.to_string(), value(key));
+        }
+        let mut custom = serde_json::Map::new();
+        for field in named {
+            match field {
+                Field::BuiltIn { key, .. } if *key == CUSTOM_FIELDS => {
+                    custom.extend(value(key).as_object().cloned().unwrap_or_default());
+                }
+                Field::BuiltIn { key, .. } => {
+                    shown.insert((*key).to_string(), value(key));
+                }
+                Field::Custom(name) => {
+                    let name = custom_field_name(&self.task, name);
+                    custom.insert(name.to_string(), all.get(CUSTOM_FIELDS).and_then(|fields| fields.get(name)).cloned().unwrap_or(Value::Null));
+                }
+            }
+        }
+        if named.iter().any(|field| matches!(field, Field::Custom(_) | Field::BuiltIn { key: CUSTOM_FIELDS, .. })) {
+            shown.insert(CUSTOM_FIELDS.to_string(), Value::Object(custom));
+        }
+        Value::Object(shown)
     }
 
     /// Comment `#number` and its index, unless there is none or it is deleted.
@@ -210,31 +334,47 @@ impl Found {
 }
 
 /// Each ticket once, in the order given; one that can't be read is an error
-/// after the others are printed (DEV-1554).
-fn show_several(ids: &[String], view: View, project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> LoTaRResult<()> {
+/// after the others are printed (DEV-1554). A wrong name among the `names` of
+/// `--fields` is an error before any is printed.
+fn show_several(
+    ids: &[String],
+    names: Option<&[String]>,
+    view: View,
+    project: Option<&str>,
+    resolver: &TasksDirectoryResolver,
+    renderer: &OutputRenderer,
+) -> LoTaRResult<()> {
     let mut asked = HashSet::new();
-    let mut shown = HashSet::new();
-    let mut tasks = Vec::new();
+    let mut seen = HashSet::new();
+    let mut tickets = Vec::new();
     let mut not_found = Vec::new();
     let mut errors = Vec::new();
     for id in ids.iter().filter(|id| asked.insert(id.as_str())) {
-        let found = match Found::load(id, project, resolver) {
-            Ok(found) => found,
+        match Found::load(id, project, resolver) {
+            Ok(found) => {
+                // `12`, `DEV-12`, `lotar:DEV-12` and a moved task's old ID can name one ticket.
+                let folder = &found.target.resolver.path;
+                if seen.insert((folder.canonicalize().unwrap_or_else(|_| folder.clone()), found.task.id.clone())) {
+                    tickets.push(found);
+                }
+            }
             Err(error) => {
                 not_found.push(id);
                 errors.push(error);
-                continue;
             }
-        };
-        // `12`, `DEV-12`, `lotar:DEV-12` and a moved task's old ID can name one ticket.
-        let folder = &found.target.resolver.path;
-        if !shown.insert((folder.canonicalize().unwrap_or_else(|_| folder.clone()), found.task.id.clone())) {
-            continue;
         }
-        match renderer.format {
-            OutputFormat::Json => tasks.push(found.json(view)?),
-            OutputFormat::Text => {
-                if shown.len() > 1 {
+    }
+    // Without any ticket the custom fields are unknown, and the IDs are the error.
+    let fields = names.filter(|_| !tickets.is_empty()).map(|names| named_fields(names, &tickets)).transpose()?;
+    let view = View { fields: fields.as_deref(), ..view };
+    match renderer.format {
+        OutputFormat::Json => {
+            let tasks = tickets.iter().map(|found| found.json(view)).collect::<LoTaRResult<Vec<_>>>()?;
+            renderer.emit_json(&json!({ "tasks": tasks, "not_found": not_found }));
+        }
+        OutputFormat::Text => {
+            for (index, found) in tickets.iter().enumerate() {
+                if index > 0 {
                     renderer.emit_raw_stdout("");
                 }
                 match view.last {
@@ -243,9 +383,6 @@ fn show_several(ids: &[String], view: View, project: Option<&str>, resolver: &Ta
                 }
             }
         }
-    }
-    if matches!(renderer.format, OutputFormat::Json) {
-        renderer.emit_json(&json!({ "tasks": tasks, "not_found": not_found }));
     }
     report(errors, renderer)
 }
@@ -369,8 +506,49 @@ fn ticked_checkboxes(task: &TaskDTO) -> Option<(usize, usize)> {
     task.description.as_deref().map(count_checkboxes).filter(|(_, total)| *total > 0)
 }
 
+/// The value of a built-in field as text, empty when it has none.
+fn field_value(task: &TaskDTO, key: &str) -> String {
+    let numbers = |ids: &[u32]| ids.iter().map(|id| format!("#{id}")).collect::<Vec<_>>().join(", ");
+    let text = |value: &Option<String>| value.clone().unwrap_or_default();
+    match key {
+        "id" => task.id.clone(),
+        "url" => text(&task.url),
+        "title" => task.title.clone(),
+        "status" => task.status.to_string(),
+        "priority" => task.priority.to_string(),
+        "task_type" => task.task_type.to_string(),
+        "deleted_at" => text(&task.deleted_at),
+        "archived" => if task.archived { "yes" } else { "no" }.to_string(),
+        "assignee" => text(&task.assignee),
+        "reporter" => text(&task.reporter),
+        "due_date" => text(&task.due_date),
+        "effort" => text(&task.effort),
+        "tags" => task.tags.join(", "),
+        "sprints" => numbers(&task.sprints),
+        "releases" => numbers(&task.releases),
+        "created" => task.created.clone(),
+        "modified" => task.modified.clone(),
+        CHECKBOXES => ticked_checkboxes(task).map(|(done, total)| format!("{done} of {total}")).unwrap_or_default(),
+        _ => String::new(),
+    }
+}
+
+/// The ticket's own spelling of the custom field `name`, or `name` when it has none.
+fn custom_field_name<'a>(task: &'a TaskDTO, name: &'a str) -> &'a str {
+    if task.custom_fields.contains_key(name) {
+        return name;
+    }
+    task.custom_fields.keys().find(|key| key.eq_ignore_ascii_case(name)).map_or(name, String::as_str)
+}
+
+/// One line per custom field that is set.
+fn custom_field_lines(task: &TaskDTO) -> String {
+    let lines = task.custom_fields.iter().map(|(name, value)| (name, crate::types::custom_value_items(value).join(", ")));
+    lines.filter(|(_, text)| !text.trim().is_empty()).map(|(name, text)| format!("{name}: {text}\n")).collect()
+}
+
 /// The ID and title line, the web link and one line per field that is set.
-/// A new line here needs its key in [`FIELD_KEYS`].
+/// A new line here needs its key in [`FIELDS`].
 fn fields_text(task: &TaskDTO) -> String {
     let mut out = format!("{}  {}\n", task.id, task.title);
     if let Some(url) = &task.url {
@@ -385,33 +563,40 @@ fn fields_text(task: &TaskDTO) -> String {
     out.push_str(&state.join("   "));
     out.push('\n');
 
-    let mut fields: Vec<(&str, String)> = Vec::new();
-    let mut push = |label: &'static str, value: Option<String>| {
-        if let Some(value) = value.filter(|value| !value.trim().is_empty()) {
-            fields.push((label, value));
-        }
-    };
-    push("Assignee", task.assignee.clone());
-    push("Reporter", task.reporter.clone());
-    push("Due", task.due_date.clone());
-    push("Effort", task.effort.clone());
-    push("Tags", (!task.tags.is_empty()).then(|| task.tags.join(", ")));
-    push("Sprints", (!task.sprints.is_empty()).then(|| task.sprints.iter().map(|id| format!("#{id}")).collect::<Vec<_>>().join(", ")));
-    push("Releases", (!task.releases.is_empty()).then(|| task.releases.iter().map(|id| format!("#{id}")).collect::<Vec<_>>().join(", ")));
-    push("Created", Some(task.created.clone()));
-    push("Modified", Some(task.modified.clone()));
-    for (name, value) in &task.custom_fields {
-        let text = crate::types::custom_value_items(value).join(", ");
-        if !text.trim().is_empty() {
-            fields.push(("", format!("{name}: {text}")));
-        }
-    }
-    for (label, value) in fields {
-        if label.is_empty() {
-            out.push_str(&format!("{value}\n"));
-        } else {
+    let lines = FIELDS.iter().skip_while(|(key, _)| *key != "assignee").take_while(|(key, _)| *key != CUSTOM_FIELDS);
+    for (key, label) in lines {
+        let value = field_value(task, key);
+        if !value.trim().is_empty() {
             out.push_str(&format!("{label}: {value}\n"));
         }
+    }
+    out.push_str(&custom_field_lines(task));
+    out
+}
+
+/// The ID and title line and one line per named field, in the order named; one
+/// without a value is only its label. The title line has the ID and title.
+fn named_fields_text(task: &TaskDTO, fields: &[Field]) -> String {
+    let mut out = format!("{}  {}\n", task.id, task.title);
+    for field in fields {
+        let (label, value) = match field {
+            Field::BuiltIn { key: "id" | "title", .. } => continue,
+            Field::BuiltIn { key: CUSTOM_FIELDS, label } => {
+                let lines = custom_field_lines(task);
+                if !lines.is_empty() {
+                    out.push_str(&lines);
+                    continue;
+                }
+                (*label, String::new())
+            }
+            Field::BuiltIn { key, label } => (*label, field_value(task, key)),
+            Field::Custom(name) => {
+                let name = custom_field_name(task, name);
+                (name, task.custom_fields.get(name).map(|value| crate::types::custom_value_items(value).join(", ")).unwrap_or_default())
+            }
+        };
+        out.push_str(format!("{label}: {value}").trim_end());
+        out.push('\n');
     }
     out
 }
@@ -420,10 +605,13 @@ fn fields_text(task: &TaskDTO) -> String {
 /// references and comments. Empty sections are left out. A brief `view` cuts
 /// each comment to one line, but for the newest ones it asks for in full, and
 /// shortens many attachments; a `fields` view ends after the fields, with the
-/// checkbox count.
+/// checkbox count, or has only the named ones.
 fn render_task_text(task: &TaskDTO, tasks_root: &std::path::Path, view: View) -> String {
+    if let Some(fields) = view.fields.filter(|fields| !fields.is_empty()) {
+        return named_fields_text(task, fields).trim_end().to_string();
+    }
     let mut out = fields_text(task);
-    if view.fields {
+    if view.fields.is_some() {
         if let Some((done, total)) = ticked_checkboxes(task) {
             out.push_str(&format!("Checkboxes: {done} of {total}\n"));
         }

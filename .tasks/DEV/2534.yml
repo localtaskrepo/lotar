@@ -1,19 +1,63 @@
 title: 'Automation rules ignore letter case only for A to Z: a rule for the tag übung misses Übung, and none: [übung] acts on a ticket it should skip'
-status: InProgress
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-critical'
 created: 2027-01-01T08:00:09.189706+00:00
-modified: 2027-01-01T08:13:31.535539+00:00
+modified: 2027-01-01T08:49:21.227946+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2411
   - DEV-2189
   - DEV-2531
+  - DEV-2533
+  - DEV-2529
+comments:
+- date: 2027-01-01T08:46:27.442329+00:00
+  author: claude
+  text: |-
+    Automation rules now ignore letter case for every letter and still tell `anne` from `Änne`.
+
+    - **Conditions:** every row of the table gives the expected result, in `simulate` and in a real update. All seven operators are covered; `matches` is unchanged. Reuses `eq_letters` from DEV-2189.
+    - **Tag actions:** adding or removing `übung` treats `Übung` as the same tag.
+    - **Trusted services:** `users: [änne]` verifies `Änne`, not `anne`.
+    - **Docs:** one paragraph in `docs/help/automation.md`, under Triggers.
+
+    **Beyond the ticket**
+    - Agent job limits (`job_identity.rs`): a job barred from setting the tag `übung` could set `Übung`, which rules now match. The guards on tags and fields ignore case the same way, hence tag `critical-change`.
+    - Custom field names (`custom_fields.rs`, `task_validation.rs`, `config/types.rs`): `größe` now finds the field `Größe`. Otherwise `config validate` would accept a name the rule never matches. This also applies to `lotar list` and saving tickets.
+
+    **Test failures**
+    - 42 tests failed here. Most name a refusal (`ps`, sockets and folders in `/tmp`, `sandbox-exec`).
+    - I ran seven whose message is less clear again without my change, among them four of `agent_queue_service`: all seven fail there too.
+
+    **Overlap**
+    - DEV-2529 (`207c45cc0`) landed in one of the same files; the trial merge with main has no conflict.
+    - DEV-2533 is editing three of these files; I left a comment there.
+    - Not committed by me: signing is refused in the sandbox, LoTaR commits at the job's end.
+  report:
+    checks:
+    - command: new tests failing before the fix, passing after
+      result: passed
+    - command: 'cargo nextest run: lotar-core, lotar-tasks, lotar-agent, and the automation, custom field and job identity tests of lotar-lib'
+      result: failed
+      reason: 1814 passed, 42 failed on sandbox limits (see comment)
+    - command: cargo clippy, with and without features
+      result: passed
+    - command: npm run lint, except zizmor
+      result: passed
+    - command: zizmor (part of npm run lint)
+      result: not_run
+      reason: the sandbox refuses ~/.cache/uv
+    - command: npm run test:changed
+      result: passed
+    next: Critical review, then merge; the full suite runs outside the sandbox
+  job: job-20270101T080429.192Z-6
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af4c9aa369bd862207fbfd7dd94d5e965ba71306219b6ca026ca52049c85ff3d3
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A37873fc1608480b65c2f18bfcc81bbc171b4edb189fe6070b164eeab19950d79
 description: |-
   Automation rules compare text without regard to letter case only for A to Z. A rule written `übung` doesn't see the tag `Übung`, while `lotar list` finds it. With `none` the rule acts on a ticket it should skip.
 
@@ -36,16 +80,17 @@ description: |-
   Same kind of bug, fixed elsewhere: DEV-2189 (`lotar list`), DEV-2411 (sync). Reuse what those use instead of a new helper.
 
   ## Done when
-  - [ ] A failing test first, then every row of the table gives the expected result, in `automation simulate` and when a rule really runs.
-  - [ ] The operators `equals`, `in`, `contains`, `any`, `all`, `none` and `starts_with` ignore letter case for all letters, on single values and on lists.
-  - [ ] Accents still count: `anne` doesn't match `Änne`. `matches` (a regular expression) behaves as before.
-  - [ ] An action that adds or removes the tag `übung` treats `Übung` as the same tag, as it does for `bug` and `Bug`.
-  - [ ] `server.trusted_services` with `users: [änne]` verifies a write as `Änne`, and still no other name.
-  - [ ] The other `eq_ignore_ascii_case` uses in the `automation_*.rs` files that compare names, tags or statuses a user chose are changed too; those on fixed words (`@agent`, `@next`) stay.
-  - [ ] `docs/help/automation.md` says in one place that conditions ignore letter case and keep accents.
+  - [x] A failing test first, then every row of the table gives the expected result, in `automation simulate` and when a rule really runs.
+  - [x] The operators `equals`, `in`, `contains`, `any`, `all`, `none` and `starts_with` ignore letter case for all letters, on single values and on lists.
+  - [x] Accents still count: `anne` doesn't match `Änne`. `matches` (a regular expression) behaves as before.
+  - [x] An action that adds or removes the tag `übung` treats `Übung` as the same tag, as it does for `bug` and `Bug`.
+  - [x] `server.trusted_services` with `users: [änne]` verifies a write as `Änne`, and still no other name.
+  - [x] The other `eq_ignore_ascii_case` uses in the `automation_*.rs` files that compare names, tags or statuses a user chose are changed too; those on fixed words (`@agent`, `@next`) stay.
+  - [x] `docs/help/automation.md` says in one place that conditions ignore letter case and keep accents.
 tags:
 - automation
 - spare
+- critical-change
 history:
 - at: 2027-01-01T08:00:19.581709+00:00
   actor: claude
@@ -84,3 +129,42 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af4c9aa369bd862207fbfd7dd94d5e965ba71306219b6ca026ca52049c85ff3d3
+- at: 2027-01-01T08:46:26.413879+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +7 -7 lines
+  - field: tags
+    old: automation, spare
+    new: automation, spare, critical-change
+- at: 2027-01-01T08:46:26.988468+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2533"]}'
+- at: 2027-01-01T08:46:27.734513+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2529"]}'
+- at: 2027-01-01T08:46:44.214237+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2027-01-01T08:46:44.485013+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@review-critical'
+- at: 2027-01-01T08:49:21.227946+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A37873fc1608480b65c2f18bfcc81bbc171b4edb189fe6070b164eeab19950d79
+fix_provider: claude

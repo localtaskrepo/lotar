@@ -933,9 +933,14 @@ pub struct TaskShowArgs {
     pub last: Option<usize>,
     /// Print only the title and the field lines (status, assignee, tags, dates,
     /// custom fields ...) and how many checkboxes of the description are ticked.
-    /// Takes several IDs; `lotar list 'id:DEV-1,DEV-2'` prints one line each
-    #[arg(long, conflicts_with_all = ["brief", "comment", "last"])]
-    pub fields: bool,
+    /// With names, as in `--fields status,assignee`, only the title and those
+    /// fields, one line each, also without a value: names of the printed lines or
+    /// JSON keys, or a custom field. Takes several IDs;
+    /// `lotar list 'id:DEV-1,DEV-2'` prints one line each
+    // Only `=` binds a value: after a space the word could be an ID, so it
+    // lands in `ids` and `lotar show` tells them apart (DEV-2532).
+    #[arg(long, value_name = "NAMES", num_args = 0..=1, require_equals = true, conflicts_with_all = ["brief", "comment", "last"])]
+    pub fields: Option<Vec<String>>,
 }
 
 /// The comments `lotar show --comment` names.

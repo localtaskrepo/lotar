@@ -139,3 +139,116 @@ fn refuses_the_options_that_print_comments() {
         }
     }
 }
+
+/// DEV-2532: names after `--fields`, in each place they can stand.
+#[test]
+fn named_fields_print_alone_wherever_the_names_stand() {
+    let tmp = workspace();
+    let dir = tmp.path();
+    let expected = "SH-1  First\nStatus: Todo\nTags: cli, docs\n";
+    for args in [
+        &["SH-1", "--fields", "status,tags"][..],
+        &["SH-1", "--fields=status,tags"],
+        &["--fields", "status,tags", "SH-1"],
+        &["--fields", "status", "tags", "1"],
+        &["--fields=status", "SH-1", "--fields=tags"],
+        &["SH-1", "--fields", "STATUS,Tags,status"],
+    ] {
+        assert_eq!(show(dir, args), expected, "{args:?}");
+        assert_eq!(show_json(dir, args), json!({ "id": "SH-1", "title": "First", "status": "Todo", "tags": ["cli", "docs"] }), "{args:?}");
+    }
+
+    let args = ["SH-1", "SH-2", "--fields", "assignee,tags"];
+    assert_eq!(show(dir, &args), "SH-1  First\nAssignee: ada\nTags: cli, docs\n\nSH-2  Second\nAssignee:\nTags:\n");
+    let first = json!({ "id": "SH-1", "title": "First", "assignee": "ada", "tags": ["cli", "docs"] });
+    let second = json!({ "id": "SH-2", "title": "Second", "assignee": null, "tags": [] });
+    assert_eq!(show_json(dir, &args), json!({ "tasks": [first, second], "not_found": [] }));
+}
+
+#[test]
+fn without_names_an_id_after_the_option_stays_an_id() {
+    let tmp = workspace();
+    let dir = tmp.path();
+    assert_eq!(show(dir, &["--fields", "SH-1", "SH-2"]), show(dir, &["SH-1", "SH-2", "--fields"]));
+    assert_eq!(show(dir, &["--fields", "SH-1"]), show(dir, &["SH-1", "--fields"]));
+    assert_eq!(show_json(dir, &["--fields", "SH-1", "SH-2"]), show_json(dir, &["SH-1", "SH-2", "--fields"]));
+}
+
+#[test]
+fn a_field_goes_by_its_line_its_json_key_or_its_custom_name() {
+    let tmp = workspace();
+    let dir = tmp.path();
+    let line = |id: &str, name: &str| show(dir, &[id, "--fields", name]).lines().nth(1).unwrap_or_default().to_string();
+    for (name, set, empty) in [
+        ("type", "Type: Feature", "Type: Feature"),
+        ("task_type", "Type: Feature", "Type: Feature"),
+        ("due", "Due: 2030-01-02", "Due:"),
+        ("due_date", "Due: 2030-01-02", "Due:"),
+        ("deleted_at", "Deleted:", "Deleted:"),
+        ("archived", "Archived: no", "Archived: no"),
+        ("sprints", "Sprints:", "Sprints:"),
+        ("url", "URL:", "URL:"),
+        ("checkboxes", "Checkboxes: 2 of 3", "Checkboxes:"),
+        ("AREA", "area: billing", "area:"),
+        ("custom_fields", "area: billing", "Custom fields:"),
+    ] {
+        assert_eq!((line("SH-1", name).as_str(), line("SH-2", name).as_str()), (set, empty), "{name}");
+    }
+    let names = "area,due,checkboxes,archived";
+    let (set, empty) = (show_json(dir, &["SH-1", "--fields", names]), show_json(dir, &["SH-2", "--fields", names]));
+    let checkboxes = json!({ "done": 2, "total": 3 });
+    let expected = json!({ "id": "SH-1", "title": "First", "custom_fields": { "area": "billing" }, "due_date": "2030-01-02", "checkboxes": checkboxes, "archived": false });
+    assert_eq!(set, expected);
+    assert_eq!(empty, json!({ "id": "SH-2", "title": "Second", "custom_fields": { "area": null }, "due_date": null, "checkboxes": null, "archived": false }));
+    assert_eq!(show_json(dir, &["SH-1", "--fields", "custom_fields"])["custom_fields"], json!({ "area": "billing" }));
+}
+
+#[test]
+fn a_wrong_name_is_one_error_before_any_ticket() {
+    let tmp = workspace();
+    let dir = tmp.path();
+    for format in ["text", "json"] {
+        let error = |args: &[&str]| {
+            let (code, stdout, stderr) = run(dir, &[&["--format", format, "show"], args].concat());
+            assert_eq!(code, 1, "{args:?}: {stdout}{stderr}");
+            assert!(!stdout.contains("First") && !stderr.contains("First"), "{args:?}: {stdout}{stderr}");
+            format!("{stdout}{stderr}")
+        };
+        let wrong = error(&["SH-1", "SH-2", "--fields", "status,nope,wrong"]);
+        assert_eq!(wrong.matches("Valid names").count(), 1, "{wrong}");
+        for part in ["'nope', 'wrong'", "status, priority, type, deleted,", "custom_fields, checkboxes, area"] {
+            assert!(wrong.contains(part), "{part}: {wrong}");
+        }
+        for (name, command) in
+            [("description", "lotar show <ID> --brief"), ("comments", "--comment <N> or --last <N>"), ("relationships", "lotar task relationships <ID>")]
+        {
+            let hint = error(&["SH-1", "--fields", name]);
+            assert!(hint.contains(&format!("For {name}: ")) && hint.contains(command), "{hint}");
+        }
+        assert!(error(&["--fields", "status"]).contains("--fields needs a ticket ID"));
+        // Without the option the word is a wrong ID, as before.
+        let id = run(dir, &["--format", format, "show", "SH-1", "status"]);
+        assert!(id.0 == 1 && format!("{}{}", id.1, id.2).contains("Invalid task ID format: 'status'"), "{id:?}");
+    }
+}
+
+#[test]
+fn a_missing_ticket_is_still_an_error_after_the_named_fields() {
+    let tmp = workspace();
+    let dir = tmp.path();
+    let (code, stdout, stderr) = run(dir, &["show", "SH-99", "SH-1", "--fields", "status"]);
+    assert_eq!((code, stdout.as_str()), (1, "SH-1  First\nStatus: Todo\n"));
+    assert!(stderr.lines().count() == 1 && stderr.contains("SH-99"), "{stderr}");
+}
+
+#[test]
+fn a_custom_field_spelled_like_an_id_is_named_with_an_equals_sign() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    std::fs::create_dir_all(dir.join(".tasks")).unwrap();
+    std::fs::write(dir.join(".tasks/config.yml"), "default:\n  project: SH\ncustom:\n  fields: [area-2]\n").unwrap();
+    silent_in(dir).succeeds(&["add", "First", "-F", "area-2=north"]);
+    assert_eq!(show(dir, &["SH-1", "--fields=area-2"]), "SH-1  First\narea-2: north\n");
+    let (code, _, stderr) = run(dir, &["show", "SH-1", "--fields", "area-2"]);
+    assert!(code == 1 && stderr.contains("area-2"), "{stderr}");
+}

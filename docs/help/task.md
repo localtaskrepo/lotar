@@ -72,6 +72,7 @@ lotar task list [QUERY...] [--assignee|-a <VALUE>] [--status|-s <VALUE>...] [--p
 lotar show <TASK_ID>...              # also: lotar view, lotar task show
 lotar show DEV-12,DEV-15             # as: lotar show DEV-12 DEV-15
 lotar show <TASK_ID>... --fields     # only status, assignee, tags and the other fields
+lotar show <TASK_ID>... --fields status,assignee # only these fields
 lotar show <TASK_ID>... --brief      # each comment as one line
 lotar show <TASK_ID> --comment 3     # one comment in full
 lotar show <TASK_ID> --comment 3,5-7 # several
@@ -91,6 +92,11 @@ lotar --format json show <TASK_ID>...
 - A task with children prints a `Children (2 of 3 done)` section after its relationships: one line per child with its ID, status and title. `--format json` has the same as `child_progress` (`done`, `total`, `children` with `id`, `title`, `status`, `done`, and `configured_status` when the project spells the status with other letter case).
 - Several IDs (repeatable or comma-separated) print each ticket in the order given, with a blank line between them; a ticket named twice, also by another form of its ID, is printed once. An ID that isn't found prints its error on stderr after the other tickets, and the exit code is 1.
 - `--fields` prints only the ID and title line and the field lines (status, priority, type, assignee, reporter, due date, effort, tags, sprints, releases, created, modified, custom fields; the web link when there is one), without relationships, children, description, acceptance criteria, references and comments. When the description has checkboxes, a last line counts the ticked ones: `Checkboxes: 3 of 5`. It takes several IDs and can't be combined with `--brief`, `--last` or `--comment`. With `--format json` the task has the same fields, named as in the full JSON, and `checkboxes` (`{"done": 3, "total": 5}`, left out when there are none).
+- `--fields status,assignee,tags` prints only the ID and title line and the named fields, one line each in the order named; a field without a value prints as its empty label (`Assignee:`). `--fields=status,tags` and names before the ID (`lotar show --fields status DEV-12`) work too.
+  - A name is that of a printed line or a JSON key, in upper or lower case: `type` or `task_type`, `due` or `due_date`, `deleted` or `deleted_at`, also `url`, `archived` and `checkboxes`. `custom_fields` stands for all custom fields that are set; one custom field goes by its own name. A built-in name wins over a custom field of the same name.
+  - After `--fields`, a word that is a number or ends in `-` and a number is a ticket ID. Name a custom field spelled like that with `=`: `--fields=area-2`.
+  - With `--format json` the task has `id`, `title` and the named fields under their JSON keys, custom fields inside `custom_fields`; one without a value is `null` or an empty list.
+  - A name that is no field of any of the tickets is an error (exit 1) that lists the valid names, before any ticket is printed. Description, comments and relationships are no fields: use `--brief`, `--comment <N>` or `lotar task relationships <TASK_ID>`.
 - For the status and assignee of several tickets, one line each, use [`lotar list 'id:DEV-12,DEV-15'`](./list.md) instead: it names an ID that doesn't exist on stderr and still exits 0.
 - `--comment <N>` prints only comment `#N` in full, with its report. A list with ranges (`3,5-7`) prints those comments in number order, each once, with a blank line between them; a range spans at most 1000 numbers. `--last <N>` prints the newest `N` comments in full, all when there are fewer; 0 is an error, and deleted comments don't count.
 - A comment number given on its own (`9`, or the 9 in `1-3,9`) that is 0, past the last comment or a deleted comment is an error (exit 1) that names the range; the other listed comments are still printed.
