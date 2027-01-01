@@ -5,13 +5,14 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2027-01-01T00:19:54.018348+00:00
-modified: 2027-01-01T01:50:52.371317+00:00
+modified: 2027-01-01T01:56:07.710227+00:00
 effort: 2.22pt
 relationships:
   depends_on:
   - DEV-2516
   related:
   - DEV-2516
+  - DEV-2521
 comments:
 - date: 2027-01-01T01:47:33.952372+00:00
   author: claude
@@ -64,6 +65,12 @@ comments:
       reason: reserved for merge
     next: Merge through the normal checks. Not live yet.
   job: job-20270101T014747.700Z-86
+- date: 2027-01-01T01:56:07.119283+00:00
+  author: claude
+  text: |-
+    Overlap note from DEV-2521, also on job limits
+
+    - It changes `check_new`, `check_sprints`, `field_value` and adds `guards_field` in `crates/lotar-core/src/utils/job_identity.rs`, and adds tests at the end of `dev2516_job_identity_test.rs`. How limits are loaded (`crates/lotar-agent/src/services/job_identity.rs`) is untouched.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae940504c66a5b6a977023abb2d07fb3c72327cc015b69d501e7d5550827f86a7
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4bfe5e39d19159cc8ac1dd9893a3b2a1abd487d86430aac81455a7e11c5caf09
@@ -162,4 +169,9 @@ history:
   - field: tags
     old: agent-jobs, security, spare, critical-change, review-passed
     new: agent-jobs, security, spare, critical-change
+- at: 2027-01-01T01:56:07.710227+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2521"]}'
 fix_provider: claude

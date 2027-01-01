@@ -92,6 +92,21 @@ fn secret() -> std::io::Result<String> {
     Ok(bytes.iter().map(|byte| format!("{byte:02x}")).collect())
 }
 
+/// A job's secret: the random part, then its ticket in hex. Once the job is
+/// over its record is gone, and this tells whose limits refuse it (DEV-2520).
+fn job_secret(ticket: &str) -> std::io::Result<String> {
+    let ticket: String = ticket.bytes().map(|byte| format!("{byte:02x}")).collect();
+    Ok(secret()? + &ticket)
+}
+
+/// The ticket [`job_secret`] put into `secret`; unproven, so only for what
+/// an ended job may not do. Empty for a secret without one.
+fn ticket_in(secret: &str) -> String {
+    let hex = secret.as_bytes().get(64..).unwrap_or_default();
+    let bytes: Option<Vec<u8>> = hex.chunks(2).map(|pair| u8::from_str_radix(std::str::from_utf8(pair).ok()?, 16).ok()).collect();
+    bytes.and_then(|bytes| String::from_utf8(bytes).ok()).unwrap_or_default()
+}
+
 /// Write a file only this user can read, whole or not at all.
 fn write_private(path: &Path, text: &[u8]) -> std::io::Result<()> {
     let part = path.with_extension(format!("{}.part", std::process::id()));
@@ -133,7 +148,7 @@ pub fn issue(start: &Start<'_>) -> std::io::Result<PathBuf> {
         agent: start.agent.map(str::trim).filter(|name| !name.is_empty()).map(str::to_string),
         profile: start.profile.map(str::to_string),
     };
-    let secret = secret()?;
+    let secret = job_secret(start.ticket)?;
     let own = Record { who: who.clone(), hash: blake3::hash(secret.as_bytes()).to_hex().to_string(), file: file.clone() };
     write_private(&record, &serde_json::to_vec(&own)?)?;
     let url = crate::services::instance::served_url(start.tasks_dir);
@@ -172,14 +187,9 @@ fn caller(who: Job, verified: bool) -> JobCaller {
     JobCaller { job: who.job, ticket: who.ticket, tasks_dir: who.tasks_dir, agent, verified, ended: false, limits }
 }
 
-fn over(tasks_dir: &Path, job: Option<String>) -> JobCaller {
-    JobCaller {
-        job: job.unwrap_or_default(),
-        tasks_dir: tasks_dir.to_path_buf(),
-        ended: true,
-        limits: limits(tasks_dir, &job_var("LOTAR_TICKET_ID").unwrap_or_default(), None),
-        ..JobCaller::default()
-    }
+/// An ended job; the limits of `ticket`'s project refuse its writes.
+fn over(tasks_dir: &Path, job: Option<String>, ticket: &str) -> JobCaller {
+    JobCaller { job: job.unwrap_or_default(), tasks_dir: tasks_dir.to_path_buf(), ended: true, limits: limits(tasks_dir, ticket, None), ..JobCaller::default() }
 }
 
 /// The job a token names; one that is over, or a wrong secret, names an ended job.
@@ -187,11 +197,11 @@ pub fn verify(token: &str, tasks_dir: &Path) -> JobCaller {
     // A job's id has dots of its own.
     let (job, secret) = token.trim().rsplit_once('.').unwrap_or((token.trim(), ""));
     // Before the id names a file or is shown.
-    let Some(path) = record_path(job) else { return over(tasks_dir, None) };
+    let Some(path) = record_path(job) else { return over(tasks_dir, None, &ticket_in(secret)) };
     match read::<Record>(&path) {
         // blake3's own comparison takes the same time for every hash.
         Ok(record) if blake3::Hash::from_hex(&record.hash).is_ok_and(|hash| hash == blake3::hash(secret.as_bytes())) => caller(record.who, true),
-        _ => over(tasks_dir, Some(job.to_string())),
+        _ => over(tasks_dir, Some(job.to_string()), &ticket_in(secret)),
     }
 }
 
@@ -243,7 +253,7 @@ pub fn from_process(tasks_dir: &Path) -> Option<JobCaller> {
         // The job ended and took its file along.
         Err(err) if err.kind() == ErrorKind::NotFound => {
             let own = job_var("LOTAR_TASKS_DIR").is_none_or(|dir| canonical(Path::new(&dir)) == canonical(tasks_dir));
-            return own.then(|| over(tasks_dir, job_var("LOTAR_AGENT_JOB_ID")));
+            return own.then(|| over(tasks_dir, job_var("LOTAR_AGENT_JOB_ID"), &job_var("LOTAR_TICKET_ID").unwrap_or_default()));
         }
         Err(_) => return None,
     };

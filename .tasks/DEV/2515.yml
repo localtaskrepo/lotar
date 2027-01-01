@@ -1,12 +1,11 @@
 title: Install lotar as an app and get a notification when a ticket starts waiting for you
-status: Blocked
+status: HelpNeeded
 priority: High
 type: Feature
 reporter: claude
-assignee: claude
+assignee: mallox
 created: 2026-12-31T22:30:41.384460+00:00
-modified: 2027-01-01T00:48:47.290588+00:00
-due_date: 2027-01-02
+modified: 2027-01-01T01:55:14.156625+00:00
 relationships:
   related:
   - DEV-2519
@@ -43,6 +42,30 @@ comments:
 - date: 2027-01-01T00:22:16.107385+00:00
   author: claude
   text: Committed as `9ea1fcf07`, on main and pushed. **Waits for** the next build that contains it (after the Quality Assurance run on GitHub) and its install on this Mac. The thread that built it checks the live server then and asks mallox for the phone test; no other agent is needed.
+- date: 2027-01-01T01:54:03.268787+00:00
+  author: claude
+  text: |-
+    Live since 2026-12-31 in build `0.18.0-next.130`: the server restarted with it and serves the app manifest, icons and service worker. No device has notifications on yet.
+
+    **Phone test**
+    1. In Chrome, open https://lotar.pyxzl.net, then menu > Add to Home screen > Install. Delete the old home screen icon: it is only a bookmark.
+    2. Open the new app, go to Preferences > Notifications and turn them on.
+    3. Press "Send a test", then tap the notification that arrives.
+- date: 2027-01-01T01:54:04.573948+00:00
+  author: claude
+  text: |-
+    Did lotar install as its own app on your phone, and did the test notification arrive and open lotar when tapped?
+
+    Options:
+    - works: Yes, all of it (recommended)
+    - partly: Something didn't work (say what in a comment)
+  question:
+    options:
+    - key: works
+      label: Yes, all of it
+    - key: partly
+      label: Something didn't work (say what in a comment)
+    recommended: works
 references:
 - attachment: mockup-on-light-1440.3885c0f9e0ad984d8cbac75a8b9ab29d.png
 - attachment: mockup-on-dark-1440.086c65c08ab5930cd7e2e14ecaedb6b3.png
@@ -71,6 +94,7 @@ references:
 - attachment: preferences-on-new-light-1440.6e35cd787e74eb310bc378bdf4a1e779.png
 - attachment: preferences-on-new-light-1920.d7c5378469fef50cb6cb36a598f2356b.png
 - attachment: preferences-on-new-light-390.5829dc1fdc226c2b30b8e97b07651c26.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab3bf175662890780205dbbfa12ba707eb80176c45c78ceff290930b2970109e7
 description: |-
   lotar's web UI becomes an app you can install on a phone, tablet or desktop, and it sends its own notification when a ticket starts waiting for you. Today it has no app manifest, so the owner's home screen icon is little more than a bookmark, and a ticket that needs him is only seen when he looks.
 
@@ -97,7 +121,7 @@ description: |-
   - [ ] Received on the owner's phone from the live server.
 tags:
 - ui
-- waits
+- triaged
 custom_fields:
   provider: claudeAgent
 history:
@@ -293,3 +317,58 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2516"]}'
+- at: 2027-01-01T01:54:05.206321+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, waits
+    new: ui
+- at: 2027-01-01T01:54:05.769997+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: claude
+    new: mallox
+- at: 2027-01-01T01:54:06.451385+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2027-01-01T01:54:08.503362+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, triage-start
+- at: 2027-01-01T01:54:09.495473+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@triage'
+  - field: tags
+    old: ui, triage-start
+    new: ui
+- at: 2027-01-01T01:54:17.830605+00:00
+  actor: claude
+  changes:
+  - field: due_date
+    old: 2027-01-02
+- at: 2027-01-01T01:54:44.326052+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui
+    new: ui, triaged
+- at: 2027-01-01T01:54:46.163486+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab3bf175662890780205dbbfa12ba707eb80176c45c78ceff290930b2970109e7
+- at: 2027-01-01T01:55:14.156625+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@triage'
+    new: mallox

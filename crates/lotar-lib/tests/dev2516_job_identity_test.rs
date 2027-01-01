@@ -350,6 +350,27 @@ fn an_ended_job_reads_but_writes_nothing() {
     }
 }
 
+/// DEV-2520: the server isn't in the job, so the token alone tells it whose limits hold.
+#[test]
+fn an_ended_job_is_refused_over_rest_by_its_own_projects_limits() {
+    for limited in ["TEST", "OTHER"] {
+        let ws = workspace("");
+        let folder = ws.fixtures.tasks_root.join(limited);
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(folder.join("config.yml"), format!("agent:\n  job_limits: {LIMITS}\n")).unwrap();
+        let job = job(&ws, Place::Local, "fix");
+        let token = job.token();
+        job_identity::revoke("job-1");
+        let (status, answer) = rest(&[("x-lotar-job-identity", &token)], "/api/tasks/update", &json!({"id": "TEST-2", "title": "late"}));
+        if limited == "TEST" {
+            assert!(status >= 400 && answer.contains("job-1 is over"), "{status} {answer}");
+            assert!(!text_has(&ws, "late"));
+        } else {
+            assert!(status < 300, "another project's limits aren't the job's: {status} {answer}");
+        }
+    }
+}
+
 fn text_has(ws: &Workspace, part: &str) -> bool {
     all_tickets(ws).iter().any(|ticket| ticket.contains(part))
 }

@@ -88,6 +88,17 @@ fn a_wrong_secret_names_nobody() {
 }
 
 #[test]
+fn a_secret_tells_its_ticket() {
+    for ticket in ["TP-1", "ÄÖ-12"] {
+        assert_eq!(ticket_in(&job_secret(ticket).unwrap()), ticket);
+    }
+    let random = secret().unwrap();
+    for none in ["", "00", &random, &format!("{random}zz"), &format!("{random}ff"), &format!("{random}é")] {
+        assert_eq!(ticket_in(none), "", "{none}");
+    }
+}
+
+#[test]
 fn a_job_taken_over_gets_a_new_secret() {
     let ws = workspace("{ enabled: true }");
     let id = "job-20261231T234830.856Z-1";

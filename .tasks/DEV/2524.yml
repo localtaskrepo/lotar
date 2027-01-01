@@ -1,0 +1,36 @@
+title: Respect guarded status and assignee fields when a job defers changes to another ticket
+status: Todo
+priority: Low
+type: Bug
+reporter: codex
+created: 2027-01-01T02:05:24.068426+00:00
+modified: 2027-01-01T02:05:34.999797+00:00
+effort: 2.22pt
+relationships:
+  depends_on:
+  - DEV-2522
+  related:
+  - DEV-2522
+description: |-
+  Found by reading DEV-2522. This separate case predates that fix. It needs a profile allowed to edit other tickets but restricted by field. Not reproduced in a running instance.
+
+  - With `agent.job_limits.fields: [assignee, status]` and `allow: { triage: [tickets] }`, an ordinary change must pass `check_fields` in `crates/lotar-core/src/utils/job_identity.rs:258`.
+  - When another job holds the ticket, `check_status_and_assignee` at line 288 accepts the profile without checking guarded fields. `crates/lotar-tasks/src/services/task_service.rs:1688` removes the fields before the ordinary write check. LoTaR saves them later without the original limits.
+
+  ## Done when
+  - [ ] Extend the fixture in `dev2516_job_identity_test.rs` to compare direct and held writes with only `tickets` allowed. Guarded changes including a clear must be refused without disturbing a pending handover.
+  - [ ] Check the same writes with both `tickets` and `fields` allowed still work.
+tags:
+- agent-jobs
+- security
+history:
+- at: 2027-01-01T02:05:30.210608+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2027-01-01T02:05:34.999797+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-2522"]}'

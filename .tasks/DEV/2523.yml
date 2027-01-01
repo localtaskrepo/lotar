@@ -1,17 +1,17 @@
 title: 'An upgrade of lotar throws away a running merge check: let it finish, or start the upgrade exit after it'
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2027-01-01T00:38:27.408325+00:00
-modified: 2027-01-01T01:32:27.061300+00:00
+modified: 2027-01-01T01:58:15.391606+00:00
 relationships:
   related:
   - DEV-1178
   - DEV-2224
   - DEV-2517
   - DEV-2518
+  - DEV-1523
 comments:
 - date: 2027-01-01T01:23:33.532643+00:00
   author: claude
@@ -69,9 +69,25 @@ comments:
       reason: the merge's checks do that
     next: Merge
   job: job-20270101T012408.607Z-74
+- date: 2027-01-01T01:53:54.789717+00:00
+  author: automation
+  text: |
+    Nothing to merge: `agent/DEV-2523` is in `main` already.
+- date: 2027-01-01T01:57:48.932162+00:00
+  author: automation
+  text: DEV-2523 is on main (`@localtaskrepo/lotar` at `8e0438818`, `step lotar` at `8e0438818`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 8e043881843e058022d883e5151689b5736859da
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6dea54d39f6fb5f19ce25355c4e4532819c3b5be17cc52e54092799f4f4f008b
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae1a4e6d72377868ae1c1d3d0619c6504622a37dce2fc666a7808e05d2a635452
+releases:
+- 34
 description: |-
   **Found** (standards STD-1801): when `lotar serve --exit-on-upgrade` restarts, the next process ends the merge check that is running (`Ended the job's merge step (pid N) that the exited lotar process left running`) and runs the merge again from the start, first in the queue (DEV-1178, `docs/help/agent.md` "Jobs whose process died"). That works as documented, but the check's time is lost.
 
@@ -101,6 +117,7 @@ tags:
 - spare
 custom_fields:
   finding: merge-check:lost-on-upgrade
+  provider: claudeAgent
 history:
 - at: 2027-01-01T00:38:28.555850+00:00
   actor: claude
@@ -170,5 +187,61 @@ history:
     new: '@merge'
   - field: tags
     old: health, spare, review-passed
+    new: health, spare
+- at: 2027-01-01T01:53:23.131774+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, job-paused
+- at: 2027-01-01T01:53:57.794661+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare, job-paused
+    new: health, spare
+- at: 2027-01-01T01:53:58.206469+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, live-pending
+- at: 2027-01-01T01:57:47.264859+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2027-01-01T01:57:48.006626+00:00
+  actor: automation
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2027-01-01T01:57:50.485197+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2027-01-01T01:58:07.102768+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-pending
+    new: health, spare, live-closing
+- at: 2027-01-01T01:58:09.527269+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2027-01-01T01:58:14.951719+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2027-01-01T01:58:15.391606+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-closing
     new: health, spare
 fix_provider: claude
