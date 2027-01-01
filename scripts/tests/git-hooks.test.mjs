@@ -4,12 +4,12 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import {
-    chmodSync,
     copyFileSync,
     mkdirSync,
     mkdtempSync,
     readdirSync,
     readFileSync,
+    renameSync,
     rmSync,
     symlinkSync,
     writeFileSync,
@@ -262,35 +262,52 @@ test('pre-push runs the frontend checks when frontend files changed', (t) => {
     assert.doesNotMatch(result.stdout, /Rust/);
 });
 
-test('pre-push keeps its files in TMPDIR and builds there when target is read-only', (t) => {
+test('pre-push checks Rust from TMPDIR when the checkout is read-only', (t) => {
     const dir = fixtureRepo();
     const home = mkdtempSync(path.join(tmpdir(), 'lotar-hooks-home-'));
-    const target = path.join(dir, 'target');
+    const tmp = mkdtempSync(path.join(tmpdir(), 'lotar-hooks-tmp-'));
     t.after(() => {
-        for (const made of [dir, home]) rmSync(made, { recursive: true, force: true });
+        for (const made of [dir, home, tmp]) rmSync(made, { recursive: true, force: true });
     });
-    const bin = path.join(home, '.cargo/bin');
-    const tmp = path.join(home, 'tmp');
-    for (const made of [bin, tmp, target]) mkdirSync(made, { recursive: true });
-    // Stands in for cargo: says where it would build.
-    const seen = path.join(home, 'seen');
-    writeFileSync(path.join(bin, 'cargo'), `#!/bin/sh\necho "$1 \${CARGO_TARGET_DIR:-target}" >>'${seen}'\n`, {
-        mode: 0o755,
-    });
-    const sha = git(dir, 'rev-parse', 'HEAD').trim();
-    writeFileSync(path.join(dir, 'src/lib.rs'), 'pub fn value() -> u8 {\n    2\n}\n');
-    git(dir, 'commit', '-q', '-am', 'rust');
-    const push = `refs/heads/main ${git(dir, 'rev-parse', 'HEAD').trim()} refs/heads/main ${sha}\n`;
-    const env = { HOME: home, TMPDIR: tmp, CARGO_TARGET_DIR: '' };
-    const clippyTarget = () => {
-        rmSync(seen, { force: true });
-        const result = runHook(dir, 'pre-push', push, env);
-        assert.equal(result.status, 0, result.stdout + result.stderr);
-        return /^clippy (.*)$/m.exec(readFileSync(seen, 'utf8'))?.[1];
+    const repo = path.join(home, 'repo');
+    writeFileSync(
+        path.join(dir, 'Cargo.toml'),
+        '[package]\nname = "fixture"\nversion = "0.0.0"\nedition = "2024"\n\n[workspace]\n',
+    );
+    writeFileSync(path.join(dir, 'Cargo.lock'), 'version = 4\n\n[[package]]\nname = "fixture"\nversion = "0.0.0"\n');
+    mkdirSync(path.join(dir, 'crates/a/tests'), { recursive: true });
+    writeFileSync(path.join(dir, 'crates/a/tests/a.rs'), 'fn a() {}\n');
+    git(dir, 'add', '-A');
+    git(dir, 'commit', '-q', '-m', 'rust');
+    renameSync(dir, repo);
+    const base = git(repo, 'rev-parse', 'HEAD~1').trim();
+    const push = `refs/heads/main ${git(repo, 'rev-parse', 'HEAD').trim()} refs/heads/main ${base}\n`;
+    const prePush = () => {
+        const env = { ...gitEnv(), TMPDIR: tmp };
+        delete env.CARGO_TARGET_DIR;
+        const hook = path.join(ROOT, '.githooks/pre-push');
+        const result = spawnSync('bash', [hook], { cwd: repo, input: push, encoding: 'utf8', env });
+        return { status: result.status, output: result.stdout + result.stderr };
     };
+    const target = path.join(repo, 'target');
 
-    assert.equal(clippyTarget(), 'target');
-    chmodSync(target, 0o555);
-    assert.ok(clippyTarget()?.startsWith(`${tmp}/`), readFileSync(seen, 'utf8'));
+    const writable = prePush();
+    assert.equal(writable.status, 0, writable.output);
+    assert.ok(readdirSync(target).includes('debug'), 'builds in target when it can');
+
+    // As in lotar's check_sandbox: no writes to target, no reads of the home folder's Cargo config.
+    rmSync(target, { recursive: true });
+    mkdirSync(target, { mode: 0o555 });
+    mkdirSync(path.join(home, '.cargo'));
+    writeFileSync(path.join(home, '.cargo/config.toml'), '', { mode: 0o000 });
+    const readOnly = prePush();
+    assert.equal(readOnly.status, 0, readOnly.output);
+    assert.match(readOnly.output, /✓ Rust/);
+    assert.deepEqual(readdirSync(target), []);
+
+    writeFileSync(path.join(repo, 'src/lib.rs'), 'pub fn value() -> bool {\n    return true;\n}\n');
+    const finding = prePush();
+    assert.equal(finding.status, 1, finding.output);
+    assert.match(finding.output, /src\/lib\.rs:2:5: error: unneeded `return`/);
     assert.deepEqual(readdirSync(tmp), []);
 });

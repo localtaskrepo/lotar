@@ -31,7 +31,7 @@ working-tree copy; the hook says so when a file is only partially staged.
 - Nothing else changed (docs, tasks): no checks
 - Only `merge/<ID>` branches pushed (lotar's merge, for CI): no checks; CI runs them and gates the merge
 
-In a sandbox where the checkout is read-only, clippy builds from scratch in `TMPDIR` (a minute or more).
+In a sandbox where the checkout is read-only, Cargo runs from `TMPDIR` and clippy builds there from scratch (a minute or more).
 
 The pre-push checks read the working tree, so commit or stash unrelated
 edits first if they would fail on their own.

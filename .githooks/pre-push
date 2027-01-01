@@ -65,15 +65,25 @@ log_dir="$(mktemp -d "${TMPDIR:-/tmp}/lotar-pre-push.XXXXXX")"
 trap 'rm -rf "$log_dir"' EXIT
 
 # A sandbox may make the checkout read-only (lotar's check_sandbox when it
-# pushes from the main checkout): then clippy builds from scratch in the temp folder.
+# pushes from the main checkout): then clippy builds from scratch in the temp
+# folder. Cargo runs there too: it reads .cargo/config.toml in every folder above
+# the one it starts in, and the one in the home folder is refused.
+cargo_dir="$repo_root"
 target_dir="${CARGO_TARGET_DIR:-target}"
 if ! mkdir -p "$target_dir" 2>/dev/null || [ ! -w "$target_dir" ]; then
+  cargo_dir="$log_dir"
   export CARGO_TARGET_DIR="$log_dir/target"
+  # rustup finds rust-toolchain.toml only from inside the checkout.
+  if toolchain="$(rustup show active-toolchain 2>/dev/null)"; then
+    export RUSTUP_TOOLCHAIN="${toolchain%% *}"
+  fi
 fi
 
 run_rust() {
+  cd "$cargo_dir" || return 1
   # The files in tests/ by name: cargo fmt doesn't see generated module lists (DEV-1661).
-  cargo fmt --all --check -- crates/*/tests/*.rs && cargo clippy --lib --bins --all-features --quiet --message-format=short -- -D warnings
+  cargo fmt --manifest-path "$repo_root/Cargo.toml" --all --check -- "$repo_root"/crates/*/tests/*.rs &&
+    cargo clippy --manifest-path "$repo_root/Cargo.toml" --lib --bins --all-features --quiet --message-format=short -- -D warnings
 }
 
 run_web() {
