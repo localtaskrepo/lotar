@@ -948,6 +948,43 @@ pub fn overlay_global_into_resolved_with(resolved: &mut ResolvedConfig, layer: G
     merge_global_layer!(resolved <- layer, keys, defaults);
 }
 
+/// What the config files alone say: defaults -> global -> home, in a served
+/// folder defaults -> home -> instance -> global, and the project's over them.
+fn resolve_file_layers(tasks_dir: &Path, project_config: ProjectConfig) -> ResolvedConfig {
+    let mut resolved = ResolvedConfig::from_global(file_layers(tasks_dir));
+    apply_project_config_overrides(&mut resolved, project_config);
+    resolved
+}
+
+/// Takes the defaults of a new ticket that the caller's job may not choose
+/// from the config files, without its variables and `--config` (DEV-2521).
+/// The allowed values come along: the first is the default where none is set.
+pub fn pin_guarded_defaults(config: &mut ResolvedConfig, tasks_dir: &Path, project: &str) -> Result<(), ConfigError> {
+    use crate::utils::job_identity::pins_default;
+    if !["status", "priority", "type", "assignee", "tags"].into_iter().any(pins_default) {
+        return Ok(());
+    }
+    let files = resolve_file_layers(tasks_dir, crate::config::persistence::load_project_config_from_dir(project, tasks_dir)?);
+    if pins_default("status") {
+        config.default_status = files.default_status;
+        config.issue_states = files.issue_states;
+    }
+    if pins_default("priority") {
+        config.default_priority = files.default_priority;
+        config.issue_priorities = files.issue_priorities;
+    }
+    if pins_default("type") {
+        config.issue_types = files.issue_types;
+    }
+    if pins_default("assignee") {
+        config.default_assignee = files.default_assignee;
+    }
+    if pins_default("tags") {
+        config.default_tags = files.default_tags;
+    }
+    Ok(())
+}
+
 /// What a project with `project_config`, saved or not yet, resolves to in
 /// `tasks_dir`. Neither validated nor cached.
 pub fn resolve_project_layers(tasks_dir: &Path, project_config: ProjectConfig) -> ResolvedConfig {
@@ -956,12 +993,8 @@ pub fn resolve_project_layers(tasks_dir: &Path, project_config: ProjectConfig) -
     // the current process (an agent job, CI), so it outranks the shared
     // project file (DEV-404).
 
-    // 1) The config files: defaults -> global -> home, in a served folder
-    // defaults -> home -> instance -> global
-    let mut resolved = ResolvedConfig::from_global(file_layers(tasks_dir));
-
-    // 2) Apply project-specific config over home/global
-    apply_project_config_overrides(&mut resolved, project_config);
+    // 1) and 2) The config files
+    let mut resolved = resolve_file_layers(tasks_dir, project_config);
 
     // 3) Overlay environment variables (higher than project/home/global)
     let env_snapshot = crate::config::env_overrides::capture_env_override_snapshot_in(tasks_dir);

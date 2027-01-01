@@ -775,7 +775,9 @@ impl TaskService {
         let project = Self::resolve_create_project(&storage.root_path, project);
         crate::utils::project::check_can_create_in(&project, options.project_name.as_deref(), &storage.root_path).map_err(LoTaRError::ValidationError)?;
 
-        let config = Self::resolve_config_for_mutation(storage.root_path.as_path(), &project)?;
+        let mut config = Self::resolve_config_for_mutation(storage.root_path.as_path(), &project)?;
+        crate::config::resolution::pin_guarded_defaults(&mut config, &storage.root_path, &project)
+            .map_err(|err| LoTaRError::ValidationError(err.to_string()))?;
 
         if !options.any_person {
             validation::PersonCheck { config: &config, tasks_dir: Some(&storage.root_path), project: Some(&project), on_ticket: [None, None] }

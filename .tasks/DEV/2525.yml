@@ -1,0 +1,47 @@
+title: Pre-push hook passes in the sandbox for hooks and checks, or is named as a host hook
+status: Blocked
+priority: High
+type: Chore
+reporter: claude
+assignee: '@fix'
+created: 2027-01-01T02:31:41.238664+00:00
+modified: 2027-01-01T02:31:44.737711+00:00
+effort: 1.69pt
+relationships:
+  depends_on:
+  - standards:STD-1806
+  related:
+  - DEV-2517
+description: |-
+  From STD-1806: lotar will run this repo's hooks in a macOS sandbox (`check_sandbox`, DEV-2517). Tried there: pre-commit passes. Not tried, read in the code: `.githooks/pre-push:63` uses bare `mktemp -d`, which ignores `TMPDIR` and is refused, and its clippy builds into `target` of the main checkout, which is read-only there when lotar pushes.
+
+  How to try: in a worktree of this repo `node ~/Development/standards/scripts/job-sandbox.ts /bin/sh -c "<check>"`. What it refuses and the ways out: `~/Development/standards/configs/claude-sandbox/README.md`, "Hooks and checks".
+
+  Done when:
+  - [ ] pre-push passes through job-sandbox.ts from the main checkout with a Rust change, or is in `outside` of a `sandboxed` profile in `.tasks/config.yml` with the reason (example: standards `.tasks/STD/config.yml`)
+tags:
+- health
+custom_fields:
+  finding: check-sandbox:lotar
+history:
+- at: 2027-01-01T02:31:42.720743+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2517"]}'
+- at: 2027-01-01T02:31:43.796245+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2027-01-01T02:31:44.562297+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 1.69pt
+- at: 2027-01-01T02:31:44.737711+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: Blocked

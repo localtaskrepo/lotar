@@ -1,16 +1,74 @@
 title: Respect guarded status and assignee fields when a job defers changes to another ticket
-status: Todo
+status: Merging
 priority: Low
 type: Bug
 reporter: codex
+assignee: '@merge'
 created: 2027-01-01T02:05:24.068426+00:00
-modified: 2027-01-01T02:05:34.999797+00:00
+modified: 2027-01-01T02:45:47.164633+00:00
 effort: 2.22pt
 relationships:
   depends_on:
   - DEV-2522
   related:
   - DEV-2522
+comments:
+- date: 2027-01-01T02:42:38.866428+00:00
+  author: claude
+  text: |-
+    Confirmed and fixed: a job could change a guarded `status` or `assignee` of a ticket that another job holds, if its profile may edit other tickets. It is now refused at once, as without a holder.
+
+    - **Reproduced first:** with only `tickets` allowed, the new test's direct writes were refused, but the held one answered "sam will be assigned when job job-2 ends".
+    - **Fix:** `check_status_and_assignee` in `crates/lotar-core/src/utils/job_identity.rs` now gets the names of the held fields from `task_service.rs` and refuses the guarded ones. This also covers a job's own ticket while another job holds it.
+    - **Current values count too:** on a held ticket, setting a guarded field to the value it already has is refused, because it would drop a pending handover (same rule as DEV-2522).
+    - **Tests:** `dev2516_job_identity_test.rs` compares direct and held writes over CLI and REST: assign, clear and status. A pending handover stays as it was. With `tickets` and `fields` allowed, the writes still work. A unit test covers a config that guards only one of the two fields.
+    - **Same without my change (5 failures):** 2 in `agent_queue_service::tests`, 3 in `dev503_harness_jobs_test`. The merge runs them outside the sandbox.
+    - **Overlap with main:** none. No commit hash: the sandbox can't sign, so lotar commits the staged work when this job ends.
+  report:
+    checks:
+    - command: cargo nextest job_identity and dev2516 tests
+      result: passed
+    - command: npm run lint
+      result: failed
+      reason: only the zizmor step, the sandbox refuses uv's cache; no workflow files changed. All steps before it, actionlint and lint:gates passed
+    - command: cargo nextest held|lease|deferr tests
+      result: failed
+      reason: 5 agent-queue and agent-job tests fail the same without this change in the sandbox
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches the change
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review (permissions change, tagged critical-change)
+- date: 2027-01-01T02:45:39.869907+00:00
+  author: codex
+  text: |-
+    Review: passed
+
+    - Reviewed `1140a1e3e` against `030f56eec`, recent file history, DEV-2522 and `docs/help/agent.md`. No findings or follow-ups.
+    - Confirmed the pre-fix failure in the fix log. The restricted job queued an assignment. Now `task_service.rs:1685` checks the requested fields through `job_identity.rs:303` before recording any handover.
+    - `dev2516_job_identity_test.rs` covers direct and held CLI and REST refusals, including clears and current values that would cancel a handover. With both permissions, writes still work.
+    - All 184 focused tests passed, including the five previously failing. Lint passed. No UI changes.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+      reason: including zizmor
+    - command: npm run test:changed
+      result: passed
+      reason: no matching UI or smoke specs
+    - command: cargo nextest run --no-fail-fast --cargo-profile dev -E 'test(/job_identity|dev2516|held|lease|deferr/)'
+      result: passed
+      reason: 184 of 184
+    - command: full suites
+      result: not_run
+      reason: merge only
+    next: Merge through automation
+  job: job-20270101T024255.818Z-17
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abf61b48712b09580cfa9709e4e2c7497df219c58b5a67c9fe3e46286d80bfcf2
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A10db1b89271f16dc6535627b17fa7385e67080dc07f966276df8c4d7594277d3
 description: |-
   Found by reading DEV-2522. This separate case predates that fix. It needs a profile allowed to edit other tickets but restricted by field. Not reproduced in a running instance.
 
@@ -18,11 +76,13 @@ description: |-
   - When another job holds the ticket, `check_status_and_assignee` at line 288 accepts the profile without checking guarded fields. `crates/lotar-tasks/src/services/task_service.rs:1688` removes the fields before the ordinary write check. LoTaR saves them later without the original limits.
 
   ## Done when
-  - [ ] Extend the fixture in `dev2516_job_identity_test.rs` to compare direct and held writes with only `tickets` allowed. Guarded changes including a clear must be refused without disturbing a pending handover.
-  - [ ] Check the same writes with both `tickets` and `fields` allowed still work.
+  - [x] Extend the fixture in `dev2516_job_identity_test.rs` to compare direct and held writes with only `tickets` allowed. Guarded changes including a clear must be refused without disturbing a pending handover.
+  - [x] Check the same writes with both `tickets` and `fields` allowed still work.
 tags:
 - agent-jobs
 - security
+- spare
+- critical-change
 history:
 - at: 2027-01-01T02:05:30.210608+00:00
   actor: claude
@@ -34,3 +94,72 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-2522"]}'
+- at: 2027-01-01T02:35:29.427344+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent-jobs, security
+    new: agent-jobs, security, spare
+- at: 2027-01-01T02:35:29.875954+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2027-01-01T02:36:02.247786+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2027-01-01T02:36:04.412835+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abf61b48712b09580cfa9709e4e2c7497df219c58b5a67c9fe3e46286d80bfcf2
+- at: 2027-01-01T02:42:38.585452+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +2 -2 lines
+  - field: tags
+    old: agent-jobs, security, spare
+    new: agent-jobs, security, spare, critical-change
+- at: 2027-01-01T02:42:54.409927+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2027-01-01T02:42:54.743708+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@review-critical'
+- at: 2027-01-01T02:43:02.775738+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A10db1b89271f16dc6535627b17fa7385e67080dc07f966276df8c4d7594277d3
+- at: 2027-01-01T02:45:46.793591+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agent-jobs, security, spare, critical-change
+    new: agent-jobs, security, spare, critical-change, review-passed
+- at: 2027-01-01T02:45:47.164633+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-critical'
+    new: '@merge'
+  - field: tags
+    old: agent-jobs, security, spare, critical-change, review-passed
+    new: agent-jobs, security, spare, critical-change
+fix_provider: claude

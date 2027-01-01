@@ -65,6 +65,9 @@ pub struct JobCaller {
     pub verified: bool,
     /// The job is over: its identity names nobody any more.
     pub ended: bool,
+    /// The job's own process writes, so its variables and `--config` are the
+    /// job's choice; a request's job writes with the server's.
+    pub own_process: bool,
     /// `None` when the project sets no limits.
     pub limits: Option<JobLimits>,
 }
@@ -335,6 +338,20 @@ pub fn guards_field(field: &str) -> bool {
     job().and_then(|job| job.limits.as_ref().map(|limits| limits.guards_field(field))).unwrap_or(false)
 }
 
+/// Whether the default of `field` comes from the config files alone: the
+/// caller's job may not choose the value, and would with its own variables.
+pub fn pins_default(field: &str) -> bool {
+    let Some(job) = job().filter(|job| job.own_process) else { return false };
+    job.limits.as_ref().is_some_and(|limits| {
+        limits.guards_field(field)
+            || match field {
+                "tags" => !limits.tags.is_empty() && !limits.allows(JobPermission::Tags),
+                "assignee" => !limits.allows(JobPermission::Agents),
+                _ => false,
+            }
+    })
+}
+
 /// Whether the caller may file this ticket.
 pub fn check_new(requested: &Requested<'_>) -> Result<(), String> {
     let Some(job) = limited()? else { return Ok(()) };
@@ -375,6 +392,7 @@ mod tests {
             agent: "bot".into(),
             verified: true,
             ended: false,
+            own_process: false,
             limits: Some(JobLimits { tags: vec!["ready".into()], fields: vec!["engine".into()], allow: allow.iter().copied().collect() }),
         }
     }
@@ -503,5 +521,17 @@ mod tests {
         let _job = act_as_job(JobCaller { limits: None, ..job(&[]) });
         assert_eq!(change("TP-2", |task| task.assignee = Some("@fix".into())), Ok(()));
         assert_eq!(agent_name().as_deref(), Some("bot"));
+    }
+
+    /// A request's job writes with the variables of the server, which are not its choice.
+    #[test]
+    fn only_the_jobs_own_process_has_its_defaults_pinned() {
+        let pinned = |own_process, allow: &[JobPermission]| {
+            let _job = act_as_job(JobCaller { own_process, ..job(allow) });
+            ["engine", "tags", "assignee", "priority"].map(pins_default)
+        };
+        assert_eq!(pinned(true, &[]), [true, true, true, false]);
+        assert_eq!(pinned(true, &[JobPermission::Tags, JobPermission::Agents, JobPermission::Fields]), [false; 4]);
+        assert_eq!(pinned(false, &[]), [false; 4]);
     }
 }

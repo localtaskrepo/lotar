@@ -108,7 +108,12 @@ impl Job<'_> {
 
     /// The answers of the job's own MCP server to calls of `tools`.
     fn mcp(&self, tools: &[(&str, Value)]) -> Vec<Result<String, String>> {
-        let mut child = self.lotar().arg("mcp").stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().unwrap();
+        self.mcp_with(&[], tools)
+    }
+
+    /// [`Self::mcp`] of a server with these variables.
+    fn mcp_with(&self, vars: &[(&str, &str)], tools: &[(&str, Value)]) -> Vec<Result<String, String>> {
+        let mut child = self.lotar().envs(vars.iter().copied()).arg("mcp").stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().unwrap();
         let mut stdin = child.stdin.take().unwrap();
         let mut lines = BufReader::new(child.stdout.take().unwrap()).lines();
         let mut ask = |id: usize, method: &str, params: Value| {
@@ -765,17 +770,85 @@ fn a_new_ticket_sets_no_guarded_built_in_field_over_mcp_and_rest() {
     assert!(job.mcp(&[("task_create", plain)])[0].is_ok());
 }
 
+/// Adds `lines` to the config, right after its default project.
+fn add_config(ws: &Workspace, lines: &str) {
+    let path = ws.fixtures.tasks_root.join("config.yml");
+    let config = std::fs::read_to_string(&path).unwrap().replace("  project: TEST\n", &format!("  project: TEST\n{lines}"));
+    std::fs::write(&path, config).unwrap();
+}
+
+/// The defaults of a guarded field are the config files', not those the job's
+/// own variables or `--config` name.
+#[test]
+fn a_job_chooses_no_guarded_default_with_its_variables() {
+    let ws = workspace(BUILT_IN);
+    add_config(&ws, "  priority: Low\n  assignee: ann\n  tags: [inbox]\n");
+    let job = job(&ws, Place::Local, "fix");
+    let own = [
+        ("LOTAR_DEFAULT_PRIORITY", "High"),
+        ("LOTAR_DEFAULT_STATUS", "Done"),
+        ("LOTAR_DEFAULT_ASSIGNEE", "eve"),
+        ("LOTAR_DEFAULT_TAGS", "urgent"),
+        ("LOTAR_ISSUE_TYPES", "Bug"),
+    ];
+    let by_files = |number| {
+        let ticket = text(&ws, number);
+        for part in ["priority: Low", "status: Todo", "assignee: ann", "- inbox", "type: Feature"] {
+            assert!(ticket.contains(part), "{part}: {ticket}");
+        }
+        assert!(!ticket.contains("urgent"), "{ticket}");
+    };
+    let (ok, preview) = job.lotar().envs(own).text(&["add", "x", "--dry-run"]);
+    assert!(ok && preview.contains("priority Low"), "{preview}");
+    job.lotar().envs(own).succeeds(&["add", "by variables"]);
+    by_files(3);
+    job.lotar().succeeds(&["--config", "default.priority=High", "add", "by option"]);
+    by_files(4);
+    let answers = job.mcp_with(&own, &[("task_create", json!({"title": "over mcp", "project": "TEST"}))]);
+    assert!(answers[0].is_ok(), "{answers:?}");
+    by_files(5);
+}
+
+/// A variable of the job names no tag or agent the job may not set itself,
+/// and still sets the defaults nothing guards.
+#[test]
+fn a_jobs_default_tags_and_assignee_start_nothing() {
+    let ws = workspace(LIMITS);
+    let job = job(&ws, Place::Local, "fix");
+    let own = [("LOTAR_DEFAULT_TAGS", "ready"), ("LOTAR_DEFAULT_ASSIGNEE", "@fix"), ("LOTAR_DEFAULT_PRIORITY", "High")];
+    job.lotar().envs(own).succeeds(&["add", "over the cli"]);
+    let answers = job.mcp_with(&own, &[("task_create", json!({"title": "over mcp", "project": "TEST"}))]);
+    assert!(answers[0].is_ok(), "{answers:?}");
+    for number in [3, 4] {
+        let ticket = text(&ws, number);
+        assert!(!ticket.contains("ready") && !ticket.contains("fix") && ticket.contains("priority: High"), "{ticket}");
+    }
+}
+
+/// An empty list asks for nothing: the ticket is the one without the key.
+#[test]
+fn an_empty_list_of_a_guarded_field_counts_as_left_out() {
+    let ws = workspace(BUILT_IN);
+    add_config(&ws, "  tags: [inbox]\n");
+    let job = job(&ws, Place::Local, "fix");
+    let body = json!({"title": "x", "project": "TEST", "tags": [], "acceptance_criteria": [], "relationships": {}, "sprints": [], "releases": []});
+    let (status, answer) = job.rest("/api/tasks/add", &body);
+    assert!(status < 300, "{answer}");
+    assert!(job.mcp(&[("task_create", body)])[0].is_ok());
+    for number in [3, 4] {
+        assert!(text(&ws, number).contains("- inbox"), "{}", text(&ws, number));
+    }
+}
+
 /// Defaults and the branch's suggestions, which the CLI fills in by itself,
 /// are not the job's wish; the branch is the job's to name.
 #[test]
 fn a_plain_ticket_gets_the_defaults_of_guarded_fields_here_and_through_the_instance() {
     let ws = workspace(BUILT_IN);
-    let path = ws.fixtures.tasks_root.join("config.yml");
-    let config = std::fs::read_to_string(&path).unwrap().replace(
-        "  project: TEST\n",
-        "  project: TEST\n  priority: Low\n  assignee: ann\n  tags: [inbox]\nbranch:\n  priority_aliases: { hotfix: High }\n  status_aliases: { hotfix: Done }\n  type_aliases: { hotfix: Bug }\n",
+    add_config(
+        &ws,
+        "  priority: Low\n  assignee: ann\n  tags: [inbox]\nbranch:\n  priority_aliases: { hotfix: High }\n  status_aliases: { hotfix: Done }\n  type_aliases: { hotfix: Bug }\n",
     );
-    std::fs::write(&path, config).unwrap();
     std::fs::create_dir_all(ws.root.join(".git")).unwrap();
     std::fs::write(ws.root.join(".git/HEAD"), "ref: refs/heads/hotfix/x\n").unwrap();
     let values = |number| {

@@ -173,6 +173,8 @@ impl AddHandler {
         let choice = Self::choose_project(project, effective_project.as_deref(), had_configured_default_project, resolver.path.as_path());
         // Before the values, which another folder's project may allow.
         crate::utils::project::check_can_create_in(&choice.prefix, choice.name.as_deref(), &resolver.path)?;
+        crate::config::resolution::pin_guarded_defaults(&mut config, &resolver.path, &choice.prefix)
+            .map_err(|e| format!("Failed to read the project's defaults: {e}"))?;
         let new_names_join = crate::config::members::new_names_join(&config, &resolver.path, Some(&choice.prefix));
         let validator = CliValidator::new(&config).with_people(&resolver.path, Some(&choice.prefix), None);
         renderer.log_debug("add: arguments validated and normalized");

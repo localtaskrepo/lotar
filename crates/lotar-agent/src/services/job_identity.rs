@@ -184,7 +184,7 @@ fn caller(who: Job, verified: bool) -> JobCaller {
     // Under limits every write needs a name; without them a program that
     // has none stays the user, as before.
     let agent = who.agent.or_else(|| who.profile.filter(|_| limits.is_some())).unwrap_or_default();
-    JobCaller { job: who.job, ticket: who.ticket, tasks_dir: who.tasks_dir, agent, verified, ended: false, limits }
+    JobCaller { job: who.job, ticket: who.ticket, tasks_dir: who.tasks_dir, agent, verified, ended: false, own_process: false, limits }
 }
 
 /// An ended job; the limits of `ticket`'s project refuse its writes.
@@ -291,7 +291,7 @@ pub fn act_as_process(tasks_dir: &Path, may_be_person: bool) -> CallerGuard {
     if job.is_none() && may_be_person && at_terminal() {
         return CallerGuard { _job: Some(job_identity::act_as_person()), _name: None };
     }
-    act_as(job)
+    act_as(job.map(|job| JobCaller { own_process: true, ..job }))
 }
 
 /// The key that shows the instance that a person's terminal sent a write;
