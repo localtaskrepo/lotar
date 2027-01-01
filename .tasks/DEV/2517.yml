@@ -4,7 +4,7 @@ priority: High
 type: Feature
 reporter: claude
 created: 2026-12-31T22:53:09.696344+00:00
-modified: 2027-01-01T02:31:42.720026+00:00
+modified: 2027-01-01T03:57:43.312374+00:00
 effort: 3.28pt
 relationships:
   related:
@@ -12,6 +12,7 @@ relationships:
   - DEV-1523
   - DEV-2523
   - DEV-2525
+  - DEV-2527
 comments:
 - date: 2026-12-31T23:57:21.910155+00:00
   author: claude
@@ -274,6 +275,14 @@ comments:
     - command: live:lotar
       result: not_run
       reason: ships in v0.18.0 (DEV-1523)
+- date: 2027-01-01T03:57:43.312374+00:00
+  author: claude
+  text: |-
+    Merge times with `check_sandbox` on, measured in standards only. lotar's own merges (16 to 21 min before) have no time after yet: the sandbox is still off here until STD-1813.
+
+    - **lotar merges alone, checks reused from a shared run:** 3m52s after (STD-1809), 6m06s before (STD-1811). One merge each, so this shows no slowdown, not a speed-up.
+    - **Merge agent, with conflicts and the full check:** 11m44s after (STD-1720), 9m38s (STD-1727) and 7m43s (STD-1726) before. About 3.5 min of the 11m44s was a test run the agent started in the sandbox by mistake, as the hand-off text doesn't name the commands that stay outside. Filed as its own ticket, related to this one.
+    - **Pre-commit alone:** 1.2 s in the sandbox, 0.9 s on the host (STD-1806).
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2a4994472c70924cdfe5c389662fc39031837dca706975863ef66b5544dbaefe
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa5dc995eb484e444ab3fbe691c7cc87f53ad562a9a37623258a0252020b03047
@@ -530,4 +539,9 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2525"]}'
+- at: 2027-01-01T03:57:36.015482+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2527"]}'
 fix_provider: claude

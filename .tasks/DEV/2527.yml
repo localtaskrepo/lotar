@@ -1,0 +1,121 @@
+title: Merge hand-off names the commands that check_sandbox keeps outside the sandbox
+status: Merging
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2027-01-01T03:57:35.586208+00:00
+modified: 2027-01-01T04:29:28.439622+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2517
+comments:
+- date: 2027-01-01T04:29:11.020375+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    The merge hand-off now also lists the commands that run without the sandbox. No findings.
+
+    - **Read:** `2148779bf`, all of `sandbox_note`, `check_sandbox::wrapped`, the hand-off prompt around it, DEV-2517 and the `check_sandbox` config in standards
+    - **Done when:** both points are met, and I ticked them. The fix agent couldn't: its sandbox blocked lotar's server, so its outcome comment is missing too
+    - **Test:** covers one command inside and one outside, all inside, and all outside (no note, as before). I didn't run it on the old code; that code never prints the text it asks for
+    - **Reran:** 129 `lotar-agent` tests, including the sandbox ones; the docs link check; all 9 smoke specs `test:changed` picks, with the 3 `ui.*` ones the fix agent couldn't run
+    - **Merge:** no conflict with `main`
+  report:
+    checks:
+    - command: cargo nextest run -p lotar-agent (merge, jobs, sandbox tests)
+      result: passed
+    - command: cargo clippy -p lotar-agent --all-targets --all-features
+      result: passed
+    - command: npm run lint:fmt
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: only its clippy (lotar-agent) and Rust format parts, the merge runs all of it
+  job: job-20270101T041920.812Z-7
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab84a45a737f942c625f3ca1fa64c2d596b66408e802285ecdba1d9ebc1b228aa
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A134b3585b1035e2c5df93d7bef1564ccfe96b647c8a10a8bade7e9c00601719f
+description: |-
+  Found on STD-1720 (job-20270101T034501.255Z-18), the first merge handed to an agent with `check_sandbox` on.
+
+  The hand-off says "LoTaR runs this repository's commands in a sandbox ... Run them the same way" and lists only the wrapped ones (`npm ci`). `npm run -s check` is in `outside`, which the text doesn't say. The agent ran `npm test` in the sandbox first; it failed there as expected, and the agent then looked up the config and ran it on the host. That cost about 3.5 of its 11m44s.
+
+  Where: `sandbox_note` in `crates/lotar-agent/src/services/agent_job_service/merge.rs` filters out commands that `check_sandbox::wrapped` leaves as they are.
+
+  Done when:
+  - [x] with at least one wrapped command, the note also lists the commands that run without the sandbox, as they are
+  - [x] a test covers a config with one of each
+tags:
+- agent-jobs
+- spare
+history:
+- at: 2027-01-01T03:57:58.054378+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2027-01-01T04:00:58.495843+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent-jobs
+    new: agent-jobs, spare
+- at: 2027-01-01T04:01:01.257550+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2027-01-01T04:11:31.878521+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2027-01-01T04:11:35.827951+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab84a45a737f942c625f3ca1fa64c2d596b66408e802285ecdba1d9ebc1b228aa
+- at: 2027-01-01T04:19:17.548376+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2027-01-01T04:19:56.076933+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A134b3585b1035e2c5df93d7bef1564ccfe96b647c8a10a8bade7e9c00601719f
+- at: 2027-01-01T04:29:09.788020+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +2 -2 lines
+- at: 2027-01-01T04:29:26.411693+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agent-jobs, spare
+    new: agent-jobs, spare, review-passed
+- at: 2027-01-01T04:29:28.439622+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: agent-jobs, spare, review-passed
+    new: agent-jobs, spare
+fix_provider: claude

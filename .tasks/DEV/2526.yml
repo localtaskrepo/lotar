@@ -1,0 +1,163 @@
+title: 'Ticket writes from a sandboxed job fail: lotar sends the request to its own instance through the sandbox''s proxy'
+status: Merging
+priority: High
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2027-01-01T03:55:56.063992+00:00
+modified: 2027-01-01T04:20:46.585833+00:00
+effort: 2.19pt
+relationships:
+  related:
+  - DEV-2514
+comments:
+- date: 2027-01-01T04:03:11.114702+00:00
+  author: claude
+  text: |-
+    Progress: cause confirmed, fix written, this comment comes from a sandboxed Claude job.
+
+    - A new test with a proxy that answers 403 gave the ticket's exact error before the fix and passes after it.
+    - From this sandbox a direct connection to `10.0.0.10:19305` works (`nc`, `curl`: 200), so the sandbox's settings need no change for it.
+  job: job-20270101T035613.644Z-1
+- date: 2027-01-01T04:03:33.793508+00:00
+  author: claude
+  text: |-
+    Fixed: lotar now sends ticket writes straight to its instance, not through the sandbox's proxy.
+
+    - **Change:** the request in `crates/lotar-lib/src/services/instance_writes.rs` uses no proxy, like the connection test before it. `docs/help/serve.md` says so.
+    - **Test:** `a_write_reaches_the_instance_past_a_proxy_that_refuses_it` (`dev1030_writes_through_instance_test.rs`) failed before the fix with the ticket's error and passes now.
+    - **Real run:** in this sandboxed Claude job the installed `0.18.0-next.132` failed with the 403; the build from this branch saved comment #1 and this one.
+    - **Is that a way around the sandbox?** Its own `NO_PROXY` lists `10.0.0.0/8` as direct, and the direct connection is allowed. Its proxy refuses the address. No settings change needed.
+    - **"May have been saved" on a proxy's refusal:** can't happen any more, as no proxy is used.
+    - **Until the next build is installed**, sandboxed jobs still fail with `/opt/homebrew/bin/lotar`.
+    - No conflict with `main`. The work is uncommitted: the sandbox refuses signing, lotar commits it when the job ends.
+  report:
+    checks:
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^dev1030_writes/) + test(/instance_writes/) + test(/through_instance/)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm run lint (all parts but zizmor)
+      result: passed
+    - command: zizmor in npm run lint:workflows
+      result: not_run
+      reason: the sandbox refuses uv's cache in ~/.cache/uv; no workflow file changed
+    next: Review, then merge; sandboxed jobs get the fix with the next installed build
+  job: job-20270101T035613.644Z-1
+- date: 2027-01-01T04:20:36.217341+00:00
+  author: codex
+  text: |-
+    Review: passed
+
+    - Reviewed `00de3bef3` against `9d24e5dd9`, recent history, `DEV-2514` and `STD-1805`. No findings or follow-ups. In `instance_writes.rs` the POST now connects directly like the probe. Job identity and sandbox settings stay intact.
+    - Confirmed the pre-fix 403 in the Claude job log and both saved comments (#1 and #2). The regression in `dev1030_writes_through_instance_test.rs` checks the comment appears once.
+    - Passed 22 focused Rust tests, `npm run test:changed` (4 help link tests) and `npm run lint` including zizmor.
+    - Not live yet. Sandboxed jobs need the next installed build.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^dev1030_writes/) + test(/instance_writes/) + test(/through_instance/)'
+      result: passed
+    - command: Full suites
+      result: not_run
+      reason: merge CI
+    next: Merge and install the next build
+  job: job-20270101T040451.402Z-4
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7c2ff2dc380784f697552349aa4264ef96328c3fb8fd3e2456b57f731a8eeced
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0aabc4d0994ad5b9c5bae607e74fe53d975f26e29d8f7a4aa3b59cf6ffe94817
+description: |-
+  In the Claude sandbox `lotar comment` fails, so a job can't record its result or hand its ticket back.
+
+  **Found** (job of STD-1807, 2026-12-31 19:53 PST, `0.18.0-next.131` and `next.132`, 3 of 3 attempts):
+
+  - `the instance at http://10.0.0.10:19305 didn't answer: CONNECT proxy failed: proxy server responded 403/403. The change may or may not have been saved`.
+  - The sandbox's log: `deny network-outbound 10.0.0.10:19305 (host is not on the allow list)`.
+
+  **Cause, by reading** (not reproduced here):
+
+  - `reachable` in `crates/lotar-lib/src/services/instance_writes.rs` tests the address with a direct TCP connection, but `post_once` uses a default `ureq` agent, which takes the proxy from the environment. So the test and the request go different ways.
+  - `ureq` 3.4.2 compares `NO_PROXY` entries as host names only (`NoProxyEntry` in its `proxy.rs`): a range such as `10.0.0.0/8` never matches. That the sandbox sets such a range is from the STD-1807 job's report, not checked.
+  - A refusal by the proxy is reported as "may have been saved", though the instance never got the request.
+
+  **Proposal:** the agent in `post_once` uses no proxy (`.proxy(None)`), like the connection test. Where a sandbox also blocks the direct connection, `reachable` already fails and lotar writes the files itself.
+
+  **Look at first:** STD-1805 (sandboxed jobs write only through the instance) plans how jobs reach it; the two must agree. If the direct connection turns out to be refused, the sandbox's settings need the host, which is the owner's decision.
+
+  ## Done when
+
+  - [x] A test with a proxy set in the environment that answers 403 fails before the fix and passes after it: the write reaches the instance.
+  - [x] `lotar comment` from a sandboxed Claude job is saved.
+tags:
+- health
+custom_fields:
+  finding: instance-writes:proxy
+history:
+- at: 2027-01-01T03:56:10.947294+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2027-01-01T03:56:13.480114+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.19pt
+- at: 2027-01-01T03:57:00.397567+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2027-01-01T03:57:09.282591+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7c2ff2dc380784f697552349aa4264ef96328c3fb8fd3e2456b57f731a8eeced
+- at: 2027-01-01T04:03:23.136270+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +2 -2 lines
+- at: 2027-01-01T04:04:44.139589+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2027-01-01T04:04:46.665524+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@review-critical'
+- at: 2027-01-01T04:13:19.782761+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0aabc4d0994ad5b9c5bae607e74fe53d975f26e29d8f7a4aa3b59cf6ffe94817
+- at: 2027-01-01T04:20:45.625704+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health
+    new: health, review-passed
+- at: 2027-01-01T04:20:46.585833+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-critical'
+    new: '@merge'
+  - field: tags
+    old: health, review-passed
+    new: health
+fix_provider: claude

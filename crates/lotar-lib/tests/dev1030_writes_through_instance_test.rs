@@ -146,6 +146,33 @@ fn a_cli_write_goes_through_the_running_instance() {
 
 /// DEV-1596: the instance's rules leave the assignee named with the status,
 /// or its clearing, and a REST client asks for that with `keep_assignee`.
+/// An agent's sandbox sets a proxy that refuses private addresses (DEV-2526).
+#[test]
+fn a_write_reaches_the_instance_past_a_proxy_that_refuses_it() {
+    let proxy = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let proxy_url = format!("http://{}", proxy.local_addr().unwrap());
+    std::thread::spawn(move || {
+        for mut stream in proxy.incoming().map_while(Result::ok) {
+            let mut request = BufReader::new(stream.try_clone().unwrap()).lines().map_while(Result::ok);
+            while request.next().is_some_and(|line| !line.is_empty()) {}
+            let _ = stream.write_all(b"HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+        }
+    });
+
+    let ws = workspace();
+    let _server = serve(&ws);
+    let mut comment = lotar(&ws);
+    for name in ["ALL_PROXY", "HTTPS_PROXY", "HTTP_PROXY"] {
+        comment.env(name, &proxy_url).env(name.to_lowercase(), &proxy_url);
+    }
+    let out = comment.env_remove("NO_PROXY").env_remove("no_proxy").args(["--verbose", "comment", "TEST-1", "past the proxy"]).output().unwrap();
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(out.status.success(), "{stderr}");
+    assert!(stderr.contains(NOTE), "{stderr}");
+    let text = std::fs::read_to_string(ws.fixtures.tasks_root.join("TEST/1.yml")).unwrap();
+    assert_eq!(text.matches("past the proxy").count(), 1, "{text}");
+}
+
 #[test]
 fn a_status_with_an_assignee_goes_through_the_running_instance() {
     let ws = workspace();

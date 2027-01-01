@@ -1,11 +1,10 @@
 title: An upgrade never leaves a moment without a working lotar command
-status: Blocked
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
 created: 2026-12-31T22:11:19.004539+00:00
-modified: 2027-01-01T00:50:04.491246+00:00
+modified: 2027-01-01T03:56:51.097129+00:00
 effort: 2.21pt
 relationships:
   depends_on:
@@ -14,6 +13,7 @@ relationships:
   related:
   - DEV-2441
   - standards:STD-1797
+  - DEV-2526
 comments:
 - date: 2026-12-31T22:57:39.118498+00:00
   author: claude
@@ -133,10 +133,31 @@ comments:
     The fix is in two steps: the upgrade script (local LOCA-1707) and the hourly schedule that uses it (STD-1807).
 
     - This ticket now also waits for STD-1807: the loop through a real upgrade only counts once the schedule runs the script.
+- date: 2027-01-01T03:56:32.296756+00:00
+  author: claude
+  text: |-
+    Fixed: the hourly upgrade no longer leaves a moment without the `lotar` command.
+
+    - **Loop through a real upgrade:** 10,078 calls of `/opt/homebrew/bin/lotar --version` without pauses, `19:52:30` to `19:53:49`, 0 failures. The scheduled run switched `next.131` to `next.132` at `19:53:24`. Before the fix: 1,262 failed calls in 1.2 s.
+    - **Who ran it:** the job of [STD-1807](https://standards.pyxzl.net/task/STD-1807), which couldn't save its comment. I read the loop's script and raw output in its log and didn't run it again.
+    - **Checked now:** `brew list --versions` shows only `next.132`, `brew outdated` lists nothing, and `brew doctor` has no warning about lotar. The standards server restarted at `19:53:27`, after the switch.
+    - **The fix:** `scripts/mac/lotar-upgrade.sh` in local (LOCA-1707), used by the schedule `lotar-next-upgrade` (STD-1807). No commit in this repo.
+    - **Found on the way:** ticket writes from that sandboxed job failed at the sandbox's proxy. Filed as [DEV-2526](https://lotar.pyxzl.net/task/DEV-2526), High, so a fix agent starts on it.
+  report:
+    checks:
+    - command: lotar --version loop through the real 19:53 upgrade
+      result: passed
+    - command: brew list --versions, brew doctor, brew outdated lotar-next
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: no file changed
+  job: job-20270101T035428.797Z-2
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae87df3e8d12ec16b5fe06a133385fe4f2a47f34d67128c072be7c198319e7e21
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab9ca405760fac64f90f21d92d1e0b96787a270f8644737de3e46c6df430738fe
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8d6b2426d3278bba1927d431413d176b528e6f7526be05e127e3eacd4044877a
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A733af6d7fcf13f1ed88721acacbfff53b653befa0b3166303977b0bcf8f9e6c7
 description: |-
   Agreed in the debate of retro STD-1798 (2026-W53) by the thread of STD-1587, the stand-in for DEV-2441 and the chief of staff: "an upgrade never leaves a moment without a working `lotar` command, because the new binary replaces the old one in one step, and upgrades don't wait for running jobs."
 
@@ -150,9 +171,7 @@ description: |-
 
   - [x] The step that leaves the gap is named, with evidence.
   - [x] A loop that calls `/opt/homebrew/bin/lotar --version` without pauses, and logs each failure with its time and error, shows the gap with today's install.
-  - [ ] The same loop through a real upgrade after the fix logs no failure.
-tags:
-- waits
+  - [x] The same loop through a real upgrade after the fix logs no failure.
 custom_fields:
   provider: claudeAgent
 history:
@@ -299,4 +318,36 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["standards:STD-1807"]}'
+- at: 2027-01-01T03:54:20.802003+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: waits
+    new: ''
+- at: 2027-01-01T03:54:54.252051+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A733af6d7fcf13f1ed88721acacbfff53b653befa0b3166303977b0bcf8f9e6c7
+- at: 2027-01-01T03:56:01.983195+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2526"]}'
+- at: 2027-01-01T03:56:25.187222+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2027-01-01T03:56:51.097129+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
 fix_provider: claude

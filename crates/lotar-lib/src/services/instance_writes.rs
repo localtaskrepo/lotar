@@ -129,7 +129,10 @@ impl Instance {
     }
 
     fn post_once(&self, path: &str, body: &serde_json::Value) -> LoTaRResult<Option<serde_json::Value>> {
-        let agent: ureq::Agent = ureq::Agent::config_builder().timeout_global(Some(REQUEST_TIMEOUT)).http_status_as_error(false).build().into();
+        // Straight to the instance, as `reachable` tested: an agent sandbox's
+        // proxy refuses private addresses, and ureq doesn't read the ranges
+        // in `NO_PROXY` (DEV-2526).
+        let agent: ureq::Agent = ureq::Agent::config_builder().proxy(None).timeout_global(Some(REQUEST_TIMEOUT)).http_status_as_error(false).build().into();
         let mut request = agent.post(format!("{}{path}", self.url));
         if let Some(actor) = &self.actor {
             request = request.header(crate::api_server::CALLER_HEADER, actor);

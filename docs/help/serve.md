@@ -213,7 +213,7 @@ These go through the instance:
 
 These still write the files directly: `sprint cleanup-refs` and `normalize`, which have no REST route, `add --bundle` reports, `add` into a project that has no folder yet, dry runs, and `agent run`, which queues the job in the [agent queue](agent.md) the instance works through (with `--wait` or `--follow` it runs the job in the command, with its environment).
 
-`--format json` prints the same either way, and an error the instance answers with reads as the command's own. With no running instance, or one that refuses the connection within half a second, the command writes the files itself, as without a server; `--verbose` says once which way the writes go, also when no instance serves the folder. A request the instance received and failed is not written again locally, since that could apply it twice.
+`--format json` prints the same either way, and an error the instance answers with reads as the command's own. With no running instance, or one that refuses the connection within half a second, the command writes the files itself, as without a server; `--verbose` says once which way the writes go, also when no instance serves the folder. The command connects to the instance directly, also where the environment sets a proxy (`HTTP_PROXY`). A request the instance received and failed is not written again locally, since that could apply it twice.
 
 When the connection breaks after the request was sent (the server crashed, or stopped at [its limit](#stopping-the-server)), the command fails with `the instance at <url> didn't answer: <reason>. The change may or may not have been saved: check the ticket before sending it again`. `--format json` and the MCP tools carry the same message.
 
