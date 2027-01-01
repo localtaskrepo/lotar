@@ -1,11 +1,11 @@
 title: Pre-push hook passes in the sandbox for hooks and checks, or is named as a host hook
-status: Reviewing
+status: Merging
 priority: High
 type: Chore
 reporter: claude
-assignee: '@review-critical'
+assignee: '@merge'
 created: 2027-01-01T02:31:41.238664+00:00
-modified: 2027-01-01T04:27:27.182186+00:00
+modified: 2027-01-01T06:56:38.765356+00:00
 effort: 1.69pt
 relationships:
   depends_on:
@@ -65,23 +65,146 @@ comments:
       reason: merge only
     next: Merge through the normal queue.
   job: job-20270101T042518.433Z-24
+- date: 2027-01-01T06:31:52.867184+00:00
+  author: codex
+  text: |-
+    Review: passed
+
+    - Main advanced four commits. From the main checkout I fed `9d24e5dd9..0a48bc4cf` to the branch’s `.githooks/pre-push` through `job-sandbox.ts`. Rust formatting and Clippy passed without a host exception.
+    - Rechecked the diff at `0ce21fb4c`, hook history, DEV-2517 and STD-1806. Setup and ShellCheck passed. Pre-commit passed with seven existing backlog warnings.
+    - No fix comment with Predicts / Must not change / Check on. No findings or follow-up tickets. Not live yet.
+  report:
+    checks:
+    - command: job-sandbox.ts pre-push from main
+      result: passed
+    - command: node --test scripts/tests/git-hooks.test.mjs
+      result: passed
+      reason: 11 tests
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no mapped UI or smoke specs
+    - command: full suites
+      result: not_run
+      reason: merge only
+    next: Merge through the normal queue.
+  job: job-20270101T063011.632Z-8
+- date: 2027-01-01T06:51:59.514603+00:00
+  author: automation
+  text: "lotar's merge needs the merge agent: the CI run https://github.com/localtaskrepo/lotar/actions/runs/53101084410 failed on `05a5d6afdea9`, and again when its failed jobs reran. Failed: `UI Unit Tests`. Its failed jobs' log (`gh run view 53101084410 --log-failed --attempt 2`):\n```\nUI Unit Tests\tVerify git hooks stay read-only\t\uFEFF2027-01-01T06:51:13.2287463Z ##[group]Run npm run test:hooks\nUI Unit Tests\tVerify git hooks stay read-only\t2027-01-01T06:51:13.2287727Z npm run test:hooks\nUI Unit Tests\tVerify git hooks stay read-only\t2027-01-01T06:51:13.2316574Z shell: /usr/bin/bash -e {0}\nUI Unit Tests\tVerify git hooks stay read-only\t2027-01-01T06:51:13.2316797Z env:\nUI Unit Tests\tVerify git hooks stay read-only\t2027-01-01T06:51:13.2316981Z   CARGO_TERM_COLOR: always\nUI Unit Tests\tVerify git hooks stay read-only\t2027-01-01T06:51:13.2317324Z   RUST_BACKTRACE: 1\nUI Unit Tests\tVerify git hooks stay read-only\t2027-01-01T06:51:13.2317523Z   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true\nUI Unit Tests\tVerify git hooks stay read-only\t2027-01-01T06:51:13.2317749Z   RUST_TOOLCHAIN: 1.101.0\nUI Unit Tests\tVerify git hooks stay read-only\t2027-01-01T06:51:13.2317937Z   CARGO_INCREMENTAL: 0\nUI Unit Tests\tVerify git hooks stay read-only\t2027-01-01T06:51:13.2318119Z ##[endgroup]\nUI Unit Tests\tVerify git hooks stay read-only\t2027-01-01T06:51:13.3054517Z \nUI Unit Tests\tVerify git hooks stay read-only\t2027-01-01T06:51:13.3055138Z > @localtaskrepo/lotar-workspace@0.1.0 test:hooks\nUI Unit Tests\tVerify git hooks stay read-only\t2027-01-01T06:51:13.3055675Z > node --test scripts/tests/git-hooks.test.mjs\nUI Unit Tests\tVerify git hooks stay read-only\t2027-01-01T06:51:13.3055918Z \nUI Unit Tests\tVerify git hooks stay read-only\t2027-01-01T06:51:24.9250835Z ✔ pre-commit passes clean staged files without touching the repository (2044.694987ms)\nUI Unit Tests\tVerify git hooks stay read-only\t2027-01-01T06:51:24.9253131Z ﹣ pre-commit blocks a staged secret when gitleaks is installed (1.88454ms) # betterleaks or gitleaks not installed\nUI Unit Tests\tVerify git hooks stay read-only\t2027-01-01T06:51:24.9254091Z ✔ pre-commit rejects unformatted Rust and TypeScript without fixing them (3360.772673ms)\nUI Unit Tests\tVerify git hooks stay read-only\t2027-01-01T06:51:24.9255110Z ✔ pre-commit blocks trailing whitespace and conflict markers in any staged file (30.042506ms)\nUI Unit Tests\tVerify git hooks stay read-only\t2027-01-01T06:51:24.9256060Z ✔ pre-commit reports oxlint findings and leaves partially staged files alone (563.404689ms)\nUI Unit Tests\tVerify git hooks stay read-only\t2027-01-01T06:51:24.9258122Z ✔ pre-commit refuses a staged Cargo.lock the shared supply-chain check holds back (DEV-1334) (228.46243ms)\nUI Unit Tests\tVerify git hooks stay read-only\t2027-01-01T06:51:24.9259348Z ✔ pre-commit runs no supply-chain check without a lockfile change, and skips it without standards (DEV-1334) (1056.225635ms)\nUI Unit Tests\tVerify git hooks stay read-only\t2027-01-01T06:51:24.9260311Z ✔ pre-push skips all checks when only non-code files changed (30.944077ms)\nUI Unit Tests\tVerify git hooks stay read-only\t2027-01-01T06:51:24.9261231Z ✔ pre-push leaves the checks to CI for lotar merge/<ID> pushes only (612.112476ms)\nUI Unit Tests\tVerify git hooks stay read-only\t2027-01-01T06:51:24.9262077Z ✔ pre-push runs the frontend checks when frontend files changed (343.729259ms)\nUI Unit Tests\tVerify git hooks stay read-only\t2027-01-01T06:51:24.9262931Z ✖ pre-push checks Rust from TMPDIR when the checkout is read-only (3283.532335ms)\nUI Unit Tests\tVerify git hooks stay read-only\t2027-01-01T06:51:24.9317593Z ℹ tests 11\nUI Unit Tests\tVerify git hooks stay read-only\t2027-01-01T06:51:24.9317939Z ℹ suites 0\nUI Unit Tests\tVerify git hooks stay read-only\t2027-01-01T06:51:24.9318183Z ℹ pass 9\nUI Unit Tests\tVerify git hooks stay read-only\t2027-01-01T06:51:24.9318414Z ℹ fail 1\nUI Unit Tests\tVerify git hooks stay read-only\t2027-01-01T06:51:24.9318650Z ℹ cancelled 0\nUI Unit Tests\tVerify git hooks stay read-only\t2027-01-01T06:51:24.9318919Z ℹ skipped 1\nUI Unit Tests\tVerify git hooks stay read-only\t2027-01-01T06:51:24.9319149Z ℹ todo 0\nUI Unit Tests\tVerify git hooks stay read-only\t2027-01-01T06:51:24.9319405Z ℹ duration_ms 11596.914013\nUI Unit Tests\tVerify git hooks stay read-only\t2027-01-01T06:51:24.9327422Z \nUI Unit Tests\tVerify git hooks stay read-only\t2027-01-01T06:51:24.9328213Z ✖ failing tests:\nUI Unit Tests\tVerify git hooks stay read-only\t2027-01-01T06:51:24.9328409Z \nUI Unit Tests\tVerify git hooks stay read-only\t2027-01-01T06:51:24.9328581Z test at scripts/tests/git-hooks.test.mjs:265:1\nUI Unit Tests\tVerify git hooks stay read-only\t2027-01-01T06:51:24.9329036Z ✖ pre-push checks Rust from TMPDIR when the checkout is read-only (3283.532335ms)\nUI Unit Tests\tVerify git hooks stay read-only\t2027-01-01T06:51:24.9329649Z   AssertionError [ERR_ASSERTION]: The input did not match the regular expression /src\\/lib\\.rs:2:5: error: unneeded `return`/. Input:\nUI Unit Tests\tVerify git hooks stay read-only\t2027-01-01T06:51:24.9330102Z   \nUI Unit Tests\tVerify git hooks stay read-only\t2027-01-01T06:51:24.9330321Z   '✗ Rust checks failed:\\n' +\nUI Unit Tests\tVerify git hooks stay read-only\t2027-01-01T06:51:24.9330658Z     'src/lib.rs:2:5: \\x1B[1m\\x1B[91merror\\x1B[0m: unneeded `return` statement\\n' +\nUI Unit Tests\tVerify git hooks stay read-only\t2027-01-01T06:51:24.9331272Z     '\\x1B[1m\\x1B[91merror\\x1B[0m: could not compile `fixture` (lib) due to 1 previous error\\n' +\nUI Unit Tests\tVerify git hooks stay read-only\t2027-01-01T06:51:24.9331905Z     'Fix the findings (formatting: rustfmt --edition 2024 <changed .rs files>, npx prettier --write <changed files>) or bypass once with --no-verify.\\n'\nUI Unit Tests\tVerify git hooks stay read-only\t2027-01-01T06:51:24.9332349Z   \nUI Unit Tests\tVerify git hooks stay read-only\t2027-01-01T06:51:24.9332714Z       at TestContext.<anonymous> (file:///home/runner/work/lotar/lotar/scripts/tests/git-hooks.test.mjs:311:12)\nUI Unit Tests\tVerify git hooks stay read-only\t2027-01-01T06:51:24.9333175Z       at Test.runInAsyncScope (node:internal/test_runner/test:897:14)\nUI Unit Tests\tVerify git hooks stay read-only\t2027-01-01T06:51:24.9333509Z       at Test.run (node:internal/test_runner/test:1447:25)\nUI Unit Tests\tVerify git hooks stay read-only\t2027-01-01T06:51:24.9333871Z       at Test.processPendingSubtests (node:internal/test_runner/test:1019:18)\nUI Unit Tests\tVerify git hooks stay read-only\t2027-01-01T06:51:24.9334233Z       at Test.postRun (node:internal/test_runner/test:1587:19)\nUI Unit Tests\tVerify git hooks stay read-only\t2027-01-01T06:51:24.9334986Z       at Test.run (node:internal/test_runner/test:1512:12)\nUI Unit Tests\tVerify git hooks stay read-only\t2027-01-01T06:51:24.9335530Z       at async Test.processPendingSubtests (node:internal/test_runner/test:1019:7) {\nUI Unit Tests\tVerify git hooks stay read-only\t2027-01-01T06:51:24.9336141Z     generatedMessage: true,\nUI Unit Tests\tVerify git hooks stay read-only\t2027-01-01T06:51:24.9336517Z     code: 'ERR_ASSERTION',\nUI Unit Tests\tVerify git hooks stay read-only\t2027-01-01T06:51:24.9338543Z     actual: '✗ Rust checks failed:\\nsrc/lib.rs:2:5: \\x1B[1m\\x1B[91merror\\x1B[0m: unneeded `return` statement\\n\\x1B[1m\\x1B[91merror\\x1B[0m: could not compile `fixture` (lib) due to 1 previous error\\nFix the findings (formatting: rustfmt --edition 2024 <changed .rs files>, npx prettier --write <changed files>) or bypass once with --no-verify.\\n',\nUI Unit Tests\tVerify git hooks stay read-only\t2027-01-01T06:51:24.9339836Z     expected: /src\\/lib\\.rs:2:5: error: unneeded `return`/,\nUI Unit Tests\tVerify git hooks stay read-only\t2027-01-01T06:51:24.9340104Z     operator: 'match',\nUI Unit Tests\tVerify git hooks stay read-only\t2027-01-01T06:51:24.9340287Z     diff: 'simple'\nUI Unit Tests\tVerify git hooks stay read-only\t2027-01-01T06:51:24.9340453Z   }\nUI Unit Tests\tVerify git hooks stay read-only\t2027-01-01T06:51:24.9442639Z ##[error]Process completed with exit code 1.\n```\n\n- Rebased `agent/DEV-2525` onto `main` (`0a48bc4cf8ad`): `05a5d6afdea9`"
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53101084410'
+    - command: npm run -s test:agent
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53101084410'
+    - command: npm run -s smoke
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53101084410'
+    next: The merge agent takes over in a new session
+- date: 2027-01-01T06:52:30.586841+00:00
+  author: claude
+  text: |-
+    Not merged: the branch's new hook test fails on CI, back to `@fix`
+
+    - Cause: CI sets `CARGO_TERM_COLOR=always`, so Clippy prints colour codes inside `error:`. The plain-text match at `scripts/tests/git-hooks.test.mjs:311` then misses it. The hook itself behaved correctly: it reported the finding and exited 1.
+    - Reproduced here on `05a5d6afd`: `CARGO_TERM_COLOR=always node --test --test-name-pattern='read-only' scripts/tests/git-hooks.test.mjs` fails; without the variable it passes. The test is new on this branch, so main isn't affected.
+    - Suggested fix, not tried: add `CARGO_TERM_COLOR: 'never'` to the `env` in the test's `prePush`.
+    - The run's other jobs passed, including smoke and Rust quality. Nothing landed or was pushed to main; the branch is rebased on `0a48bc4cf`.
+  report:
+    checks:
+    - command: npm run test:hooks
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53101084410, colour codes break the new test''s match'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53101084410'
+    - command: npm run -s lint:agent
+      result: not_run
+      reason: to run again on the fixed commit
+    - command: npm run -s test:agent
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53101084410, UI Unit Tests job'
+    next: '@fix: set CARGO_TERM_COLOR to never in the test''s prePush env, run the hook tests with CARGO_TERM_COLOR=always, then review and merge again'
+  job: job-20270101T063204.551Z-9
+- date: 2027-01-01T06:54:34.593177+00:00
+  author: claude
+  text: |-
+    Fixed the test that failed on CI; the hook itself is unchanged
+
+    - Cause: CI sets `CARGO_TERM_COLOR=always`, so Clippy's output had colour codes and the test's plain-text match missed it.
+    - Fix: the test in `scripts/tests/git-hooks.test.mjs` now runs the hook with `CARGO_TERM_COLOR=never`.
+    - With CI's Cargo variables set, all 11 hook tests pass here. CI itself has not rerun yet.
+    - "Done when" is ticked on the last review's sandbox run from the main checkout; `.githooks/pre-push` has not changed since.
+    - No overlap: main has no commits the branch lacks.
+  report:
+    commits:
+    - hash: d9112c44d
+      what: hook test reads Clippy's output without colour codes
+    checks:
+    - command: CARGO_TERM_COLOR=always npm run test:hooks
+      result: passed
+    - command: npm run test:hooks
+      result: passed
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches the changes
+    - command: pre-push through job-sandbox.ts from the main checkout
+      result: not_run
+      reason: hook unchanged since the review's passing run
+    next: Review d9112c44d, then merge with a new CI run
+  job: job-20270101T065241.945Z-10
+- date: 2027-01-01T06:56:28.779838+00:00
+  author: codex
+  text: |-
+    Review: passed
+
+    - From main I replayed the Rust push `9d24e5dd9..0a48bc4cf` through `job-sandbox.ts` and the branch’s `.githooks/pre-push`. Formatting and Clippy passed without a host exception.
+    - Checked the diff, main history, DEV-2517, STD-1806 and the CI failure on `05a5d6afd`. At `d9112c44d` only the test disables colour. It still verifies the Clippy error and exit code with `CARGO_TERM_COLOR=always` set by CI.
+    - Worktree setup, ShellCheck and `git diff --check` passed. No findings or follow-up tickets.
+    - The fix comment lacks Predicts / Must not change / Check on.
+  report:
+    checks:
+    - command: job-sandbox.ts pre-push from main
+      result: passed
+    - command: npm run test:hooks
+      result: passed
+      reason: 11/11 normally and with CI Cargo settings
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no mapped UI or smoke specs
+    - command: full suites and CI
+      result: not_run
+      reason: merge only
+    next: Rerun CI through the merge queue on d9112c44d.
+  job: job-20270101T065448.411Z-11
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae812c7dbf3ad8ece1e960dc013f80cf20014d6e3096926da9db6c2b133f3d7d3
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9a66ff3924dad63dbc53875f0f2eebea73e7ebdbcb77539d8dc7bd0dd4cd9419
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab93d691659438ae96562dfdc77b55d3d8be2532023a598e96c3754798c91196d
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A277e3d52185fe3e3d63222beaa9383bab854ab669cea0fa0d9bc938522f6e611
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A44f015c7c4d8617255b054d0ecff3890ed0f509cb0900e9892d949a5853537c3
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A01a73630a3c0a32ea5f033e301f6f738ecc73e94bad68cb24d1af4a40ffd18e8
 description: |-
   From STD-1806: lotar will run this repo's hooks in a macOS sandbox (`check_sandbox`, DEV-2517). Tried there: pre-commit passes. Not tried, read in the code: `.githooks/pre-push:63` uses bare `mktemp -d`, which ignores `TMPDIR` and is refused, and its clippy builds into `target` of the main checkout, which is read-only there when lotar pushes.
 
   How to try: in a worktree of this repo `node ~/Development/standards/scripts/job-sandbox.ts /bin/sh -c "<check>"`. What it refuses and the ways out: `~/Development/standards/configs/claude-sandbox/README.md`, "Hooks and checks".
 
   Done when:
-  - [ ] pre-push passes through job-sandbox.ts from the main checkout with a Rust change, or is in `outside` of a `sandboxed` profile in `.tasks/config.yml` with the reason (example: standards `.tasks/STD/config.yml`)
+  - [x] pre-push passes through job-sandbox.ts from the main checkout with a Rust change, or is in `outside` of a `sandboxed` profile in `.tasks/config.yml` with the reason (example: standards `.tasks/STD/config.yml`)
 tags:
 - health
-- review-returned
-- job-paused
+- live-pending
 custom_fields:
   finding: check-sandbox:lotar
+  provider: claudeAgent
 history:
 - at: 2027-01-01T02:31:42.720743+00:00
   actor: claude
@@ -188,4 +311,101 @@ history:
   - field: tags
     old: health, review-returned
     new: health, review-returned, job-paused
+- at: 2027-01-01T06:32:03.126858+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, review-returned, job-paused
+    new: health, review-returned, job-paused, review-passed
+- at: 2027-01-01T06:32:03.422839+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-critical'
+    new: '@merge'
+  - field: tags
+    old: health, review-returned, job-paused, review-passed
+    new: health, review-returned, job-paused
+- at: 2027-01-01T06:52:00.718839+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A277e3d52185fe3e3d63222beaa9383bab854ab669cea0fa0d9bc938522f6e611
+- at: 2027-01-01T06:52:40.169823+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, review-returned, job-paused
+    new: health
+- at: 2027-01-01T06:52:40.308332+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health
+    new: health, live-pending
+- at: 2027-01-01T06:52:40.539666+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Merging
+    new: InProgress
+  - field: assignee
+    old: '@merge'
+    new: '@fix'
+- at: 2027-01-01T06:52:40.762901+00:00
+  actor: mallox
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2027-01-01T06:52:53.686047+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A44f015c7c4d8617255b054d0ecff3890ed0f509cb0900e9892d949a5853537c3
+- at: 2027-01-01T06:54:34.378830+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2027-01-01T06:54:46.763463+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2027-01-01T06:54:46.956232+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@review-critical'
+- at: 2027-01-01T06:54:55.903625+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A01a73630a3c0a32ea5f033e301f6f738ecc73e94bad68cb24d1af4a40ffd18e8
+- at: 2027-01-01T06:56:38.460259+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health, live-pending, review-passed
+- at: 2027-01-01T06:56:38.765356+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-critical'
+    new: '@merge'
+  - field: tags
+    old: health, live-pending, review-passed
+    new: health, live-pending
 fix_provider: claude

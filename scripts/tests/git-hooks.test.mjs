@@ -283,7 +283,8 @@ test('pre-push checks Rust from TMPDIR when the checkout is read-only', (t) => {
     const base = git(repo, 'rev-parse', 'HEAD~1').trim();
     const push = `refs/heads/main ${git(repo, 'rev-parse', 'HEAD').trim()} refs/heads/main ${base}\n`;
     const prePush = () => {
-        const env = { ...gitEnv(), TMPDIR: tmp };
+        // CI sets CARGO_TERM_COLOR=always; the matches below are on plain text.
+        const env = { ...gitEnv(), TMPDIR: tmp, CARGO_TERM_COLOR: 'never' };
         delete env.CARGO_TARGET_DIR;
         const hook = path.join(ROOT, '.githooks/pre-push');
         const result = spawnSync('bash', [hook], { cwd: repo, input: push, encoding: 'utf8', env });
