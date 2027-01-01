@@ -622,3 +622,72 @@ fn a_profile_that_may_change_other_tickets_plans_them() {
     job(&ws, Place::Local, "triage").lotar().succeeds(&["sprint", "move", "--sprint", "2", "TEST-2"]);
     assert_eq!(sprints(&ws), [vec![], vec!["TEST-2".to_string()]]);
 }
+
+/// DEV-2522: what a running job holds back is saved later by lotar itself,
+/// so a limited job is refused at once: it can't clear another ticket's
+/// assignee, nor replace or drop a change held for that ticket.
+#[test]
+fn a_job_changes_nothing_held_for_another_ticket() {
+    use lotar::services::agent_active_jobs::{self, ActiveJob};
+
+    let ws = workspace(LIMITS);
+    lotar(&ws, "ann").succeeds(&["assignee", "TEST-2", "ann"]);
+    lotar(&ws, "ann").succeeds(&["add", "unassigned"]);
+    lotar(&ws, "ann").succeeds(&["assignee", "TEST-3", "--clear"]);
+    let tasks_dir = &ws.fixtures.tasks_root;
+    for (job_id, ticket_id) in [("job-2", "TEST-2"), ("job-3", "TEST-3")] {
+        agent_active_jobs::register(
+            tasks_dir,
+            &ActiveJob {
+                job_id: job_id.into(),
+                ticket_id: ticket_id.into(),
+                runner: "t3".into(),
+                agent: Some("fix".into()),
+                owner_pid: 1,
+                owner_started: None,
+                child_pid: 1,
+                started_at: "2026-11-11T00:00:00Z".into(),
+                session_id: None,
+                merge: false,
+                assignee_at_start: None,
+                in_setup: false,
+                request: None,
+                unrouted_request: None,
+                fallback_not_before: None,
+                fallback_limited: Vec::new(),
+                host: Default::default(),
+                provider: None,
+                starting_since: None,
+                child_started: None,
+                check: None,
+            },
+        );
+    }
+    let held = |job_id: &str| agent_active_jobs::peek_outcome(tasks_dir, job_id).and_then(|outcome| outcome.assignee);
+    let limited = job(&ws, Place::Local, "fix");
+    let refused = |ticket: &str, assignee: &str| {
+        let command: &[&str] = if assignee.is_empty() { &["assignee", ticket, "--clear"] } else { &["assignee", ticket, assignee] };
+        let (ok, text) = limited.lotar().text(command);
+        assert!(!ok && text.contains(&format!("may not change {ticket}")), "{command:?}: {text}");
+        let (status, answer) = limited.rest("/api/tasks/update", &json!({"id": ticket, "assignee": assignee}));
+        assert!((400..500).contains(&status) && answer.contains(&format!("may not change {ticket}")), "{ticket} '{assignee}': {status} {answer}");
+    };
+
+    refused("TEST-2", "");
+    assert_eq!(held("job-2"), None, "nothing is held for a refused change");
+
+    // A person hands both tickets on while their jobs run.
+    for ticket in ["TEST-2", "TEST-3"] {
+        lotar(&ws, "ann").succeeds(&["assignee", ticket, "eve"]);
+    }
+    // The ticket's current values again: saved, they would undo that.
+    refused("TEST-2", "ann");
+    refused("TEST-3", "");
+    for job_id in ["job-2", "job-3"] {
+        assert_eq!(held(job_id).as_deref(), Some("eve"), "{job_id}");
+    }
+
+    // A profile that may change other tickets still clears it.
+    job(&ws, Place::Local, "triage").lotar().succeeds(&["assignee", "TEST-2", "--clear"]);
+    assert_eq!(held("job-2").as_deref(), Some(""));
+}

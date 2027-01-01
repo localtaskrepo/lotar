@@ -1669,17 +1669,21 @@ impl TaskService {
             Self::enforce_review_owner_transition(storage, &derived, id, &existing, parsed.status.as_ref(), patch.assignee.as_deref(), &config)?;
         }
 
-        // Checked here, not only where the file is written: a held change is saved later, by lotar itself (DEV-2516).
-        let assignee = patch.assignee.as_deref().map(str::trim).filter(|name| !name.is_empty());
-        let assignee = assignee.and_then(|name| resolve_me_alias_for_project(name, Some(&storage.root_path), Some(&derived)));
-        let assignee = assignee.map(|name| crate::utils::member::normalize_member_value(&name, |name| config.is_agent(name)));
-        job_identity::check_status_and_assignee(&storage.root_path, &canonical, &existing, parsed.status.as_ref().map(TaskStatus::as_str), assignee.as_deref())
-            .map_err(LoTaRError::ValidationError)?;
         // Whoever holds the ticket's work lease owns its status and assignee
         // (DEV-320): a change from anyone else is held back for the holder
         // and applied when it lets go. Other fields stay editable so people
         // can still talk to whoever works on it.
-        if let Some(holder) = lease.filter(|holder| !context.bypass_work_lease && !crate::hooks::get().caller_holds_lease(holder, &canonical)) {
+        let holder = lease.filter(|holder| !context.bypass_work_lease && !crate::hooks::get().caller_holds_lease(holder, &canonical));
+        // Checked here, not only where the file is written: a held change is saved later, by lotar itself (DEV-2516).
+        // Held, also a cleared or unchanged value counts: it replaces or drops what is held already (DEV-2522).
+        let holds = holder.is_some() && (patch.assignee.is_some() || parsed.status.is_some());
+        let assignee = patch.assignee.as_deref().map(str::trim).filter(|name| !name.is_empty());
+        let assignee = assignee.and_then(|name| resolve_me_alias_for_project(name, Some(&storage.root_path), Some(&derived)));
+        let assignee = assignee.map(|name| crate::utils::member::normalize_member_value(&name, |name| config.is_agent(name)));
+        let status = parsed.status.as_ref().map(TaskStatus::as_str);
+        job_identity::check_status_and_assignee(&storage.root_path, &canonical, &existing, status, assignee.as_deref(), holds)
+            .map_err(LoTaRError::ValidationError)?;
+        if let Some(holder) = holder {
             let held = crate::hooks::HeldChanges { holder, keep_assignee: context.keep_assignee && patch.assignee.is_some(), ..Default::default() };
             *deferred = Self::hold_for_lease(storage, &derived, &existing, &config, held, &mut patch, &mut parsed.status);
         }

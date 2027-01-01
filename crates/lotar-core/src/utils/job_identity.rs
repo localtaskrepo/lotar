@@ -283,11 +283,13 @@ pub fn check_change(root: &Path, id: &str, before: &Task, after: &Task) -> Resul
 }
 
 /// Whether the caller may ask for these changes of status and assignee, also
-/// where a running job holds them back until it ends.
-pub fn check_status_and_assignee(root: &Path, id: &str, before: &Task, status: Option<&str>, assignee: Option<&str>) -> Result<(), String> {
+/// where a running job holds them back until it ends. With `holds` the write
+/// changes what is held back, whatever its values: a cleared assignee too.
+pub fn check_status_and_assignee(root: &Path, id: &str, before: &Task, status: Option<&str>, assignee: Option<&str>, holds: bool) -> Result<(), String> {
     let Some(job) = limited()? else { return Ok(()) };
     job.check_assignee(id, before.assignee.as_deref(), assignee)?;
-    let changes = status.is_some_and(|status| status != before.status.as_str()) || assignee.is_some_and(|name| before.assignee.as_deref() != Some(name));
+    let changes =
+        holds || status.is_some_and(|status| status != before.status.as_str()) || assignee.is_some_and(|name| before.assignee.as_deref() != Some(name));
     if changes && !job.owns(root, id) && !job.may(JobPermission::Tickets) {
         return Err(job.refusal(&format!("change {id}"), COMMENT_INSTEAD));
     }
@@ -403,9 +405,11 @@ mod tests {
         assert_eq!(change("TP-2", |task| task.relationships.related.push("TP-1".into())), Ok(()));
         assert!(change("TP-2", |task| task.relationships.depends_on.clear()).is_err(), "removing a dependency can start work");
         assert!(change("TP-2", |task| task.title = "New".into()).is_err());
-        assert!(check_status_and_assignee(Path::new("/none/.tasks"), "TP-2", &Task::default(), Some("Done"), None).is_err());
-        assert!(check_status_and_assignee(Path::new("/none/.tasks"), "TP-1", &Task::default(), Some("Done"), None).is_ok());
-        assert!(check_status_and_assignee(Path::new("/none/.tasks"), "TP-1", &Task::default(), None, Some("@fix")).is_err());
+        assert!(check_status_and_assignee(Path::new("/none/.tasks"), "TP-2", &Task::default(), Some("Done"), None, false).is_err());
+        assert!(check_status_and_assignee(Path::new("/none/.tasks"), "TP-1", &Task::default(), Some("Done"), None, false).is_ok());
+        assert!(check_status_and_assignee(Path::new("/none/.tasks"), "TP-2", &Task::default(), None, None, true).is_err());
+        assert!(check_status_and_assignee(Path::new("/none/.tasks"), "TP-1", &Task::default(), None, None, true).is_ok());
+        assert!(check_status_and_assignee(Path::new("/none/.tasks"), "TP-1", &Task::default(), None, Some("@fix"), false).is_err());
     }
 
     #[test]
