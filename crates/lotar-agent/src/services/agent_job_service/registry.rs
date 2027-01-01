@@ -276,7 +276,7 @@ impl PendingJob {
     }
 
     /// The job's config, profile and runner as they are now (DEV-1381): a
-    /// job can wait in `lotar serve`'s memory for hours, and meanwhile its
+    /// job can wait in this process's memory for hours, and meanwhile its
     /// profile moves to another runner, model or usage fallback, or `lotar
     /// trust` lets it run. Resolved as the job's start resolves them: the
     /// run's own settings in `req` win over the profile, and the profile
@@ -371,8 +371,15 @@ pub enum AgentOrchestratorMode {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum JobStartMode {
+    /// A job that can't start now waits in this process, which follows it
+    /// (`lotar agent run --wait`).
     RespectLimits,
-    PersistWhenUsageHeld,
+    /// It waits in the queue file under its job ID (REST), so one order
+    /// applies to every waiting job (DEV-2542).
+    QueueWithId,
+    /// It waits in the queue file as a job the CLI queues, without an ID, so
+    /// the worker checks its ticket again before it starts (automation).
+    QueueWithoutId,
     Immediate,
 }
 

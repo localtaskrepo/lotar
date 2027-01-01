@@ -207,14 +207,16 @@ pub(super) fn register(api_server: &mut ApiServer) {
 
     // POST /api/jobs/cancel-all -> cancel all queued/running agent jobs
 
-    api_server.register_handler(
-        "POST",
-        "/api/jobs/cancel-all",
-        |_req: &HttpRequest| match crate::services::agent_job_service::AgentJobService::cancel_all_jobs() {
-            Ok(jobs) => data_json(200, &crate::api_types::AgentJobCancelAllResponse { cancelled: jobs.len(), jobs }),
+    api_server.register_handler("POST", "/api/jobs/cancel-all", |_req: &HttpRequest| {
+        let tasks_dirs = match hub::unscoped() {
+            Some(hub) => hub.roots().map(Path::to_path_buf).collect(),
+            None => vec![try_response!(resolve_tasks_dir()).path],
+        };
+        match AgentJobService::cancel_all_jobs_in(&tasks_dirs) {
+            Ok((cancelled, jobs)) => data_json(200, &crate::api_types::AgentJobCancelAllResponse { cancelled, jobs }),
             Err(err) => bad_request(err.to_string()),
-        },
-    );
+        }
+    });
 
     api_server.register_handler("POST", "/api/agent-queue/hold", |req: &HttpRequest| {
         use crate::api_types::AgentProviderHoldsRequest;

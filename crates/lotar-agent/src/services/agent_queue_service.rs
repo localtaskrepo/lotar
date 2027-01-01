@@ -974,6 +974,12 @@ impl AgentQueueService {
         Ok(read_queue(tasks_dir)?.map(|state| state.taken.into_iter().chain(state.pending).collect()).unwrap_or_default())
     }
 
+    /// Whether a job of the agent profile for the ticket waits in the queue file.
+    pub(crate) fn has_waiting(tasks_dir: &Path, ticket_id: &str, agent: &str) -> bool {
+        Self::list_pending(tasks_dir)
+            .is_ok_and(|pending| pending.iter().any(|entry| entry.agent == agent && crate::storage::identity::aliases_match(&entry.ticket_id, ticket_id)))
+    }
+
     pub(crate) fn remove_job(tasks_dir: &Path, id: &str) -> LoTaRResult<Option<AgentQueueEntry>> {
         if !queue_file_path(tasks_dir).exists() {
             return Ok(None);
@@ -985,6 +991,18 @@ impl AgentQueueService {
             }
         })?;
         Ok(removed)
+    }
+
+    /// Take every job that waits to start out of the queue.
+    pub(crate) fn take_waiting_jobs(tasks_dir: &Path) -> LoTaRResult<Vec<AgentQueueEntry>> {
+        if !queue_file_path(tasks_dir).exists() {
+            return Ok(Vec::new());
+        }
+        let mut waiting = Vec::new();
+        with_locked_queue(tasks_dir, |state| {
+            waiting = state.taken.drain(..).chain(state.pending.drain(..)).collect();
+        })?;
+        Ok(waiting)
     }
 
     /// Drop the ticket's jobs that wait to start, in the queue file or this
@@ -2663,7 +2681,7 @@ fn stale_entry_reason(tasks_dir: &Path, entry: &AgentQueueEntry) -> Option<Strin
     entry_ticket_gone(tasks_dir, entry).or_else(|| entry_ticket_done(tasks_dir, entry)).or_else(|| entry_ticket_epic(tasks_dir, entry))
 }
 
-/// The queue entry a job waiting in `lotar serve`'s memory is checked by
+/// The queue entry a job waiting in a process's memory is checked by
 /// before it starts (DEV-1438): the queue file's entry it came from, else
 /// one for `req` that knows its ticket as it is now.
 pub(crate) fn held_job_entry(tasks_dir: &Path, req: &AgentJobCreateRequest, queued: Option<&AgentQueueEntry>) -> AgentQueueEntry {
@@ -2677,7 +2695,7 @@ pub(crate) fn held_job_entry(tasks_dir: &Path, req: &AgentJobCreateRequest, queu
     })
 }
 
-/// Why a job waiting in `lotar serve`'s memory must not start, with the
+/// Why a job waiting in a process's memory must not start, with the
 /// queue file's checks of [`start_entry`] (DEV-1438): its ticket is gone,
 /// done or an Epic, carries a blocking review for a merge, or went to
 /// another agent profile than `assignee_at_queue` (DEV-566). The ticket gets
@@ -3106,7 +3124,7 @@ fn gate_holds(memory: &crate::services::memory_gate::GateStatus, disk: Option<&c
 }
 
 /// With the queue file empty, how many jobs each lotar process (`lotar
-/// serve`, this one or another) holds in its memory, which Queued counts
+/// agent run --wait`, this one or another) holds in its memory, which Queued counts
 /// (DEV-871): they wait there, and that process starts them (DEV-910). The
 /// job list names them (DEV-1576).
 fn held_in_memory(tasks_dir: &Path) -> Option<String> {

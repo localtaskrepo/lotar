@@ -11,6 +11,14 @@ pub(super) fn queued_entry_job(tasks_dir: &std::path::Path, entry: AgentQueueEnt
     Some(queued_job(entry.job_id?, req, profile, entry.queued_at, waits_for))
 }
 
+/// The job of an entry that was cancelled in the queue.
+pub(super) fn cancelled_entry_job(tasks_dir: &std::path::Path, entry: AgentQueueEntry) -> Option<AgentJob> {
+    let mut job = queued_entry_job(tasks_dir, entry, None)?;
+    job.status = AgentJobStatus::Cancelled.as_str().to_string();
+    job.finished_at = Some(time::now_rfc3339());
+    Some(job)
+}
+
 pub(super) fn job_project(ticket_id: &str) -> Option<String> {
     crate::storage::TaskId::parse(ticket_id).ok().map(|id| id.project)
 }

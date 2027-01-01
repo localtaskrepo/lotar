@@ -577,7 +577,7 @@ LoTaR moves the job after all rules of the event ran and their jobs are queued, 
 - It also moves a job that was already waiting, for example one an answer queued. Several waiting jobs of the ticket all move, in their order.
 - Without a waiting job nothing happens and the rule doesn't fail: the job runs already, waits for prerequisites, or another rule took the ticket from the agent. A job queued by a later event isn't moved.
 - When several rules of an event have a `queue`, the last one counts.
-- A job that `lotar serve` holds in its own memory isn't in the queue file and doesn't move.
+- A job that `lotar agent run --wait` holds in its own process isn't in the queue file and doesn't move. Every other waiting job is, also one that `lotar serve` queues.
 
 `lotar automation simulate` lists the move. The web UI shows it; its rule editor edits these rules only in YAML.
 
@@ -587,7 +587,7 @@ LoTaR moves the job after all rules of the event ran and their jobs are queued, 
 
 - A job runs on the ticket: the message is queued as its session's next turn, still in the same job, so the `job_completed` rules run after the agent has dealt with it. A job that runs [in another process](agent.md#jobs-in-other-processes) gets it too, through its session. For a `command` job, a job with the message is queued and starts when the running one ends.
 - No job runs: the ticket goes to its agent, which starts with the message as its prompt, as the next turn of the ticket's session of that profile where there is one (as `session: continue` does). The ticket's agent is its assignee when that is an agent profile, else the profile in `agent`, else the last agent profile it was assigned to. Without any of them the action fails and says so. Name `agent` when the last profile may be the wrong one: a ticket a merge agent handed back was last assigned to `@merge`.
-- The agent doesn't get the message now: the action leaves a comment on the ticket that says why (`Automation rule '<name>' told no agent on <ID> yet. ...`). Its job waits for a free slot under `agent.worktree.max_parallel_jobs` or for another merge of its repository, another job on the ticket is still waiting to start, the ticket waits for its prerequisites, it reached `max_iterations`, or the job couldn't start. A waiting job starts on its own when a slot frees up. It has no job log until then, and `lotar agent queue` (the queue file of `lotar` processes outside the server) doesn't list it.
+- The agent doesn't get the message now: the action leaves a comment on the ticket that says why (`Automation rule '<name>' told no agent on <ID> yet. ...`). Its job waits for a free slot under `agent.worktree.max_parallel_jobs` or for another merge of its repository, another job on the ticket is still waiting to start, the ticket waits for its prerequisites, it reached `max_iterations`, or the job couldn't start. A waiting job starts on its own when a slot frees up. It has no job log until then; `lotar agent queue` lists it with what it waits for.
 
 `message` takes the same templates as comments; `agent` (optional) is a profile name, with or without `@`. The `model`, `effort` and `provider` of the action's `agent` settings apply to a job it starts, which waits for the event's other rules like any other ([when each setting is filled in](#agent-run-settings)). A message to a running job goes out when the rule fires.
 

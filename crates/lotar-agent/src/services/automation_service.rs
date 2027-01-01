@@ -5003,9 +5003,13 @@ fn maybe_queue_agent_on_assignment(
         report_automation_failure(tasks_dir, &task.id, "agent assignment", &format!("Could not drop the job that waited for the prerequisites: {err}"));
     }
     let ticket = req.ticket_id.clone();
-    let started = if !ending && matches!(AgentJobService::orchestrator_mode(), AgentOrchestratorMode::Server) {
-        AgentJobService::start_job_with_tasks_dir(req, tasks_dir)
-            .map(|job| AgentJobService::waiting_reason(&job.id).map(|reason| format!("Agent job {} is queued: {reason}", job.id)))
+    let server = matches!(AgentJobService::orchestrator_mode(), AgentOrchestratorMode::Server);
+    // Its job may wait there from an earlier event: a second one doesn't
+    // start beside it (DEV-2542).
+    let started = if server && AgentQueueService::has_waiting(tasks_dir, &ticket, &agent_name) {
+        AgentQueueService::enqueue(tasks_dir, req).map(|_| Some(format!("{ticket} already has a job in the queue; it reads the ticket when it starts")))
+    } else if server && !ending {
+        AgentJobService::start_or_queue(req, tasks_dir).map(|why| why.map(|why| format!("The agent job is queued: {why}")))
     } else {
         AgentQueueService::enqueue(tasks_dir, req).map(|_| None)
     };

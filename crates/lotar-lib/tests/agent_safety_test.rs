@@ -2,9 +2,11 @@
 
 use crate::common;
 use common::TestFixtures;
+use common::env_mutex::EnvVarGuard;
 use common::git::{git, git_with};
 use lotar::api_types::{AgentJobCreateRequest, TaskCreate, TaskUpdate};
 use lotar::services::agent_job_service::AgentJobService;
+use lotar::services::agent_queue_service::AgentQueueService;
 use lotar::services::task_service::{TaskService, TaskUpdateContext};
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
@@ -58,6 +60,19 @@ fn wait_idle() {
         let stats = AgentJobService::queue_stats();
         stats.running == 0 && stats.queued == 0
     });
+}
+
+/// The queue's folder, for jobs that wait there until [`run_queue`].
+fn hold_queue(fixture: &TestFixtures) -> [EnvVarGuard; 2] {
+    let queue = fixture.get_temp_path().join("queue");
+    [EnvVarGuard::set("LOTAR_AGENT_QUEUE_DIR", queue.to_str().unwrap()), EnvVarGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1")]
+}
+
+/// Ends the running jobs, then runs the one that waited for their slot.
+fn run_queue(fixture: &TestFixtures) {
+    wait_idle();
+    AgentQueueService::run_worker(&fixture.tasks_root).unwrap();
+    wait_idle();
 }
 
 fn worker_command(fixture: &TestFixtures, ticket: &str) -> Command {
@@ -355,6 +370,7 @@ fn dispatched_cancellation_hands_off_once_after_teardown() {
         ),
         false,
     );
+    let _queue = hold_queue(&fixture);
     let replacement = fixture.get_temp_path().join("replacement.sh");
     fs::write(&replacement, "#!/bin/sh\nif kill -0 \"$(cat \"$LOTAR_TASKS_DIR/../old-pid\")\" 2>/dev/null; then exit 9; fi\nprintf replacement >> \"$LOTAR_TASKS_DIR/../replacement-count\"\n").unwrap();
     fs::set_permissions(&replacement, fs::Permissions::from_mode(0o755)).unwrap();
@@ -371,7 +387,7 @@ fn dispatched_cancellation_hands_off_once_after_teardown() {
     wait_until(|| fixture.get_temp_path().join("old-pid").exists());
     AgentJobService::cancel_job(&old.id).unwrap();
     AgentJobService::cancel_job(&old.id).unwrap();
-    wait_idle();
+    run_queue(&fixture);
     let jobs = AgentJobService::list_jobs();
     let replacements: Vec<_> = jobs.iter().filter(|job| job.agent.as_deref() == Some("replacement")).collect();
     assert_eq!(replacements.len(), 1, "cancellation handoff must not be lost or duplicated");
@@ -389,6 +405,7 @@ fn dispatched_cancellation_hands_off_once_after_teardown() {
 fn cancelled_dispatch_waits_for_inflight_start_before_handoff() {
     AgentJobService::set_orchestrator_mode(lotar::services::agent_job_service::AgentOrchestratorMode::Server);
     let (fixture, ticket) = setup("touch \"$LOTAR_TASKS_DIR/../old-executed\"", false);
+    let _queue = hold_queue(&fixture);
     let replacement = fixture.get_temp_path().join("replacement.sh");
     fs::write(&replacement, "#!/bin/sh\nexit 0\n").unwrap();
     fs::set_permissions(&replacement, fs::Permissions::from_mode(0o755)).unwrap();
@@ -424,7 +441,7 @@ automation:
     let while_blocked = AgentJobService::queue_stats();
     let before = TaskService::get(&storage, &ticket, None).unwrap();
     fs::write(fixture.get_temp_path().join("release-hook"), "").unwrap();
-    wait_idle();
+    run_queue(&fixture);
     assert_eq!(while_blocked.running, 1, "dispatched slot must stay owned during teardown");
     assert_eq!(before.assignee.as_deref(), Some("@safety"), "cancellation automation ran before teardown");
     assert!(before.comments.iter().all(|comment| comment.text != "deferred-handoff"));

@@ -32,7 +32,9 @@ impl Drop for Workspace {
 
 fn lotar(root: &std::path::Path) -> Command {
     let mut cmd = queue_lotar(root, root.join("queue"));
-    for name in ["LOTAR_TASKS_DIR", "LOTAR_WORKSPACE_ROOT", "LOTAR_AGENT_JOB_ID", "LOTAR_TICKET_ID", "LOTAR_AUTOMATION_EVENT"] {
+    for name in
+        ["LOTAR_AGENT_QUEUE_DISABLE_WORKER", "LOTAR_TASKS_DIR", "LOTAR_WORKSPACE_ROOT", "LOTAR_AGENT_JOB_ID", "LOTAR_TICKET_ID", "LOTAR_AUTOMATION_EVENT"]
+    {
         cmd.env_remove(name);
     }
     cmd
@@ -124,13 +126,17 @@ impl Workspace {
         self.request("POST", path, &body.to_string())
     }
 
-    /// The agent and status of each of the ticket's jobs in the server, oldest first.
+    /// The agent and status of each of the ticket's jobs in the server, oldest
+    /// first, then the one that waits in its queue.
     fn jobs(&self, ticket: &str) -> Vec<String> {
         let answer = self.request("GET", "/api/jobs", "");
         let mut jobs: Vec<_> =
             answer["data"]["jobs"].as_array().unwrap_or_else(|| panic!("{answer}")).iter().filter(|job| job["ticket_id"] == ticket).collect();
         jobs.sort_by_key(|job| job["created_at"].as_str().map(str::to_string));
-        jobs.iter().map(|job| format!("{} {}", job["agent"].as_str().unwrap_or("-"), job["status"].as_str().unwrap_or("-"))).collect()
+        let jobs = jobs.iter().map(|job| format!("{} {}", job["agent"].as_str().unwrap_or("-"), job["status"].as_str().unwrap_or("-")));
+        let pending = answer["data"]["queue"]["pending"].as_array().unwrap_or_else(|| panic!("{answer}"));
+        let waiting = pending.iter().filter(|entry| entry["ticket_id"] == ticket).map(|entry| format!("{} queued", entry["agent"].as_str().unwrap_or("-")));
+        jobs.chain(waiting).collect()
     }
 
     /// `<agent> <ticket>` per runner that started.
@@ -164,7 +170,7 @@ impl Workspace {
     /// it had run, and TEST-1 is as the change left it.
     fn never_runs(&self, left: &(String, Option<String>)) {
         self.go();
-        self.wait_for("the queue drains", |ws| ws.jobs("TEST-2") == ["fix completed"] && ws.jobs("TEST-1") == ["fix cancelled"]);
+        self.wait_for("the queue drains", |ws| ws.jobs("TEST-2") == ["fix completed"] && ws.jobs("TEST-1").is_empty());
         assert_eq!(self.ran(), ["fix TEST-2"]);
         assert_eq!(&self.ticket(), left);
     }
@@ -192,7 +198,7 @@ fn clearing_and_assigning_again_runs_one_job_with_its_end_rules() {
     let ws = Workspace::new();
     ws.run(&["assignee", "TEST-1", "--clear"]);
     ws.run(&["assignee", "TEST-1", "@fix"]);
-    assert_eq!(ws.jobs("TEST-1"), ["fix cancelled", "fix queued"]);
+    assert_eq!(ws.jobs("TEST-1"), ["fix queued"]);
     ws.go();
     ws.wait_for("the job's end rules ran", |ws| ws.ticket() == state("Review", Some("ravi")));
     assert_eq!(ws.ran(), ["fix TEST-2", "fix TEST-1"]);
@@ -203,7 +209,7 @@ fn a_rule_that_assigns_again_after_a_clear_starts_one_job() {
     let ws = Workspace::new();
     ws.run(&["task", "edit", "TEST-1", "--assignee", "", "--tag", "again"]);
     assert_eq!(ws.ticket(), state("Todo", Some("@fix")));
-    assert_eq!(ws.jobs("TEST-1"), ["fix cancelled", "fix queued"]);
+    assert_eq!(ws.jobs("TEST-1"), ["fix queued"]);
     ws.go();
     ws.wait_for("the job's end rules ran", |ws| ws.ticket() == state("Review", Some("ravi")));
     assert_eq!(ws.ran(), ["fix TEST-2", "fix TEST-1"]);
@@ -216,7 +222,6 @@ fn another_assignee_applies_at_once() {
     assert_eq!(answer["new_assignee"], "ravi", "{answer}");
     let message = "The queued @fix job left the queue without starting: TEST-1 was assigned to ravi while it waited.";
     assert_eq!(answer["dropped_job"]["message"], message, "{answer}");
-    assert!(answer["dropped_job"]["job_id"].as_str().is_some_and(|id| id.starts_with("job-")), "{answer}");
     ws.never_runs(&state("Todo", Some("ravi")));
 }
 
@@ -225,7 +230,7 @@ fn another_agent_gets_its_own_job() {
     let ws = Workspace::new();
     let said = ws.run(&["assignee", "TEST-1", "@review"]);
     assert!(said.contains("The queued @fix job didn't start: TEST-1 is assigned to @review now."), "{said}");
-    assert_eq!(ws.jobs("TEST-1"), ["fix cancelled", "review queued"]);
+    assert_eq!(ws.jobs("TEST-1"), ["review queued"]);
     ws.go();
     ws.wait_for("the job's end rules ran", |ws| ws.ticket() == state("Review", Some("ravi")));
     assert_eq!(ws.ran(), ["fix TEST-2", "review TEST-1"]);

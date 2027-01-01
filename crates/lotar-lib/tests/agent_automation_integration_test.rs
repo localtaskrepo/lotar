@@ -3890,14 +3890,16 @@ echo '{{\"type\":\"result\",\"subtype\":\"success\",\"is_error\":false,\"result\
 }
 
 /// DEV-525: a comment whose `tell_agent` job has to wait for a free slot
-/// says so on the ticket. The waiting job has no log yet and `lotar agent
-/// queue` doesn't list it, so the comment looked ignored.
+/// says so on the ticket. The waiting job has no log yet, so the comment
+/// looked ignored.
 #[cfg(unix)]
 #[test]
 fn tell_agent_says_on_the_ticket_when_its_job_waits_for_a_slot() {
     let _guard = lock_agent_tests();
     enable_server_mode();
     let fixtures = TestFixtures::new();
+    let _queue = common::env_mutex::EnvVarGuard::set("LOTAR_AGENT_QUEUE_DIR", fixtures.get_temp_path().join("queue").to_str().unwrap());
+    let _no_worker = common::env_mutex::EnvVarGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
     let script = write_stub_agent_script(
         fixtures.get_temp_path(),
         "stub-slow.sh",
@@ -3928,19 +3930,19 @@ echo '{\"type\":\"result\",\"subtype\":\"success\",\"is_error\":false,\"result\"
     TaskService::add_comment(&mut storage, &waiting.id, "retry and fix any issues").expect("comment");
     let task = TaskService::get(&storage, &waiting.id, None).expect("get task");
     assert_eq!(task.assignee.as_deref(), Some("@fix"));
-    let job = job_for_ticket(&waiting.id);
     // The status note goes to the ticket's event log, not into its file (DEV-1027).
     assert!(!task.comments.iter().any(|comment| comment.text.contains("told no agent")), "{:?}", task.comments);
     let events = lotar::services::ticket_event_log::load(&fixtures.tasks_root, &waiting.id);
     let said = events.iter().map(|event| event.text.as_str()).collect::<Vec<_>>();
     assert!(
         said.iter().any(|text| text.contains("told no agent")
-            && text.contains(&format!("Agent job {} is queued", job.id))
+            && text.contains("The agent job is queued")
             && text.contains("waiting for a free slot (1 of the global agent.worktree.max_parallel_jobs 1 running)")),
         "{said:?}"
     );
 
-    assert!(wait_for_job_status(&job.id, "completed", 10_000), "the queued job runs once the slot is free");
+    lotar::services::agent_queue_service::AgentQueueService::run_worker(&fixtures.tasks_root).expect("run the queue");
+    assert!(wait_for_job_status(&job_for_ticket(&waiting.id).id, "completed", 10_000), "the queued job runs once the slot is free");
 }
 
 /// DEV-524: an agent job that waits for an open prerequisite parks its

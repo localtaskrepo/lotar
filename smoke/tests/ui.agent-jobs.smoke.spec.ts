@@ -214,6 +214,14 @@ async function fetchJobsViaApi(serverUrl: string, ticketId?: string): Promise<Jo
     }));
 }
 
+/** The tickets whose jobs wait in the agent queue. */
+async function fetchQueuedTicketsViaApi(serverUrl: string): Promise<string[]> {
+    const response = await fetch(`${serverUrl}/api/jobs?limit=0`);
+    expect(response.ok).toBe(true);
+    const payload = (await response.json()) as { data: { queue: { pending: Array<{ ticket_id: string }> } } };
+    return payload.data.queue.pending.map((entry) => entry.ticket_id);
+}
+
 async function waitForJobStatusViaApi(serverUrl: string, ticketId: string, expected: string): Promise<JobRecord> {
     const deadline = Date.now() + WAIT_BUDGET_MS;
     while (Date.now() < deadline) {
@@ -1628,13 +1636,11 @@ describe.concurrent('UI Agent Jobs page smoke tests', () => {
                 }
 
                 // Deterministic precondition: with max_parallel_jobs 1 exactly
-                // one job runs while the other stays queued.
+                // one job runs while the other waits in the queue.
                 await waitUntil('exactly one running and one queued job', WAIT_BUDGET_MS, async () => {
                     const jobs = await fetchJobsViaApi(server.url);
-                    return (
-                        jobs.filter((job) => job.status === 'running').length === 1 &&
-                        jobs.filter((job) => job.status === 'queued').length === 1
-                    );
+                    const queued = await fetchQueuedTicketsViaApi(server.url);
+                    return jobs.length === 1 && jobs[0]?.status === 'running' && queued.length === 1;
                 });
 
                 await withPage(`${server.url}/agents`, async (page) => {
@@ -1645,10 +1651,28 @@ describe.concurrent('UI Agent Jobs page smoke tests', () => {
                     });
                     const trigger = page.getByRole('button', { name: 'Stop all', exact: true });
                     await page.setViewportSize({ width: 1280, height: 900 });
-                    // A queued job's age fits its column instead of running into the next one.
+                    // A queued job's age fits its column instead of running into the next one. The server holds no
+                    // queued job itself (the queue has them), so one is added to its answer.
+                    await page.route('**/api/jobs?*', async (route) => {
+                        if (!route.request().url().includes('active=true')) return route.fallback();
+                        const response = await route.fetch();
+                        const body = await response.json();
+                        body.data.jobs.push({
+                            ...body.data.jobs[0],
+                            id: 'job-held',
+                            status: 'queued',
+                            queued_at: new Date().toISOString(),
+                        });
+                        await route.fulfill({ response, json: body });
+                    });
+                    await page.getByRole('button', { name: 'Refresh jobs' }).click();
                     const queuedAge = page.getByTestId('agent-queued-job').locator('.queue-row__waits').first();
                     await expect.poll(() => queuedAge.textContent(), { timeout: 15_000 }).toMatch(/ago$/);
                     await expect.poll(() => queuedAge.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+                    await page.unrouteAll({ behavior: 'wait' });
+                    await page.getByRole('button', { name: 'Refresh jobs' }).click();
+                    await expect.poll(() => page.getByTestId('agent-queued-job').count(), { timeout: 15_000 }).toBe(0);
+                    await expect.poll(() => page.getByTestId('agent-queue-entry').count()).toBe(1);
                     await trigger.click();
                     const dialog = page.getByRole('dialog', { name: 'Stop all agent jobs', exact: true });
                     await dialog.waitFor({ state: 'visible' });
@@ -1685,8 +1709,9 @@ describe.concurrent('UI Agent Jobs page smoke tests', () => {
 
                     await waitUntil('stop-all to cancel every job', WAIT_BUDGET_MS, async () => {
                         const jobs = await fetchJobsViaApi(server.url);
-                        return jobs.length === 2 && jobs.every((job) => job.status === 'cancelled');
+                        return jobs.length === 1 && jobs[0]?.status === 'cancelled';
                     });
+                    expect(await fetchQueuedTicketsViaApi(server.url)).toEqual([]);
                     expect(cancelRequests).toBe(1);
                 });
             } finally {

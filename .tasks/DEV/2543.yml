@@ -1,0 +1,47 @@
+title: 'Agents page: Stop all stays disabled while jobs only wait in the queue'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2027-01-01T10:11:28.879477+00:00
+modified: 2027-01-01T10:11:30.607716+00:00
+effort: 2.19pt
+relationships:
+  depends_on:
+  - DEV-2542
+  related:
+  - DEV-2542
+description: |-
+  **Found** in the review of DEV-2542 (read in the code, not tried in a browser): with no job running and jobs waiting in the queue (a memory or provider hold, for example), **Stop all** on the Agents page can't be clicked.
+
+  - `hasCancelableJobs` in `view/features/agents/AgentJobs.vue` counts only `activeJobs`. Since DEV-2542 a job the server can't start at once is in `queue.pending`, not in `jobs`, so it isn't counted.
+  - `POST /api/jobs/cancel-all` does empty the queue; only the button and the check in `confirmStopAll` stop it. Jobs queued from the command line had the same gap before.
+  - Until then `lotar agent queue flush` empties the queue.
+
+  ## Fix
+  Count `queue.pending` too, in the button and in `confirmStopAll`, and read the queue again after the stop.
+
+  ## Done when
+  - [ ] A test in `view/__tests__/AgentJobs.spec.ts` with no active job and one `queue.pending` entry fails first, then passes: Stop all is enabled and calls `cancelAllAgentJobs`.
+  - [ ] With neither, the button stays disabled.
+tags:
+- agent-jobs
+- ui
+custom_fields:
+  provider: claudeAgent
+history:
+- at: 2027-01-01T10:11:29.776420+00:00
+  actor: claude
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2027-01-01T10:11:30.401386+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-2542"]}'
+- at: 2027-01-01T10:11:30.607716+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.19pt

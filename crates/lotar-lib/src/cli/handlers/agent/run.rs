@@ -114,8 +114,8 @@ impl AgentHandler {
             return Ok(());
         }
 
-        // Queued in another process's own queue (`lotar serve` with its
-        // slots full): no log yet, but changes may wait for it (DEV-1299).
+        // Queued in another process's own queue (`lotar agent run --wait` with
+        // no slot free): no log yet, but changes may wait for it (DEV-1299).
         if let Some(queued) = crate::services::agent_active_jobs::queued_elsewhere(&resolver.path).into_iter().find(|job| job.job_id == id) {
             if matches!(renderer.format, OutputFormat::Json) {
                 renderer.emit_json(&serde_json::json!({ "job": {

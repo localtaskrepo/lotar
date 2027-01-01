@@ -1,11 +1,11 @@
 title: 'Notifications: choose what to be told about, with or without sound, and follow a ticket'
-status: Merging
+status: HelpNeeded
 priority: High
 type: Feature
 reporter: claude
-assignee: '@merge'
+assignee: mallox
 created: 2027-01-01T07:20:17.693393+00:00
-modified: 2027-01-01T08:46:27.733610+00:00
+modified: 2027-01-01T09:57:27.554254+00:00
 relationships:
   blocks:
   - DEV-2536
@@ -197,6 +197,55 @@ comments:
 - date: 2027-01-01T08:41:21.536980+00:00
   author: automation
   text: Merged. Waiting for the first lotar next build that holds `207c45cc0` (schedule `lotar-next-upgrade`, hourly).
+- date: 2027-01-01T09:55:49.949459+00:00
+  author: automation
+  text: 'Live step incomplete. Run the remaining after-install checks in the ticket and confirm their results Revisions: `@localtaskrepo/lotar` at `207c45cc0`, `step lotar` at `52ed3202c`.'
+- date: 2027-01-01T09:55:50.189006+00:00
+  author: automation
+  text: 'Live failure handed to @fix: a new failure (owner 2026-12-19, STD-1179). The live check delivers again once its fix is merged or it is back in the queue.'
+- date: 2027-01-01T09:56:07.054064+00:00
+  author: claude
+  text: |-
+    Live, checked from the chat thread at 09:56 UTC: `lotar 0.18.0-next.137` holds commit `207c45cc0`, the server restarted on it at 09:53 UTC, lotar.pyxzl.net answers the follow request and serves the new `sw.js`. The owner's phone is still on, with the defaults (waiting Sound, followed Silent, the rest Off).
+
+    Nothing failed: the only step left is the Silent check on the owner's phone. I am asking for it in the chat thread and will record the answer here.
+- date: 2027-01-01T09:56:39.967977+00:00
+  author: claude
+  text: |-
+    Delivery worked; the live step stopped only because the Silent check on your phone is open. No code changed.
+
+    - The build running on https://lotar.pyxzl.net has the feature: `sw.js` passes on `silent`, and `/api/push/follow` answers.
+    - Options for a device that isn't subscribed are refused (404).
+    - One device is on. It kept its setting: waiting tickets with sound, followed tickets silent, the rest off.
+    - The "Done when" boxes are still unticked. Its tests item has a known gap, [DEV-2538](https://lotar.pyxzl.net/task/DEV-2538).
+  report:
+    checks:
+    - command: live build 0.18.0-next.137 serves the notification options and the follow bell's API
+      result: passed
+    - command: silent on a real phone
+      result: not_run
+      reason: needs the owner's phone
+    next: 'On silent: tick the After install item, then Blocked and clear the assignee. On sound or missing: @fix looks for the cause'
+  job: job-20270101T095553.387Z-3
+- date: 2027-01-01T09:56:39.967978+00:00
+  author: claude
+  text: |-
+    On your phone: lotar > Preferences > Notifications, set "A ticket starts waiting for you" to Silent and tap Send a test. Did it arrive without sound or vibration? (Phone not muted; set it back to Sound after if you like.)
+
+    Options:
+    - silent: Yes, it arrived silently (recommended)
+    - sound: It arrived, but with sound or vibration
+    - missing: No notification arrived
+  question:
+    options:
+    - key: silent
+      label: Yes, it arrived silently
+    - key: sound
+      label: It arrived, but with sound or vibration
+    - key: missing
+      label: No notification arrived
+    recommended: silent
+  job: job-20270101T095553.387Z-3
 references:
 - attachment: notifications-options-new-dark-1440.591b4ff88d8aaf15d4445f422f6acf1f.png
 - attachment: notifications-options-new-dark-390.7251c01e53c7cf9e89d909652ff683e7.png
@@ -236,6 +285,8 @@ references:
 - attachment: ticket-bell-new-dark-1920.af135425162a9323799bdef7d3289e6d.png
 - attachment: ticket-bell-new-light-1920.1270a163e1e7fa2b490838ccfa12c898.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aec02b474bc1529ed173f6e99a902141d5268f3b32c299259bfd23a5b5ab7302d
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A421f60baaf189c80f2d7304169c998f8360a671e54e3fcf42ce73e7c3adf246d
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1a733f05392cafd80d191298031c8205d4d0be153659c646542bcda7ec7517c9
 description: |-
   Notifications work (DEV-2515), but a device can only turn all of them on or off, and only for tickets that start waiting for you. The owner asked on 2026-12-31: "That works but don't we need some options, like on what events to notify. Do we also need a listen function? I think we can also configure how loud the notification should be. I'm any case we should provide at the options to the user that are available"
 
@@ -267,6 +318,7 @@ tags:
 - ui
 - continues
 - live-pending
+- triaged
 custom_fields:
   provider: claudeAgent
 history:
@@ -671,4 +723,59 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2534"]}'
+- at: 2027-01-01T09:55:50.923856+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: InProgress
+  - field: assignee
+    old: '@merge'
+    new: '@fix'
+- at: 2027-01-01T09:56:00.138537+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A421f60baaf189c80f2d7304169c998f8360a671e54e3fcf42ce73e7c3adf246d
+- at: 2027-01-01T09:56:51.018788+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2027-01-01T09:56:51.567471+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, continues, live-pending
+    new: ui, continues, live-pending, triage-start
+- at: 2027-01-01T09:56:51.920555+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@triage'
+  - field: tags
+    old: ui, continues, live-pending, triage-start
+    new: ui, continues, live-pending
+- at: 2027-01-01T09:56:56.841995+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, continues, live-pending
+    new: ui, continues, live-pending, triaged
+- at: 2027-01-01T09:56:57.731980+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1a733f05392cafd80d191298031c8205d4d0be153659c646542bcda7ec7517c9
+- at: 2027-01-01T09:57:27.554254+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@triage'
+    new: mallox
 fix_provider: claude

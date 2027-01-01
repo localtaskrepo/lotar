@@ -79,6 +79,16 @@ fn queued_workspace() -> Workspace {
     ws
 }
 
+/// A process of the test, ended with it.
+struct KillOnDrop(Child);
+
+impl Drop for KillOnDrop {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
+
 fn lotar(ws: &Workspace) -> Command {
     let mut cmd = queue_lotar(&ws.root, ws.root.join("queue"));
     cmd.env_remove("LOTAR_AGENT_QUEUE_DISABLE_WORKER");
@@ -500,40 +510,33 @@ fn resume_reports_a_worker_that_cannot_start_without_failing() {
     assert!(json["error"].as_str().is_some_and(|err| !err.is_empty()), "{json}");
 }
 
-/// DEV-1649: the jobs `lotar serve` holds in its memory while its slots are
-/// full are named, not only counted, also beside an entry in the queue file.
+/// DEV-1649: the jobs `lotar agent run --wait` holds in its memory while the
+/// slots are full are named, not only counted, also beside an entry in the
+/// queue file.
 #[test]
 fn queue_names_the_jobs_another_process_holds_in_memory() {
     let ws = workspace("agent:\n  memory_gate:\n    enabled: false\n  worktree:\n    max_parallel_jobs: 1\n");
     for title in ["third", "fourth"] {
         assert!(lotar(&ws).args(["add", title]).status().unwrap().success());
     }
-    let server = serve(&ws);
-    let submit = |request: serde_json::Value| -> serde_json::Value {
-        let url = format!("{}/api/jobs", server.origin.trim_end_matches('/'));
-        let reply: serde_json::Value = ureq::post(url).send_json(request).unwrap().body_mut().read_json().unwrap();
-        reply["data"]["job"].clone()
+    let run = |ticket: &str, agent: &str| {
+        let args = ["agent", "run", ticket, "go", "--agent", agent, "--wait"];
+        KillOnDrop(lotar(&ws).args(args).stdout(Stdio::null()).stderr(Stdio::null()).spawn().unwrap())
     };
-    submit(serde_json::json!({"ticket_id": "TEST-1", "agent": "slow", "prompt": "go"}));
+    let _slow = run("TEST-1", "slow");
     assert!(wait_for(&ws.marker, Duration::from_secs(15)), "the slow job did not start");
-    let held = [
-        submit(serde_json::json!({"ticket_id": "TEST-3", "agent": "quick", "prompt": "go"})),
-        submit(serde_json::json!({"ticket_id": "TEST-2", "agent": "slow", "prompt": "go"})),
-    ];
-    let waits_for = format!("waiting in the memory of lotar process {}, which starts it", server.child.id());
-    let expected: Vec<serde_json::Value> = held
-        .iter()
-        .map(|job| {
-            serde_json::json!({
-                "ticket_id": job["ticket_id"],
-                "job_id": job["id"],
-                "agent": job["agent"],
-                "queued_at": job["queued_at"],
-                "owner_pid": server.child.id(),
-                "waits_for": waits_for,
-            })
-        })
-        .collect();
+    let mut held = Vec::new();
+    for (ticket, agent) in [("TEST-3", "quick"), ("TEST-2", "slow")] {
+        held.push((ticket, agent, run(ticket, agent)));
+        wait_for_queue(&ws, "the job is not held", |json| json["queued_in_memory"].as_array().map(Vec::len) == Some(held.len()));
+    }
+    let expected = queue_json(&ws, &[])["queued_in_memory"].as_array().unwrap().clone();
+    for (job, (ticket, agent, process)) in expected.iter().zip(&held) {
+        assert_eq!(job["ticket_id"], *ticket, "{job}");
+        assert_eq!(job["agent"], *agent, "{job}");
+        assert_eq!(job["owner_pid"], process.0.id(), "{job}");
+        assert_eq!(job["waits_for"], format!("waiting in the memory of lotar process {}, which starts it", process.0.id()), "{job}");
+    }
     let rows = || {
         let out = lotar(&ws).args(["agent", "queue"]).output().unwrap();
         let text = String::from_utf8_lossy(&out.stdout).to_string();

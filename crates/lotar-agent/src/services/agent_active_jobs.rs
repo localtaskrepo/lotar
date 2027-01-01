@@ -1261,8 +1261,8 @@ pub fn cancel_requested(tasks_dir: &Path, job_id: &str) -> bool {
     safe_name(job_id).is_some_and(|name| dir(tasks_dir).join(format!("{name}.cancel")).exists())
 }
 
-/// A job waiting in a process's own queue (`lotar serve` with its slots
-/// full), so other processes count it as queued (DEV-871).
+/// A job waiting in a process's own queue (`lotar agent run --wait` with
+/// no slot free), so other processes count it as queued (DEV-871).
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct QueuedJob {
     pub job_id: String,

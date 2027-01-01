@@ -43,7 +43,7 @@ impl AgentJobService {
 
     pub fn start_api_job(req: AgentJobCreateRequest, resolver: &TasksDirectoryResolver) -> LoTaRResult<AgentJob> {
         Self::check_refusal(&req, &resolver.path)?;
-        Self::start_job_with_tasks_dir_mode(req, &resolver.path, JobStartMode::PersistWhenUsageHeld)
+        Self::start_job_with_tasks_dir_mode(req, &resolver.path, JobStartMode::QueueWithId)
     }
 
     /// Whether automation's refusal rules let the caller start this job
@@ -122,7 +122,24 @@ impl AgentJobService {
     }
 
     pub fn start_job_with_tasks_dir_mode(req: AgentJobCreateRequest, tasks_dir: &std::path::Path, mode: JobStartMode) -> LoTaRResult<AgentJob> {
-        Self::start_job_inner(req, tasks_dir, mode, None)
+        Self::start_job_inner(req, tasks_dir, mode, None).map(|(job, _)| job)
+    }
+
+    /// Start a job automation asks for, or put it in the queue file while it
+    /// can't start (DEV-2542): why it waits there, `None` once it starts.
+    pub(crate) fn start_or_queue(req: AgentJobCreateRequest, tasks_dir: &std::path::Path) -> LoTaRResult<Option<String>> {
+        Self::start_job_inner(req, tasks_dir, JobStartMode::QueueWithoutId, None).map(|(job, waits)| job.last_message.filter(|_| waits))
+    }
+
+    /// Put a job that can't start now in the queue file, as `mode` says;
+    /// `job` tells why it waits. Call it without the job registry's lock.
+    fn wait_in_queue(tasks_dir: &std::path::Path, mode: JobStartMode, req: AgentJobCreateRequest, job: AgentJob) -> LoTaRResult<(AgentJob, bool)> {
+        if mode == JobStartMode::QueueWithoutId {
+            AgentQueueService::enqueue(tasks_dir, req)?;
+        } else if !AgentQueueService::enqueue_job(tasks_dir, &req, &job.id, &job.created_at)? {
+            return Err(LoTaRError::TicketBusy(TicketBusy { ticket: job.ticket_id, held_by: None }));
+        }
+        Ok((job, true))
     }
 
     /// Start a job the queue worker took from the queue: right away, and
@@ -132,7 +149,7 @@ impl AgentJobService {
     /// job recorded; `after_limit` when it retries a job paused on a usage
     /// limit. `queued_at` is when its queue entry was queued.
     pub(crate) fn start_queued_job(req: AgentJobCreateRequest, tasks_dir: &std::path::Path, entry: AgentQueueEntry) -> LoTaRResult<AgentJob> {
-        Self::start_job_inner(req, tasks_dir, JobStartMode::Immediate, Some(entry))
+        Self::start_job_inner(req, tasks_dir, JobStartMode::Immediate, Some(entry)).map(|(job, _)| job)
     }
 
     /// The provider and signing scope at dispatch. A job whose profile
@@ -203,12 +220,13 @@ impl AgentJobService {
         req.session = Some(crate::config::types::AgentSession::Fresh);
     }
 
+    /// The job, and whether it waits in the queue file instead of in this process.
     pub(super) fn start_job_inner(
         req: AgentJobCreateRequest,
         tasks_dir: &std::path::Path,
         mode: JobStartMode,
         queued: Option<AgentQueueEntry>,
-    ) -> LoTaRResult<AgentJob> {
+    ) -> LoTaRResult<(AgentJob, bool)> {
         let ticket_id = req.ticket_id.trim().to_string();
         if ticket_id.is_empty() {
             return Err(LoTaRError::ValidationError("Ticket id is required".to_string()));
@@ -238,6 +256,7 @@ impl AgentJobService {
         // profile's.
         let req = AgentJobCreateRequest { quota_function: job_function(Some(&req), &profile), ..req };
         let respect_limits = mode != JobStartMode::Immediate;
+        let waits_in_file = matches!(mode, JobStartMode::QueueWithId | JobStartMode::QueueWithoutId);
         let pauses = if respect_limits { AgentQueueService::pauses(tasks_dir) } else { Vec::new() };
         let gate_limited =
             (respect_limits && config.agent().agent_provider_gate.max_parallel_jobs > 0) || avoids_ticket_author(tasks_dir, &ticket_id, &profile);
@@ -358,14 +377,10 @@ impl AgentJobService {
             return Err(busy(Some(hold.describe())));
         }
 
-        if mode == JobStartMode::PersistWhenUsageHeld
-            && let Some(pause) = pauses.iter().find(|pause| pause.reason == PauseReason::Usage && pause.holds(&scope))
-        {
-            let req = AgentJobCreateRequest { ticket_id: ticket_id.clone(), ..req };
-            if !AgentQueueService::enqueue_job(tasks_dir, &req, &job_id, &created_at)? {
-                return Err(busy(None));
-            }
-            return Ok(queued_job(job_id, req, profile, created_at, Some(pause.waits_for_scope(&scope))));
+        if waits_in_file && let Some(pause) = pauses.iter().find(|pause| pause.holds(&scope)) {
+            let req = AgentJobCreateRequest { ticket_id, ..req };
+            let job = queued_job(job_id, req.clone(), profile, created_at, Some(pause.waits_for_scope(&scope)));
+            return Self::wait_in_queue(tasks_dir, mode, req, job);
         }
 
         // From the slot check until the job's record is saved, no other
@@ -398,11 +413,10 @@ impl AgentJobService {
             // Nobody would hand over a job this process takes now (DEV-2296).
             if registry.exiting && queue_entry.is_none() {
                 drop(registry);
-                let req = AgentJobCreateRequest { ticket_id: ticket_id.clone(), ..req };
-                if !AgentQueueService::enqueue_job(tasks_dir, &req, &job_id, &created_at)? {
-                    return Err(busy(None));
-                }
-                return Ok(queued_job(job_id, req, profile, created_at, Some("the next lotar process, as this one exits".to_string())));
+                let req = AgentJobCreateRequest { ticket_id, ..req };
+                let why = "waiting for the next lotar process, as this one exits".to_string();
+                let job = queued_job(job_id, req.clone(), profile, created_at, Some(why));
+                return Self::wait_in_queue(tasks_dir, mode, req, job);
             }
 
             // The limits are the queue worker's, counting every process's jobs (DEV-646).
@@ -411,24 +425,6 @@ impl AgentJobService {
             // end of this block: the other tasks folders count it (DEV-987).
             let mut provider_slots = respect_limits.then(|| crate::services::provider_gate::ProviderSlots::admit(tasks_dir, &own_providers(&registry)));
             let slot_wait = match mode {
-                JobStartMode::RespectLimits | JobStartMode::PersistWhenUsageHeld
-                    if !held
-                        && memory_hold
-                        && host_takes_held(tasks_dir, is_merge_job, light)
-                        && host_while_held(tasks_dir, &ticket_id, req.agent.as_deref(), &job_id) =>
-                {
-                    memory_hold = false;
-                    None
-                }
-                JobStartMode::RespectLimits | JobStartMode::PersistWhenUsageHeld if !held => {
-                    // A provider full on the Mac leaves the profile's agent
-                    // host, whose jobs count against its `max_jobs` (DEV-1101).
-                    match provider_slots.as_ref().and_then(|slots| slots.wait_reason(&scope.provider)) {
-                        Some(reason) => host_or(tasks_dir, &ticket_id, req.agent.as_deref(), &job_id, reason),
-                        None => host_or_wait(&registry, tasks_dir, &ticket_id, req.agent.as_deref(), &job_id, light, QueueRank::Normal)?,
-                    }
-                }
-                JobStartMode::RespectLimits | JobStartMode::PersistWhenUsageHeld => None,
                 JobStartMode::Immediate => {
                     #[cfg(feature = "machine")]
                     if let Some(placement) = crate::services::agent_hosts::take_reserved(&ticket_id) {
@@ -436,17 +432,34 @@ impl AgentJobService {
                     }
                     None
                 }
+                _ if !held
+                    && memory_hold
+                    && host_takes_held(tasks_dir, is_merge_job, light)
+                    && host_while_held(tasks_dir, &ticket_id, req.agent.as_deref(), &job_id) =>
+                {
+                    memory_hold = false;
+                    None
+                }
+                _ if !held => {
+                    // A provider full on the Mac leaves the profile's agent
+                    // host, whose jobs count against its `max_jobs` (DEV-1101).
+                    match provider_slots.as_ref().and_then(|slots| slots.wait_reason(&scope.provider)) {
+                        Some(reason) => host_or(tasks_dir, &ticket_id, req.agent.as_deref(), &job_id, reason),
+                        None => host_or_wait(&registry, tasks_dir, &ticket_id, req.agent.as_deref(), &job_id, light, QueueRank::Normal)?,
+                    }
+                }
+                _ => None,
             };
             let merge_slot_busy = is_merge_job && (has_active_merge_job(&registry, tasks_dir) || merge_elsewhere(tasks_dir).is_some());
             // Asked only when nothing else queues the job, as asking keeps
-            // its place in the lock's line (DEV-1192).
+            // its place in the lock's line (DEV-1192). For a merge that waits
+            // in the queue file the worker keeps it.
             let held_otherwise = slots_lock.is_none() || memory_hold || held || slot_wait.is_some() || merge_slot_busy;
-            let merge_lock_wait = !held_otherwise
-                && merge_lock_gated
-                && (checks_here_first || job_host(&job_id).is_none())
-                && Self::merge_waits_for_check_lock(tasks_dir, &ticket_id, false, true).is_some();
+            let merge_lock_wait = (!held_otherwise && merge_lock_gated && (checks_here_first || job_host(&job_id).is_none()))
+                .then(|| Self::merge_waits_for_check_lock(tasks_dir, &ticket_id, waits_in_file, !waits_in_file))
+                .flatten();
 
-            should_queue = respect_limits && (held_otherwise || merge_lock_wait);
+            should_queue = respect_limits && (held_otherwise || merge_lock_wait.is_some());
             if should_queue {
                 release_host(&job_id);
             } else if let Some(slots) = provider_slots.as_mut().filter(|_| job_host(&job_id).is_none()) {
@@ -456,6 +469,29 @@ impl AgentJobService {
             queued_at = queued_from.or_else(|| should_queue.then(|| created_at.clone()));
             registry.max_parallel_jobs =
                 crate::config::resolution::config_for_project(tasks_dir, None).ok().and_then(|global| global.agent().agent_worktree.max_parallel_jobs);
+
+            if should_queue && waits_in_file {
+                let job_kind = crate::services::launch_gate::JobKind { light, merge: is_merge_job };
+                let why = memory_hold
+                    .then(|| crate::services::launch_gate::first_status(tasks_dir, job_kind))
+                    .flatten()
+                    .map(|hold| format!("waiting for {}: {}", hold.waits_for, hold.description))
+                    .or(slot_wait)
+                    .or(merge_lock_wait)
+                    .or_else(|| {
+                        merge_slot_busy
+                            .then(|| merge_slot_holder(&registry, tasks_dir))
+                            .flatten()
+                            .map(|ticket| format!("waiting for the merge of {ticket} to end"))
+                    })
+                    .unwrap_or_else(|| "waiting in the job queue".to_string());
+                // The queue takes the registry's lock.
+                drop(registry);
+                drop(slots_lock);
+                let req = AgentJobCreateRequest { ticket_id, ..req };
+                let job = queued_job(job_id, req.clone(), profile, created_at, Some(why));
+                return Self::wait_in_queue(tasks_dir, mode, req, job);
+            }
 
             // Compute workspace root (parent of tasks_dir)
             let workspace_root = tasks_dir_buf.parent().map(|p| p.to_path_buf()).unwrap_or_else(|| tasks_dir_buf.clone());
@@ -571,7 +607,7 @@ impl AgentJobService {
             });
         }
 
-        Ok(get_job_dto(&job_id).unwrap_or_else(|| AgentJob {
+        let job = get_job_dto(&job_id).unwrap_or_else(|| AgentJob {
             id: job_id,
             project: job_project(&req.ticket_id),
             ticket_id: req.ticket_id,
@@ -597,7 +633,8 @@ impl AgentJobService {
             question: None,
             host: None,
             texts_at: None,
-        }))
+        });
+        Ok((job, false))
     }
 
     /// Finish the jobs whose process exited before they ended, as a worker
@@ -801,11 +838,7 @@ impl AgentJobService {
         let Some(entry) = AgentQueueService::remove_job(tasks_dir, id)? else {
             return Ok(None);
         };
-        Ok(queued_entry_job(tasks_dir, entry, None).map(|mut job| {
-            job.status = AgentJobStatus::Cancelled.as_str().to_string();
-            job.finished_at = Some(time::now_rfc3339());
-            job
-        }))
+        Ok(cancelled_entry_job(tasks_dir, entry))
     }
 
     /// Get queue statistics
@@ -1147,6 +1180,46 @@ impl AgentJobService {
 
         Ok(cancelled)
     }
+
+    /// Cancel the jobs of these tasks folders that wait in their queue files
+    /// or run in any process, and every job of this process. Returns how many
+    /// it cancelled and those with a job ID: an entry automation queued has none.
+    pub fn cancel_all_jobs_in(tasks_dirs: &[std::path::PathBuf]) -> LoTaRResult<(usize, Vec<AgentJob>)> {
+        // The queues first: a slot that frees starts their next job.
+        let mut waiting = Vec::new();
+        for tasks_dir in tasks_dirs {
+            waiting.extend(AgentQueueService::take_waiting_jobs(tasks_dir)?.into_iter().map(|entry| (tasks_dir, entry)));
+        }
+        let mut jobs = Self::cancel_all_jobs()?;
+        let mut count = jobs.len() + waiting.len();
+        jobs.extend(waiting.into_iter().filter_map(|(tasks_dir, entry)| cancelled_entry_job(tasks_dir, entry)));
+        let elsewhere: Vec<_> = tasks_dirs
+            .iter()
+            .flat_map(|tasks_dir| agent_active_jobs::list(tasks_dir).into_iter().map(move |job| (tasks_dir, job)))
+            .filter(|(_, job)| job.owner_pid != std::process::id())
+            .collect();
+        // Ask all of them before waiting for each.
+        for (tasks_dir, job) in &elsewhere {
+            agent_active_jobs::request_cancel(tasks_dir, &job.job_id);
+        }
+        for (tasks_dir, job) in elsewhere {
+            match Self::cancel_job_in(tasks_dir, &job.job_id) {
+                Ok(Some(job)) => {
+                    count += 1;
+                    jobs.push(job);
+                }
+                // The request above ended it.
+                Err(LoTaRError::JobEnded { status, .. }) if status == AgentJobStatus::Cancelled.as_str() => {
+                    count += 1;
+                    jobs.extend(saved_job(tasks_dir, &job.job_id).map(|saved| saved_job_dto(&saved, false)));
+                }
+                Ok(None) | Err(LoTaRError::JobEnded { .. }) => {}
+                Err(err) => return Err(err),
+            }
+        }
+        Ok((count, jobs))
+    }
+
     /// Cancel every job of this process and wait (up to `timeout`) until
     /// they are finalized: cancelled status, job_cancelled automation,
     /// worktree handling. For processes that are about to exit.

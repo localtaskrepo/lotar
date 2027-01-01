@@ -215,8 +215,8 @@ pub(crate) fn agent_job_states(tasks_dir: &Path) -> Vec<(String, AgentJobState)>
         states.push((entry.ticket_id, AgentJobState::Queued));
     }
     states.extend(AgentQueueService::list_parked(tasks_dir).unwrap_or_default().into_iter().map(|parked| (parked.entry.ticket_id, AgentJobState::Queued)));
-    // Jobs a process (`lotar serve`, this one or another) holds in its memory
-    // while its slots are full.
+    // Jobs a process (`lotar agent run --wait`, this one or another) holds in
+    // its memory while the slots are full.
     states.extend(AgentJobService::queued_tickets(tasks_dir).into_iter().map(|ticket| (ticket, AgentJobState::Queued)));
     states.extend(agent_active_jobs::queued_elsewhere(tasks_dir).into_iter().map(|job| (job.ticket_id, AgentJobState::Queued)));
     states
