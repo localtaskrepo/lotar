@@ -157,6 +157,68 @@ describe('Phone layout of pages without their own phone run', () => {
         }
     });
 
+    it("breaks a long word in a rule's text instead of scrolling sideways", async ({ expect }) => {
+        const url = `https://example.com/${'longpath'.repeat(9)}`;
+        const workspace = await SmokeWorkspace.create({
+            name: 'phone-rule-long-word-',
+            seedFiles: {
+                '.tasks/config.yml': 'default.project: PHONE\n',
+                '.tasks/automation.yml': stringify({
+                    automation: {
+                        rules: [
+                            { name: 'Comment', on: { manual: { comment: url }, created: { comment: url } } },
+                            { name: url, on: { created: { run: `/opt/${'longpath'.repeat(9)}` } } },
+                        ],
+                    },
+                }),
+            },
+        });
+        try {
+            const task = await workspace.addTask('Long word task');
+            const server = await startLotarServer(workspace);
+            try {
+                await withPage(
+                    `${server.url}/automations`,
+                    async (page) => {
+                        const fits = (locator: Locator, label: string) =>
+                            expect
+                                .poll(() => locator.evaluate((el) => el.scrollWidth - el.clientWidth), {
+                                    message: label,
+                                })
+                                .toBeLessThanOrEqual(1);
+                        await page.getByTestId('automation-rule-1').waitFor();
+                        expect(await page.getByTestId('automation-rule-0').textContent()).toContain('longpathlongpath');
+                        await fits(page.locator('html'), 'rules');
+
+                        await page.getByTestId('automation-run-0').click();
+                        const preview = page.getByTestId('automation-run-preview');
+                        await preview.waitFor();
+                        await fits(preview, 'run preview');
+                        await page.getByRole('button', { name: 'Close dialog' }).click();
+
+                        await page.getByTestId('automation-edit-0').click();
+                        const sentence = page.getByTestId('automation-rule-sentence');
+                        await sentence.waitFor();
+                        await fits(sentence, 'rule dialog summary');
+
+                        await page.goto(`${server.url}/automations`);
+                        await page.getByRole('button', { name: 'Simulator' }).click();
+                        await page.getByLabel('Event type').selectOption('created');
+                        await page.getByLabel('Ticket ID').fill(task.id);
+                        await page.getByRole('button', { name: 'Simulate', exact: true }).click();
+                        await page.locator('.simulated-action').first().waitFor();
+                        await fits(page.locator('html'), 'simulator');
+                    },
+                    { context: { viewport: { width: WIDTH, height: 844 } } },
+                );
+            } finally {
+                await server.stop();
+            }
+        } finally {
+            await workspace.dispose();
+        }
+    });
+
     for (const colorScheme of ['light', 'dark'] as const) {
         it(`keeps the task panel's activity tabs clear of the tab's buttons in ${colorScheme}`, async ({ expect }) => {
             const workspace = await SmokeWorkspace.create({ name: `phone-activity-tabs-${colorScheme}-` });

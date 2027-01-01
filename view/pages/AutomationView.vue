@@ -595,6 +595,12 @@ onUnmounted(() => {
   font-weight: 500;
 }
 
+.rule-ref,
+.action-description,
+.simulation-warnings {
+  overflow-wrap: anywhere;
+}
+
 .simulation-warnings {
   margin: 12px 0 0 0;
   padding-left: 18px;

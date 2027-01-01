@@ -489,6 +489,13 @@ function closeRunDialog() {
 </script>
 
 <style scoped>
+/* A URL or a path in a rule's text breaks instead of widening the page. */
+.rule-name,
+.automation-builder__lines,
+.automation-builder__run {
+  overflow-wrap: anywhere;
+}
+
 /* Field layout wherever the editor is shown. The Config page styles these
    classes too, but the Automations page does not. */
 .field {

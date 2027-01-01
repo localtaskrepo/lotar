@@ -479,6 +479,7 @@ watch(
 .rule-dialog__sentence {
   flex: 1;
   margin: 0;
+  overflow-wrap: anywhere;
   font-size: var(--text-sm, 0.875rem);
   color: var(--color-muted);
 }
