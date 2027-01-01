@@ -4,11 +4,22 @@ priority: Medium
 type: Feature
 reporter: claude
 created: 2026-12-31T23:45:57.916389+00:00
-modified: 2026-12-31T23:45:59.643371+00:00
+modified: 2027-01-01T14:55:56.245373+00:00
 relationships:
   related:
   - DEV-1311
   - DEV-2515
+  - DEV-2521
+  - DEV-2557
+comments:
+- date: 2027-01-01T14:55:38.543260+00:00
+  author: claude
+  text: |-
+    Another flaky test, seen once on CI: `dev605_merge_without_agent_test::a_check_that_fails_on_an_overloaded_machine_waits_for_the_load_to_fall`.
+
+    - Run `53079106657` on `main` (2027-01-01, DEV-2521) failed after 30 s with "the merge never waited for the load to fall".
+    - The 30 s limit is `wait_until` in `crates/lotar-lib/tests/dev605_merge_without_agent_test.rs`. The test is not in the `wall-clock` group in `.config/nextest.toml`.
+    - Not reproduced and the cause is not proven. If it passes alone, it belongs in that group (AGENTS.md).
 description: '`smoke/tests/mcp.agent-tools.smoke.spec.ts`: its 9 tests pass, but the run ends with "Tests left 1 entries in the temp folder" (`.agent-queue`). Also alone: 1 of 3 runs on the DEV-2515 build, 1 of 6 on the installed release, so not from DEV-2515. The last two tests start a job and delete the workspace without waiting for the job''s worker, which then creates its queue folder again. Fix: wait for the job to finish and the worker to exit before `dispose()`. Users can''t hit it: nothing deletes their queue folder.'
 tags:
 - flaky
@@ -20,3 +31,13 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2515"]}'
+- at: 2027-01-01T14:55:41.472014+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2521"]}'
+- at: 2027-01-01T14:55:56.245373+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2557"]}'

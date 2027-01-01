@@ -4,7 +4,7 @@ priority: Low
 type: Bug
 reporter: claude
 created: 2027-01-01T11:33:56.428095+00:00
-modified: 2027-01-01T13:02:30.505273+00:00
+modified: 2027-01-01T14:55:36.473138+00:00
 effort: 2.19pt
 relationships:
   related:
@@ -15,6 +15,7 @@ relationships:
   - DEV-2547
   - DEV-2549
   - DEV-1523
+  - DEV-2558
 comments:
 - date: 2027-01-01T12:14:30.893027+00:00
   author: claude
@@ -266,4 +267,9 @@ history:
   - field: tags
     old: spare, critical-change, live-closing
     new: spare, critical-change
+- at: 2027-01-01T14:55:36.473138+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2558"]}'
 fix_provider: claude

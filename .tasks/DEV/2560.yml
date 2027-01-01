@@ -1,0 +1,100 @@
+title: 'Task panel: switching tickets while an input method is composing puts the old ticket''s description into the new one'
+status: Reviewing
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@review'
+created: 2027-01-01T15:18:09.416556+00:00
+modified: 2027-01-01T15:33:54.156164+00:00
+effort: 2.21pt
+relationships:
+  related:
+  - DEV-2556
+comments:
+- date: 2027-01-01T15:31:02.434911+00:00
+  author: claude
+  text: |-
+    Opening another ticket while a word is still being composed no longer puts the old ticket's description into the new one.
+
+    - **Cause, different from the ticket text:** from ticket to ticket, the text field is replaced while the next ticket loads. The old, removed field could still write its text into the form. Only going from a ticket to a new task kept the same field.
+    - **Fix:** each ticket gets its own field (`:key` in `TaskPanelDescription.vue`), and a removed field of another ticket is ignored (`useTaskDescriptionEditor.ts`). A word finished after switching to Preview on the same ticket is still kept.
+    - **Specs:** in `TaskPanel.attachFiles.spec.ts`. The word ends while the next ticket loads, after it loaded, or in a new task: these three failed before the fix. The first two also check that leaving the field saves nothing. A fourth spec covers Preview and passed before too.
+    - **Not tried in a real browser** or with a real input method: no browser starts in this sandbox.
+    - **No screenshots, no `ui` tag:** nothing visible changes.
+    - **Overlap:** DEV-2556 (`82bce01dd`, in review) changes the same composable and spec. Both merge without conflict, and the combined spec file passes (33 tests). `main` has nothing new.
+    - The work is staged, not committed: lotar commits it when this job ends.
+  report:
+    checks:
+    - command: vitest TaskPanel.attachFiles.spec.ts
+      result: passed
+    - command: npm run lint:frontend, lint:js, fmt:js:check, lint:gates:js, lint:fmt
+      result: passed
+    - command: npm run lint:backend, lint:workflows, cargo machete, vulture
+      result: not_run
+      reason: no Rust, workflow or Python change
+    - command: npm run test:changed (unit)
+      result: passed
+    - command: 'npm run test:changed (smoke: perf.budgets)'
+      result: not_run
+      reason: the sandbox can't start a browser
+    next: Review, then merge; the merge runs the smoke suite
+  job: job-20270101T152517.542Z-23
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1b998e642cd44bd0d4b6d40bee0552a275b65897ac0634fe59026e71d7f45999
+description: |-
+  Open a ticket's description for editing, start composing a word with an input method, and have the panel switch to another ticket before the word ends. The form then holds the old ticket's text for the new ticket, and the next save could write it there.
+
+  Found working on DEV-2556, in `view/components/task-panel/TaskPanelDescription.vue`. The textarea stays the same element across tickets. Vue's `v-model` doesn't update a field that is composing, so it still shows the old text; `compositionend` then writes that into `form.description`. Older than DEV-2556.
+
+  Reproduced in jsdom, in `view/__tests__/TaskPanel.attachFiles.spec.ts`: `TP-1` has `end`, `compositionstart`, `setProps({ taskId: 'TP-2' })` whose description is `other`, `compositionend`. `form.description` is `end`, expected `other`. Not tried in a real browser: a click elsewhere normally ends the composition first, so it probably needs a switch without one (browser back, a gesture). The save was not tested.
+
+  ## Done when
+
+  - [x] After a ticket switch during composition, the new ticket's description is unchanged in the form and in what is saved.
+  - [x] A spec covers it and fails before the fix.
+tags:
+- web-ui
+- spare
+history:
+- at: 2027-01-01T15:18:17.697260+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.21pt
+- at: 2027-01-01T15:23:48.672458+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: web-ui
+    new: web-ui, spare
+- at: 2027-01-01T15:23:48.921239+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2027-01-01T15:25:58.773986+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2027-01-01T15:26:02.748725+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1b998e642cd44bd0d4b6d40bee0552a275b65897ac0634fe59026e71d7f45999
+- at: 2027-01-01T15:31:01.555471+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +2 -2 lines
+- at: 2027-01-01T15:33:54.156164+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

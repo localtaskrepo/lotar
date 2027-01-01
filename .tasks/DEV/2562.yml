@@ -1,0 +1,116 @@
+title: Sprint review lists remaining tickets as AB-1, AB-10, AB-2, and stats time-in-status orders equal tickets by folder order, so --limit keeps arbitrary ones
+status: Reviewing
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@review'
+created: 2027-01-01T15:24:27.012671+00:00
+modified: 2027-01-01T15:41:34.615261+00:00
+effort: 2.21pt
+relationships:
+  related:
+  - DEV-2559
+  - DEV-2040
+  - DEV-1906
+  - DEV-2561
+comments:
+- date: 2027-01-01T15:24:53.389982+00:00
+  author: claude
+  text: 'Correction to the first "Done when" box: `sprint review` has no REST route, so it means text and JSON output only.'
+- date: 2027-01-01T15:41:09.776044+00:00
+  author: claude
+  text: |-
+    Both lists now put equal tickets in ID order, `AB-2` before `AB-10`
+
+    - **`sprint review`**: remaining tickets go by status as before, then by ticket ID (`sprint_reports.rs`). Text and JSON share the list; there is no REST route (comment 1).
+    - **`stats time-in-status`**: longest total first as before, equal totals by ticket ID, settled before `--limit` cuts (`stats/status.rs`). JSON fields are unchanged.
+    - **Tests**: one new test per command, in text and JSON, with IDs across 9 and 10. The stats one has a limit that cuts through a tie, with and without `--global`. Both failed without the fix.
+    - **Docs**: `docs/help/stats.md` says how ties are ordered.
+    - **Overlap**: nothing on main touches these files and the trial merge is clean. DEV-2561 is changing `stats/status.rs` right now, in other lines; I commented there.
+    - No commit hash: the sandbox can't sign, so lotar commits the work when this job ends.
+  report:
+    checks:
+    - command: npm run lint:backend
+      result: passed
+    - command: npm run lint:frontend, lint:js, fmt:js:check, lint:fmt, lint:gates
+      result: passed
+    - command: actionlint
+      result: passed
+    - command: uvx zizmor (second half of lint:workflows)
+      result: not_run
+      reason: the sandbox refuses ~/.cache/uv; no workflow changed
+    - command: cargo nextest, 130 stats, history and sprint tests
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm run smoke
+      result: not_run
+      reason: test:changed picked no smoke spec; the merge runs it
+    next: Review
+  job: job-20270101T153109.200Z-32
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab48438bf655a23ab4d88b0fcecc784105969d7a3a827414b2b99ef00ff8169ea
+description: |-
+  Two lists don't fall back to the ticket order the other commands use (`compare_task_ids`: `AB-2` before `AB-10`). Both reproduced in a scratch project with 12 tickets (spare pass DEV-2559).
+
+  - **`lotar sprint review`**: remaining tickets with the same status come as `AB-1, AB-10, AB-11, AB-12, AB-2, AB-4`. JSON has the same order. `crates/lotar-tasks/src/services/sprint_reports.rs:632` compares IDs as text; the blocked list two lines below uses `compare_task_ids`.
+  - **`lotar stats time-in-status`**: tickets with equal totals come as `AB-4, AB-5, AB-7, AB-6, AB-2, AB-3, AB-1, …`. `crates/lotar-lib/src/cli/handlers/stats/status.rs:167` sorts by total time only, so ties keep the order in which the folder was read. `--limit 3` then kept `AB-4, AB-5, AB-7`. Ties are common: every ticket that existed before the window has the full window as its total. In this repo `DEV-2546, 2547, 2545, 2544, 2549, 2548` all had 10,772 s and came in that order.
+
+  DEV-2040 settled the same for `changed`, `churn`, `authors` and `activity`; DEV-1906 for the sprint backlog.
+
+  ## Done when
+
+  - [x] `sprint review` (text, JSON, REST): remaining tickets by status as now, then by ticket ID with `AB-2` before `AB-10`.
+  - [x] `stats time-in-status` (text and JSON, with and without `--global`): longest total first as now, equal totals by ticket ID in the same order, settled before `--limit` cuts.
+  - [x] Tests cover both with IDs across 9 and 10, the second with a limit that cuts through a tie; they fail without the fix.
+  - [x] `docs/help/stats.md` says how `time-in-status` orders ties.
+tags:
+- spare
+history:
+- at: 2027-01-01T15:24:34.195441+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.21pt
+- at: 2027-01-01T15:25:45.733692+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2027-01-01T15:25:46.574927+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2027-01-01T15:34:06.591024+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2027-01-01T15:34:09.640477+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab48438bf655a23ab4d88b0fcecc784105969d7a3a827414b2b99ef00ff8169ea
+- at: 2027-01-01T15:36:18.411591+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2561"]}'
+- at: 2027-01-01T15:41:09.452175+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +4 -4 lines
+- at: 2027-01-01T15:41:34.615261+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

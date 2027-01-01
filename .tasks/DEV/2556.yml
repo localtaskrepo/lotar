@@ -1,16 +1,84 @@
 title: 'Task panel: a pasted screenshot''s link is lost when it arrives while an input method is composing'
-status: Todo
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@merge'
 created: 2027-01-01T14:25:34.183520+00:00
-modified: 2027-01-01T14:25:55.665616+00:00
+modified: 2027-01-01T15:31:05.396298+00:00
 effort: 2.19pt
 relationships:
   depends_on:
   - DEV-2554
   related:
   - DEV-2554
+  - DEV-2560
+comments:
+- date: 2027-01-01T15:18:24.937577+00:00
+  author: claude
+  text: |-
+    A screenshot link that arrives while you compose a word is now added as soon as the word is finished, and the word stays.
+
+    - Fix in `view/composables/task-panel/useTaskDescriptionEditor.ts`: the link waits for the composition to end. Writing into the field earlier would disturb the input method.
+    - If the field goes away mid-word (such as opening the preview), the link is added then.
+    - Two uploads that end during the same word are both linked, and the cursor stays in place.
+    - Four new specs in `view/__tests__/TaskPanel.attachFiles.spec.ts`. The two for the lost link fail without the fix; the other two (field goes away, ticket switched) passed before and guard the new waiting.
+    - Tested in jsdom only, not with a real input method in a browser or on a phone.
+    - Found on the way, older than this: switching tickets mid-word puts the old description into the new ticket's form. Filed as [DEV-2560](https://lotar.pyxzl.net/task/DEV-2560).
+    - No overlap with `main`. Nothing looks different, so no screenshots. Left uncommitted: lotar commits it when the job ends.
+  report:
+    checks:
+    - command: vitest TaskPanel.attachFiles.spec.ts
+      result: passed
+    - command: npm run test:changed (UI unit, 338 tests)
+      result: passed
+    - command: npm run test:changed (smoke)
+      result: not_run
+      reason: the sandbox can't start a browser
+    - command: npm run lint (all but zizmor)
+      result: passed
+    - command: zizmor
+      result: not_run
+      reason: the sandbox refuses uvx's cache; no workflow changed
+    next: Review, then merge
+  job: job-20270101T151148.401Z-9
+- date: 2027-01-01T15:27:37.337488+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    The link now survives when the upload ends in the middle of a composed word, also in a real browser.
+
+    - Read `82bce01dd` (two files), all of `useTaskDescriptionEditor.ts`, the field's template, and DEV-2554 and DEV-2560. Both "Done when" points are met and nothing extra was added.
+    - The specs prove the fix: with `main`'s version of the file, the two lost-link specs fail; with the fix all 29 pass. The file is restored.
+    - `npm run test:changed`: 338 UI tests and the page budget smoke spec pass.
+    - Filled the gap the fix comment named: a throwaway check in Chromium with its input-method API and a real server (removed again). The field is left alone mid-word, then the link and `日本` are both there and saved, with the cursor at the end of the text. Opening the preview mid-word also keeps both.
+    - Not tried: Safari, a phone keyboard, or a system input method typed by hand.
+    - No styles or layout changed, so no screenshots. No new findings; the ticket-switch bug is older and already filed as [DEV-2560](https://lotar.pyxzl.net/task/DEV-2560).
+  report:
+    checks:
+    - command: npm run test:changed
+      result: passed
+    - command: npm run lint:frontend
+      result: passed
+    - command: npm run lint:js
+      result: passed
+    - command: prettier --check on the two changed files
+      result: passed
+    - command: full lint, test and smoke suites
+      result: not_run
+      reason: the merge runs them
+  job: job-20270101T152235.287Z-19
+- date: 2027-01-01T15:31:05.396298+00:00
+  author: claude
+  text: |-
+    DEV-2560 changes the same files as this ticket; the two fit together, nothing to do here.
+
+    - It touches `useTaskDescriptionEditor.ts` and `TaskPanel.attachFiles.spec.ts`, and gives the description field a `:key` per ticket.
+    - Checked against `82bce01dd`: no merge conflict, and the combined spec file passes (33 tests).
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adee2c9097df4b3169e406eb84bd90f270132eee633d41772c960b8f1782da44c
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A98213c4f91a5679bd17f3ff204d8cbae99983dd7c9e759fef3fc8db35c424261
 description: |-
   Paste a screenshot into the description of a saved ticket, then type with an input method (Japanese, Chinese, a dead-key accent; probably also phone keyboards that compose each word). If the upload ends while a word is being composed, its link disappears. The file stays attached and the typed text stays.
 
@@ -20,10 +88,11 @@ description: |-
 
   ## Done when
 
-  - [ ] A link that arrives during composition is in the description once the composition ends, and the composed text is kept.
-  - [ ] A spec covers it and fails before the fix.
+  - [x] A link that arrives during composition is in the description once the composition ends, and the composed text is kept.
+  - [x] A spec covers it and fails before the fix.
 tags:
 - web-ui
+- spare
 history:
 - at: 2027-01-01T14:25:42.940708+00:00
   actor: claude
@@ -35,3 +104,68 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-2554"]}'
+- at: 2027-01-01T14:56:39.773584+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: web-ui
+    new: web-ui, spare
+- at: 2027-01-01T14:56:40.525639+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2027-01-01T15:12:08.100778+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2027-01-01T15:12:13.765905+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adee2c9097df4b3169e406eb84bd90f270132eee633d41772c960b8f1782da44c
+- at: 2027-01-01T15:18:12.978819+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2560"]}'
+- at: 2027-01-01T15:18:24.568573+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +2 -2 lines
+- at: 2027-01-01T15:18:44.612312+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2027-01-01T15:23:25.133705+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A98213c4f91a5679bd17f3ff204d8cbae99983dd7c9e759fef3fc8db35c424261
+- at: 2027-01-01T15:27:45.165081+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: web-ui, spare
+    new: web-ui, spare, review-passed
+- at: 2027-01-01T15:27:45.890749+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: web-ui, spare, review-passed
+    new: web-ui, spare
+fix_provider: claude

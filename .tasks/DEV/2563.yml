@@ -1,0 +1,56 @@
+title: lotar stats effort --transitions answers 'no tasks' with exit 0 when git fails
+status: InProgress
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2027-01-01T15:40:43.239846+00:00
+modified: 2027-01-01T15:42:22.387737+00:00
+effort: 2.21pt
+relationships:
+  related:
+  - DEV-2561
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A73bf6fe439a2807cba6b6266c0f57d5b6691eef589c779dd59bac4f3b0f35a31
+description: |-
+  Found in DEV-2561, and there before it: `stats/effort.rs` treats a ticket whose git history can't be read as one without the transition.
+
+  **Shown** with a `git` whose `log` exits 3: `lotar stats effort --transitions Done --filter id:DEV-1119` prints "No tasks with effort found." with exit 0. `stats time-in-status` reports `git log failed …` and fails.
+
+  ## Done when
+
+  - [ ] `stats effort --transitions` fails with git's error when the history can't be read, as `stats time-in-status` does.
+  - [ ] A test with a failing `git` covers it (see `dev2561_shared_history_test.rs`).
+tags:
+- health
+- spare
+custom_fields:
+  finding: cli:effort-transitions-git-error
+history:
+- at: 2027-01-01T15:40:57.360728+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.21pt
+- at: 2027-01-01T15:41:38.231105+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2027-01-01T15:41:38.723729+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2027-01-01T15:42:12.229941+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2027-01-01T15:42:22.387737+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A73bf6fe439a2807cba6b6266c0f57d5b6691eef589c779dd59bac4f3b0f35a31

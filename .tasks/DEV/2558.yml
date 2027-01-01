@@ -1,0 +1,157 @@
+title: 'A branch übung/foo doesn''t give a new ticket the type Übung: letter case is ignored only for A to Z'
+status: Merging
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2027-01-01T14:55:18.865748+00:00
+modified: 2027-01-01T15:38:47.052513+00:00
+effort: 2.19pt
+relationships:
+  related:
+  - DEV-2546
+  - DEV-2557
+comments:
+- date: 2027-01-01T15:28:02.501169+00:00
+  author: claude
+  text: |-
+    A branch `übung/foo` now gives a new ticket the type `Übung`, from the CLI, REST and MCP.
+
+    - **Fix:** one line in `infer_task_type_from_branch` (`crates/lotar-core/src/utils/task_intel.rs`): the type name is lowered with `to_lowercase`, as the branch already is.
+    - **Tests:** two added in `crates/lotar-lib/tests/dev1715_default_type_test.rs`. The one for the branch names failed before the fix (`Feature` instead of `Übung`) and passes now.
+    - **Unchanged, tested:** `ubung/foo` and `übungen/foo` give the default, `bug/foo` gives `Bug`; an alias, `auto.branch_infer_type: false` and an explicit `--type` win over the type name.
+    - **Aliases:** `alias_lookup` and `alias_prefix_match` left as they are: type alias `Übung`, global or in the project, matched `übung/foo` and `Übung-12` before the fix too.
+    - `docs/help/add.md` already describes this behaviour.
+    - No overlap or conflict with main. Changes are staged, not committed: the sandbox can't sign, so lotar commits them when the job ends.
+  report:
+    checks:
+    - command: cargo nextest (dev1715, branch toggle, alias parse, dev287, add defaults)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches the change
+    - command: 'npm run lint: all steps up to actionlint'
+      result: passed
+    - command: zizmor (last lint step)
+      result: not_run
+      reason: sandbox refuses uv's Python folder; no workflow file changed
+    next: Review
+  job: job-20270101T151355.481Z-15
+- date: 2027-01-01T15:38:38.425077+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    A branch `übung/foo` gives a new ticket the type `Übung`. No findings, no tickets filed.
+
+    - **Read:** `472945d1e` (one line in `task_intel.rs`, two tests), its callers, DEV-2546, DEV-2557 and the recent commits on `main` to both files. `main` has nothing newer than this branch's base.
+    - **Bug confirmed on the old code:** the installed `0.18.0-next.141` gives `Feature` on `übung/foo` in a scratch repository, `Bug` on `bug/foo`.
+    - **Done when:** the tests cover every branch name and every unchanged case the ticket lists, over CLI, REST and MCP.
+    - **Aliases:** leaving those functions alone is right. The config lowers alias names with `to_lowercase` when it is read (`normalization.rs:321`) and when a project's are merged (`resolution.rs:861`).
+    - **Lint:** `zizmor`, which the fix agent couldn't run, passes too.
+    - The full suites were not run: the merge does that.
+  report:
+    checks:
+    - command: cargo nextest (dev1715, branch, dev287, alias; 156 tests)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches the change
+    - command: npm run lint (all steps, also zizmor)
+      result: passed
+    next: Merge
+  job: job-20270101T152822.935Z-29
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3e4aa6aa2adf3c30b298a16527299789f88969a7e84e00b96f3a3aa5d1f45896
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A452383d919c588fc158a0bc0d5afc2fba09e87947113aa6c963a901ccc329b35
+description: |-
+  A ticket added without `--type` takes its type from the git branch when the branch starts with a configured type name. `docs/help/add.md` says this ignores letter case. It doesn't for a type with a capital letter outside A to Z.
+
+  **Reproduced** with `0.18.0-next.141` in a scratch repository, `issue.types: [Feature, Bug, Übung]`:
+
+  - branch `übung/foo` or `Übung/y`, `lotar add "x"`: type `Feature`, expected `Übung`
+  - branch `bug/foo`: type `Bug`, correct
+  - with the type spelled `übung` in the config, branch `Übung/y`: type `übung`, correct
+
+  **Cause:** `infer_task_type_from_branch` in `crates/lotar-core/src/utils/task_intel.rs` lowers the type name with `to_ascii_lowercase`, while `BranchContext::detect` lowers the branch with `to_lowercase`, so `Übung` never equals `übung`.
+
+  Branch aliases (`branch.type_aliases`, `status_aliases`, `priority_aliases`) with such letters worked in the same test; `alias_lookup` and `alias_prefix_match` in that file also use the ASCII functions, so check them, but change them only if a case fails.
+
+  ## Done when
+
+  - [x] A test that fails before the fix: with the type `Übung`, the branches `übung/foo`, `Übung/foo`, `übung-12` and `übung_12` give a new ticket the type `Übung`.
+  - [x] Unchanged: accents count (`ubung/foo` is not `Übung`), a type alias still wins over a type name, `bug/foo` gives `Bug`, and a branch that matches nothing gives the default type.
+  - [x] `auto.branch_infer_type: false` and an explicit `--type` still win over the branch.
+tags:
+- spare
+history:
+- at: 2027-01-01T14:55:41.734917+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.19pt
+- at: 2027-01-01T14:55:56.279653+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2557"]}'
+- at: 2027-01-01T15:05:40.339798+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2027-01-01T15:05:40.791838+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2027-01-01T15:15:28.867768+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2027-01-01T15:15:35.632830+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3e4aa6aa2adf3c30b298a16527299789f88969a7e84e00b96f3a3aa5d1f45896
+- at: 2027-01-01T15:28:02.207839+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +3 -3 lines
+- at: 2027-01-01T15:28:20.108155+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2027-01-01T15:28:27.796747+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A452383d919c588fc158a0bc0d5afc2fba09e87947113aa6c963a901ccc329b35
+- at: 2027-01-01T15:38:46.612156+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2027-01-01T15:38:47.052513+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
+fix_provider: claude

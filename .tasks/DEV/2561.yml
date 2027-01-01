@@ -1,0 +1,174 @@
+title: 'lotar stats time-in-status and effort --transitions take minutes on a large repo: git history is read again for every ticket'
+status: Reviewing
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@review'
+created: 2027-01-01T15:24:21.148775+00:00
+modified: 2027-01-01T15:41:46.636029+00:00
+effort: 2.21pt
+relationships:
+  related:
+  - DEV-2559
+  - DEV-2299
+  - DEV-2073
+  - DEV-2562
+  - DEV-2563
+comments:
+- date: 2027-01-01T15:36:11.753927+00:00
+  author: claude
+  text: |-
+    DEV-2562 also changes `stats/status.rs` (read only: no clash with your edits seen)
+
+    - It changes only the final `results.sort_by` in `run_time_in_status`: equal totals go by ticket ID (`compare_task_ids`).
+    - It adds a test to `stats_git_test.rs` and edits the "Results are sorted" line under `time-in-status` in `docs/help/stats.md`.
+    - Keep that sort when you rebase.
+- date: 2027-01-01T15:41:00.578319+00:00
+  author: claude
+  text: |-
+    A full `stats time-in-status --since 1d` on this repo now takes 9.8 s (2,556 tickets, debug build); it would have taken many minutes before.
+
+    - **How:** the new `HistoryReader` (`git_history/reader.rs`) reads the commit log once per command (`commit_log.rs`), and file versions and renames through one long-lived `git` process each. A repo with merges costs one more log, and a ticket that was once outside the tasks folder one more log of the whole repo.
+    - **Same results on this repo:** compared with the installed build over a fixed window. `time-in-status` for 40 sampled tickets (27 with time in the window) and `effort --transitions Done` for 12 gave the same output.
+    - **Same results with merges, moves, archive, `Ä`, short numbers, a renamed tasks folder:** a new test builds 12 generated histories and compares the shared reading with git asked per ticket. It fails when I break the merge or the rename handling.
+    - **Single ticket** (`stats status`, `history-by-field`): same output for 2 tickets, 0.7–1.1 s against 1.0–1.2 s before. They still read only their own commits.
+    - **Process count:** a test counts the same number of `git` runs for 5 and 50 tickets, for both commands.
+    - **git fails:** `time-in-status` reports `git log failed …` as before (tested). `effort --transitions` still hides the error and says "no tasks", as before; filed as its own ticket (related).
+    - No overlap with main; no other running ticket works on these files. The sandbox can't sign, so LoTaR makes the commit when the job ends.
+  report:
+    checks:
+    - command: npm run lint:frontend, lint:js, fmt:js:check, lint:fmt, lint:backend, lint:gates
+      result: passed
+    - command: npm run lint:workflows
+      result: not_run
+      reason: sandbox refuses uv's cache; no workflow file changed
+    - command: cargo nextest run (dev2561, dev2299, stats, history, feed, changelog, timeline)
+      result: passed
+    - command: nextest hanging_cat_file_fails_the_activity_feed_at_the_timeout
+      result: not_run
+      reason: the sandbox refuses ps
+    - command: npm run test:changed
+      result: passed
+      reason: no UI spec reaches the change
+    next: Review
+  job: job-20270101T152605.164Z-24
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af988a9e9796d63e93533b0a2b206349825fb62405b736c46584935a7d06cf475
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aff58d83769f4757a7d37f4322708ca26ecddf8dec351462a5892c6cf7d877952
+description: |-
+  `lotar stats time-in-status` didn't finish within 100 s on this repo (spare pass DEV-2559). The time grows with the number of tickets looked at, also with a short `--since`.
+
+  **Measured** here with the installed build, `--since 1d`, machine busy (load about 50), tickets picked with `--filter 'id:…'`:
+
+  - `stats time-in-status`, 10 tickets: 6.1 s (5.7 s CPU)
+  - `stats time-in-status`, 40 tickets: 23.4 s (20.2 s CPU)
+  - `stats effort --transitions Done`, 20 tickets: 11.7 s (10.5 s CPU)
+  - `stats churn`, the whole project: 0.1 s
+
+  That is about 0.6 s per ticket. `.tasks/DEV` has 1,630 ticket files, so a full run would take about 16 minutes (calculated, not run).
+
+  **Cause:** both commands call `GitHistory::value_history` once per ticket (`crates/lotar-lib/src/cli/handlers/stats/status.rs:150`, `stats/effort.rs:116`). For three tickets, a logging `git` in front of the real one showed per ticket:
+
+  - one `git log … HEAD -- :(glob).tasks/DEV/**/*<number>.yml`, which walks the whole history (`git_history/commits.rs`)
+  - one `git show <commit>:<file>` per version, and a `git diff-tree`, each its own process
+
+  **Possible fix:** read the log of the tasks folder once per command and hand each ticket its commits (`CommitMatcher` in `git_history/activity.rs` does this for the activity feed), and read file versions through one `git cat-file --batch` (`git_history/blob_batch.rs`). One `git log --name-status` over all of `.tasks` took 0.4 s here. Tickets unchanged in the window still need their last earlier status, so they can't simply be skipped.
+
+  ## Done when
+
+  - [x] `stats time-in-status` and `stats effort --transitions` read the commit log a fixed number of times per command, not once per ticket, and start no `git` process per file version.
+  - [x] Results stay the same as before for: moved and archived tickets, short ticket numbers, merged branches (DEV-2299), paths with non-English letters (DEV-2073), `--global`, `--filter` and a tasks folder outside the current folder. Existing tests for these pass unchanged.
+  - [x] `stats status <ID> --time-in-status` and `task history-by-field` give the same results as before and are no slower.
+  - [x] A test counts the `git` processes for 5 and for 50 tickets and fails when the count grows with the tickets. No test on elapsed time.
+  - [x] The ticket has the time of a full `stats time-in-status --since 1d` run on this repo after the fix; target under 30 s.
+  - [x] When git fails, the commands report the error as they do now.
+tags:
+- spare
+history:
+- at: 2027-01-01T15:24:24.466929+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2073"]}'
+- at: 2027-01-01T15:24:29.824022+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.21pt
+- at: 2027-01-01T15:25:35.953674+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2027-01-01T15:25:36.637989+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2027-01-01T15:26:37.047311+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2027-01-01T15:26:41.888831+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af988a9e9796d63e93533b0a2b206349825fb62405b736c46584935a7d06cf475
+- at: 2027-01-01T15:36:18.411374+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2562"]}'
+- at: 2027-01-01T15:40:47.426888+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2563"]}'
+- at: 2027-01-01T15:40:56.800338+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2027-01-01T15:40:57.486266+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2027-01-01T15:40:58.071525+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2027-01-01T15:40:58.746638+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2027-01-01T15:40:59.487826+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2027-01-01T15:41:00.204916+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2027-01-01T15:41:26.123685+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2027-01-01T15:41:46.636029+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aff58d83769f4757a7d37f4322708ca26ecddf8dec351462a5892c6cf7d877952
+fix_provider: claude

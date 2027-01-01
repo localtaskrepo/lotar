@@ -622,6 +622,64 @@ describe('working with attached files', () => {
             expect(field.value).toBe(expected)
         })
 
+        const compose = (field: HTMLTextAreaElement, step: 'start' | 'end') =>
+            field.dispatchEvent(new CompositionEvent(`composition${step}`, { bubbles: true }))
+
+        it('links once the word being composed is finished (DEV-2556)', async () => {
+            const { wrapper, field } = await openDescription('foo', 3)
+            const finish = await pasteHeld(field)
+            compose(field, 'start')
+            type(field, 'e')
+            await finish()
+            expect(field.value).toBe('fooe')
+            type(field, 'é')
+            compose(field, 'end')
+            await drains()
+            expect(field.value).toBe(`fooeé${LINK}`)
+            expect((wrapper.vm as any).form.description).toBe(`fooeé${LINK}`)
+            expect(field.selectionStart).toBe(field.value.length)
+        })
+
+        it('links two uploads that ended during one composition, and keeps the cursor', async () => {
+            const { field } = await openDescription('end', 0)
+            const first = await pasteHeld(field)
+            const second = await pasteHeld(field, [png()], 'second.png')
+            field.setSelectionRange(3, 3)
+            compose(field, 'start')
+            type(field, 'é')
+            await first()
+            await second()
+            expect(field.value).toBe('endé')
+            compose(field, 'end')
+            await drains()
+            const links = `${LINK}![second.png](attachment:second.png)`
+            expect(field.value).toBe(`${links}endé`)
+            expect(field.selectionStart).toBe(links.length + 4)
+        })
+
+        it('links when the field goes away without ending the composition', async () => {
+            const { wrapper, field } = await openDescription('end', 3)
+            const finish = await pasteHeld(field)
+            compose(field, 'start')
+            await finish()
+            await wrapper.find('[data-testid="description-preview-toggle"]').trigger('click')
+            await drains()
+            expect((wrapper.vm as any).form.description).toBe(`end${LINK}`)
+        })
+
+        it('does not link into another ticket opened during the composition', async () => {
+            const { wrapper, field } = await openDescription('end', 3)
+            apiFixtures.state.tasks['TP-2']!.description = 'other'
+            const finish = await pasteHeld(field)
+            compose(field, 'start')
+            await finish()
+            await wrapper.setProps({ taskId: 'TP-2' })
+            await drains()
+            compose(field, 'end')
+            await drains()
+            expect((wrapper.vm as any).form.description).not.toContain(LINK)
+        })
+
         it('does not link into another ticket opened during the upload', async () => {
             const { wrapper, field } = await openDescription('end', 3)
             apiFixtures.state.tasks['TP-2']!.description = 'other'

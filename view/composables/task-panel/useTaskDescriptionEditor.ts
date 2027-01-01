@@ -38,6 +38,27 @@ export function useTaskDescriptionEditor(options: {
         (text) => pastePositions.textChanged(text, null),
     )
 
+    // While an input method composes a word, v-model leaves the field alone and then writes the field's
+    // text over the form's, so text from code has to wait for the word's end.
+    const composing = ref(false)
+    watch(descriptionTextarea, (textarea) => {
+        // A field that goes away doesn't always end its composition.
+        composing.value = false
+        // Added after v-model's own listeners: the form has the finished word before this ends the wait.
+        textarea?.addEventListener('compositionstart', () => (composing.value = true))
+        textarea?.addEventListener('compositionend', () => (composing.value = false))
+    })
+    async function compositionEnded() {
+        while (composing.value) {
+            await new Promise<void>((resolve) => {
+                watch(composing, () => resolve(), { once: true, flush: 'sync' })
+            })
+        }
+    }
+
+    /** Where keepCursor will put the cursor, until the field has the new text. */
+    let movedCursor: { start: number; end: number } | null = null
+
     /** New text in the field moves the cursor to its end: put it back where the user has it. */
     function keepCursor(replaced: { start: number; end: number }, length: number) {
         const textarea = descriptionTextarea.value
@@ -46,11 +67,14 @@ export function useTaskDescriptionEditor(options: {
             if (offset < replaced.start) return offset
             return offset >= replaced.end ? offset + length - (replaced.end - replaced.start) : replaced.start + length
         }
-        const start = moved(textarea.selectionStart)
-        const end = moved(textarea.selectionEnd)
+        // Links that waited for the same composition are added before the field shows the first one.
+        const cursor = movedCursor ?? { start: textarea.selectionStart, end: textarea.selectionEnd }
+        const next = { start: moved(cursor.start), end: moved(cursor.end) }
+        movedCursor = next
         const text = form.description
         void nextTick(() => {
-            if (textarea.value === text) textarea.setSelectionRange(start, end)
+            movedCursor = null
+            if (textarea.value === text) textarea.setSelectionRange(next.start, next.end)
         })
     }
 
@@ -86,6 +110,7 @@ export function useTaskDescriptionEditor(options: {
         // The field stays editable during the upload, so the place to link moves with the text.
         const position = pastePositions.add(form.description || '', start, end)
         const stored = await referenceMutations.uploadFiles(files)
+        await compositionEnded()
         // DEV-995: the links belong in the description of the ticket they were pasted into.
         if (!stored.length || !current()) {
             pastePositions.remove(position)
