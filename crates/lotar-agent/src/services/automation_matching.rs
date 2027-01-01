@@ -6,7 +6,7 @@ use crate::config::AgentConfigExt;
 use crate::config::types::ResolvedConfig;
 use crate::storage::TaskId;
 use crate::storage::moves::MoveResolver;
-use crate::types::eq_letters;
+use crate::types::{eq_letters, lower_letters};
 use crate::utils::custom_fields::find_value;
 use crate::utils::effort::same_effort;
 use crate::utils::tags::normalize_tags;
@@ -940,12 +940,6 @@ fn matches_value_condition(condition: &AutomationFieldCondition, value: Option<&
         }
     }
     true
-}
-
-/// `text` in lower case, to look for a part of it. `Σ` becomes `ς` only at the
-/// end of a word, so a part would end in another letter than the whole text.
-fn lower_letters(text: &str) -> String {
-    text.to_lowercase().replace('ς', "σ")
 }
 
 fn value_equals(value: &AutomationValue, expected: &str) -> bool {

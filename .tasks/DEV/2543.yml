@@ -1,17 +1,17 @@
 title: 'Agents page: Stop all stays disabled while jobs only wait in the queue'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2027-01-01T10:11:28.879477+00:00
-modified: 2027-01-01T12:00:33.665865+00:00
+modified: 2027-01-01T12:26:52.789854+00:00
 effort: 2.19pt
 relationships:
   depends_on:
   - DEV-2542
   related:
   - DEV-2542
+  - DEV-1523
 comments:
 - date: 2027-01-01T11:36:38.483915+00:00
   author: claude
@@ -94,6 +94,40 @@ comments:
       reason: the merge runs the full suite; the 10 picked specs passed
     next: Merge
   job: job-20270101T115441.109Z-4
+- date: 2027-01-01T12:25:53.432567+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2543` is in `main`.
+
+    - Rebase onto `main` changed nothing (`ffd89e775022`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 18 min on `ffd89e775022`: https://github.com/localtaskrepo/lotar/actions/runs/53136013696
+    - Fast-forwarded `main` to `ffd89e775022`
+    - Amended the pending `.tasks` changes into the merged commit: `1e18c1ea071f`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 1e18c1ea0
+      what: 'DEV-2543 Agents page: Stop all stays disabled while jobs only wait in the queue'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53136013696'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53136013696'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53136013696'
+- date: 2027-01-01T12:26:43.903323+00:00
+  author: automation
+  text: DEV-2543 is on main (`@localtaskrepo/lotar` at `1e18c1ea0`, `step lotar` at `1e18c1ea0`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 1e18c1ea071f1eaf0598d494bfbe8b009d8da207
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae70528b29609416af50a69bee4bdb12d6c5a28828f30d22d547b44996e6ea4e8
 - attachment: agents-after-dark-1440.641b61b0bb39ec14ea82106a2821c284.png
@@ -113,6 +147,8 @@ references:
 - attachment: viewport-agents-before-dark-390.cdc784ede653d1a1d93ac3e25f58d4cc.png
 - attachment: viewport-agents-before-light-390.f7181399c1fb4a3c9c3de6df400fb2b2.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa25a61101239bd536ec7376a275b16e5f1f8d5acc80db13dd4aecc89d9d29e39
+releases:
+- 34
 description: |-
   **Found** in the review of DEV-2542 (read in the code, not tried in a browser): with no job running and jobs waiting in the queue (a memory or provider hold, for example), **Stop all** on the Agents page can't be clicked.
 
@@ -292,5 +328,44 @@ history:
     new: '@merge'
   - field: tags
     old: agent-jobs, ui, spare, review-passed
+    new: agent-jobs, ui, spare
+- at: 2027-01-01T12:25:56.017932+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agent-jobs, ui, spare
+    new: agent-jobs, ui, spare, live-pending
+- at: 2027-01-01T12:26:43.610990+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2027-01-01T12:26:44.193248+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2027-01-01T12:26:44.749652+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agent-jobs, ui, spare, live-pending
+    new: agent-jobs, ui, spare, live-closing
+- at: 2027-01-01T12:26:45.965990+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2027-01-01T12:26:52.549516+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2027-01-01T12:26:52.789854+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agent-jobs, ui, spare, live-closing
     new: agent-jobs, ui, spare
 fix_provider: claude

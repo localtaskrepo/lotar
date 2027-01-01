@@ -1866,7 +1866,7 @@
             "schema": {
               "type": "string"
             },
-            "description": "Substring query to match against repository-relative file paths. If omitted or empty, returns an empty list."
+            "description": "Substring query to match against repository-relative file paths, ignoring letter case. If omitted or empty, returns an empty list."
           },
           {
             "name": "limit",

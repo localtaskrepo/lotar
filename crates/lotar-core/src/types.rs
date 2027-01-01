@@ -17,6 +17,12 @@ pub fn eq_letters(a: &str, b: &str) -> bool {
     a.eq_ignore_ascii_case(b) || (!(a.is_ascii() && b.is_ascii()) && a.to_lowercase() == b.to_lowercase())
 }
 
+/// `text` in lower case, to look for a part of it. `Σ` becomes `ς` only at the
+/// end of a word, so a part would end in another letter than the whole text.
+pub fn lower_letters(text: &str) -> String {
+    text.to_lowercase().replace('ς', "σ")
+}
+
 /// Case-, space-, underscore-, and hyphen-insensitive equality for enum-like
 /// tokens (statuses, types, priorities). Shared by task parsing and config
 /// candidate validation so membership checks agree on canonical spellings.

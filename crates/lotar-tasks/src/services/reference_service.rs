@@ -3,7 +3,7 @@ use crate::errors::{LoTaRError, LoTaRResult};
 use crate::services::task_service::TaskService;
 use crate::storage::manager::Storage;
 use crate::storage::task::Task;
-use crate::types::{ReferenceEntry, TaskChange, TaskChangeLogEntry};
+use crate::types::{ReferenceEntry, TaskChange, TaskChangeLogEntry, lower_letters};
 use crate::utils::scan::split_code_reference;
 use crate::utils::time;
 use ignore::WalkBuilder;
@@ -112,7 +112,7 @@ impl ReferenceService {
     }
 
     pub fn suggest_repo_files(repo_root: &Path, query: &str, limit: usize) -> Vec<String> {
-        let needle = query.trim().to_ascii_lowercase();
+        let needle = lower_letters(query.trim());
         if needle.is_empty() || limit == 0 {
             return Vec::new();
         }
@@ -144,7 +144,7 @@ impl ReferenceService {
                 Err(_) => continue,
             };
             let rel_display = Self::normalize_path_for_display(rel);
-            if rel_display.to_ascii_lowercase().contains(&needle) {
+            if lower_letters(&rel_display).contains(&needle) {
                 results.push(rel_display);
             }
         }
@@ -725,6 +725,30 @@ mod tests {
         let err = ReferenceService::snippet_for_code(repo_root, "src/missing.rs#4", 2, 2).expect_err("expected failure for missing file");
 
         assert!(err.contains("not found"));
+    }
+
+    #[test]
+    fn suggest_repo_files_ignores_letter_case_also_of_non_english_letters() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path();
+        for folder in ["docs", "target", "node_modules", ".tasks", ".git"] {
+            fs::create_dir_all(root.join(folder)).unwrap();
+            fs::write(root.join(folder).join("Übersicht.md"), "").unwrap();
+        }
+        fs::write(root.join("docs/Overview.md"), "").unwrap();
+        fs::write(root.join("docs/ΟΔΟΣ.md"), "").unwrap();
+
+        let found = |query: &str| ReferenceService::suggest_repo_files(root, query, 20);
+        for query in ["übersicht", "ÜBERSICHT", "Übersicht", " DOCS/über "] {
+            assert_eq!(found(query), ["docs/Übersicht.md"], "{query}");
+        }
+        assert_eq!(found("overview"), ["docs/Overview.md"]);
+        assert_eq!(found("οδοσ"), ["docs/ΟΔΟΣ.md"]);
+        assert_eq!(found("οδος"), ["docs/ΟΔΟΣ.md"]);
+        assert!(found("ubersicht").is_empty());
+        assert_eq!(found("docs/").len(), 3);
+        assert_eq!(ReferenceService::suggest_repo_files(root, "docs/", 2).len(), 2);
+        assert!(ReferenceService::suggest_repo_files(root, "übersicht", 0).is_empty());
     }
 
     #[test]
