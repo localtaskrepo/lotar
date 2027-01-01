@@ -742,11 +742,26 @@ impl TaskService {
             return Err(LoTaRError::ValidationError("Title cannot be empty.".to_string()));
         }
         if !options.no_actor {
+            let built_in = [
+                ("status", status.is_some()),
+                ("priority", priority.is_some()),
+                ("type", task_type.is_some()),
+                ("assignee", assignee.is_some()),
+                ("due_date", due_date.is_some()),
+                ("effort", effort.is_some()),
+                ("description", description.is_some()),
+                ("tags", !tags.is_empty()),
+                ("acceptance_criteria", !acceptance_criteria.is_empty()),
+                ("relationships", relationships.as_ref().is_some_and(|links| !links.is_empty())),
+                ("sprints", !sprints.is_empty()),
+                ("releases", !releases.is_empty()),
+            ];
+            let given = built_in.into_iter().filter(|(_, given)| *given).map(|(field, _)| field);
             job_identity::check_new(&job_identity::Requested {
                 assignee: assignee.as_deref(),
                 reporter: reporter.as_deref(),
                 tags: &tags,
-                fields: custom_fields.iter().flat_map(|fields| fields.keys().map(String::as_str)).collect(),
+                fields: given.chain(custom_fields.iter().flat_map(|fields| fields.keys().map(String::as_str))).collect(),
             })
             .map_err(LoTaRError::ValidationError)?;
         }

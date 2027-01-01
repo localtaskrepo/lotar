@@ -689,8 +689,10 @@ agent:
 | edit its own ticket: description, status, references, links and the like, also its sprints and releases | change another ticket beyond a comment or an added link, also its sprints and releases |
 | comment on any ticket under its own name, and edit its own comments | comment, report or file a ticket under another name, or change someone else's comment |
 | file new tickets | assign an agent (a name with `@`) to a ticket, or start, stop or message jobs |
-| assign its own ticket to a person | set or remove a tag of `tags`, or change a field of `fields` |
+| assign its own ticket to a person | set or remove a tag of `tags`, or change a field of `fields`, also on a new ticket |
 | read everything | delete, archive or move tickets, create, change or delete sprints and releases, change the config, run rules or sync |
+
+`fields` takes custom fields and built-in ones by the name a ticket stores them under, such as `priority`, `type` or `due_date`. A new ticket that names a guarded field is refused, also with the default as its value; one that leaves it out gets the project's default, and nothing from the job's branch or folder. `title` and `reporter` don't count on a new ticket: every ticket needs a title, and the reporter is always the job's agent.
 
 A refusal names the job and says what to do instead (`Agent job job-… works on DEV-1 and may not change DEV-2. Comment on it, link it, or file a ticket of your own`); REST answers 403, or 400 where the ticket's change itself is refused. `allow` opens more for the jobs of a profile: `tickets` (other tickets, also their sprints and releases, delete, archive and move), `tags`, `fields`, `agents` (assign agents, steer jobs) and `workspace` (sprints and which tickets are in them, releases, config, rules, sync). The limits are those of the job's own project. What LoTaR does as a consequence, such as an [automation rule](automation.md) a job's change fires or a rule's `run` command, isn't the job's and has no limits. Once the job has ended, its writes are refused under limits; reading still works.
 

@@ -46,6 +46,10 @@ impl JobLimits {
     fn guards_tag(&self, tag: &str) -> bool {
         !self.allows(JobPermission::Tags) && self.tags.iter().any(|guarded| guarded.trim().eq_ignore_ascii_case(tag.trim()))
     }
+
+    fn guards_field(&self, field: &str) -> bool {
+        !self.allows(JobPermission::Fields) && self.fields.iter().any(|guarded| stored_name(guarded).eq_ignore_ascii_case(stored_name(field)))
+    }
 }
 
 /// The agent job a write comes from.
@@ -214,9 +218,15 @@ impl JobCaller {
     }
 }
 
+/// A field's name as a ticket stores it: the type is also known as `task_type`.
+fn stored_name(field: &str) -> &str {
+    let field = field.trim();
+    if field.eq_ignore_ascii_case("task_type") { "type" } else { field }
+}
+
 /// A field's value by the name the config uses: a built-in one or a custom one.
 fn field_value(task: &Task, field: &str) -> Option<serde_yaml_ng::Value> {
-    let field = field.trim();
+    let field = stored_name(field);
     if let Some((_, value)) = task.custom_fields.iter().find(|(name, _)| name.eq_ignore_ascii_case(field)) {
         return serde_yaml_ng::to_value(value).ok();
     }
@@ -300,8 +310,7 @@ pub fn check_status_and_assignee(root: &Path, id: &str, before: &Task, status: O
 /// sprint's file holds its members, so [`check_change`] doesn't see it.
 pub fn check_sprints(root: &Path, id: &str) -> Result<(), String> {
     let Some(job) = limited()? else { return Ok(()) };
-    let guarded = |limits: &JobLimits| !limits.allows(JobPermission::Fields) && limits.fields.iter().any(|field| field.trim().eq_ignore_ascii_case("sprints"));
-    if job.limits.as_ref().is_some_and(guarded) {
+    if job.limits.as_ref().is_some_and(|limits| limits.guards_field("sprints")) {
         return Err(job.refusal(&format!("change the field sprints of {id}"), "Ask for it in a comment"));
     }
     if job.owns(root, id) || job.may(JobPermission::Tickets) || job.may(JobPermission::Workspace) {
@@ -315,7 +324,15 @@ pub struct Requested<'a> {
     pub assignee: Option<&'a str>,
     pub reporter: Option<&'a str>,
     pub tags: &'a [String],
+    /// Every field the caller names, built-in and custom. Without the title,
+    /// which each ticket needs, and the reporter, which has its own check.
     pub fields: Vec<&'a str>,
+}
+
+/// Whether the caller's job may not set `field`. A new ticket then gets the
+/// project's default, and no value is taken from the job's branch or folder.
+pub fn guards_field(field: &str) -> bool {
+    job().and_then(|job| job.limits.as_ref().map(|limits| limits.guards_field(field))).unwrap_or(false)
 }
 
 /// Whether the caller may file this ticket.
@@ -324,9 +341,7 @@ pub fn check_new(requested: &Requested<'_>) -> Result<(), String> {
     let id = "a new ticket";
     job.check_assignee(id, None, requested.assignee)?;
     job.check_tags(id, &[], requested.tags)?;
-    if let Some(limits) = job.limits.as_ref().filter(|limits| !limits.allows(JobPermission::Fields))
-        && let Some(field) = requested.fields.iter().find(|field| limits.fields.iter().any(|guarded| guarded.trim().eq_ignore_ascii_case(field.trim())))
-    {
+    if let Some(field) = job.limits.as_ref().and_then(|limits| requested.fields.iter().find(|field| limits.guards_field(field))) {
         return Err(job.refusal(&format!("set the field {field} on {id}"), "File it without and say in its description what you suggest"));
     }
     if requested
@@ -447,6 +462,16 @@ mod tests {
         assert!(new(None, Some("ann"), &[], vec![]).is_err());
         assert!(new(None, None, &["ready".into()], vec![]).is_err());
         assert!(new(None, None, &[], vec!["engine"]).is_err());
+    }
+
+    #[test]
+    fn a_guarded_type_goes_by_both_its_names() {
+        for name in ["type", "Task_Type"] {
+            let _job = act_as_job(JobCaller { limits: Some(JobLimits { fields: vec![name.into()], ..JobLimits::default() }), ..job(&[]) });
+            assert!(guards_field("type") && guards_field("task_type") && !guards_field("priority"));
+            assert!(change("TP-1", |task| task.task_type = "Bug".into()).is_err_and(|refusal| refusal.contains("change the field")), "{name}");
+        }
+        assert!(!guards_field("type"), "no job, no guard");
     }
 
     #[test]

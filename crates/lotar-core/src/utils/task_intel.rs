@@ -1,5 +1,6 @@
 use crate::config::types::ResolvedConfig;
 use crate::types::{Priority, TaskStatus, TaskType};
+use crate::utils::job_identity::guards_field;
 
 struct BranchContext {
     branch_lower: String,
@@ -121,7 +122,7 @@ pub fn default_task_type_for_new(config: &ResolvedConfig) -> TaskType {
 }
 
 pub fn infer_task_type_from_branch(config: &ResolvedConfig) -> Option<TaskType> {
-    if !config.auto_branch_infer_type {
+    if !config.auto_branch_infer_type || guards_field("type") {
         return None;
     }
     let ctx = BranchContext::detect()?;
@@ -154,7 +155,7 @@ pub fn infer_task_type_from_branch(config: &ResolvedConfig) -> Option<TaskType> 
 /// The priority the branch's alias names, in the project's spelling. A global
 /// alias may name one this project doesn't have: it is ignored (DEV-2195).
 pub fn infer_priority_from_branch(config: &ResolvedConfig) -> Option<Priority> {
-    if !config.auto_branch_infer_priority {
+    if !config.auto_branch_infer_priority || guards_field("priority") {
         return None;
     }
     let alias = branch_alias(&config.branch_priority_aliases, &BranchContext::detect()?)?;
@@ -163,7 +164,7 @@ pub fn infer_priority_from_branch(config: &ResolvedConfig) -> Option<Priority> {
 
 /// As [`infer_priority_from_branch`], for the status.
 pub fn infer_status_from_branch(config: &ResolvedConfig) -> Option<TaskStatus> {
-    if !config.auto_branch_infer_status {
+    if !config.auto_branch_infer_status || guards_field("status") {
         return None;
     }
     let alias = branch_alias(&config.branch_status_aliases, &BranchContext::detect()?)?;
@@ -173,7 +174,7 @@ pub fn infer_status_from_branch(config: &ResolvedConfig) -> Option<TaskStatus> {
 /// The tag the current folder suggests, when the project allows it: nobody
 /// typed it, so one that isn't allowed is left out (DEV-1679).
 pub fn auto_tag_from_path(config: &ResolvedConfig) -> Option<String> {
-    if !config.auto_tags_from_path || inference_paused() {
+    if !config.auto_tags_from_path || inference_paused() || guards_field("tags") {
         return None;
     }
     let label = crate::utils::workspace_labels::derive_path_label_from(&cwd_below_code_root()?)?;

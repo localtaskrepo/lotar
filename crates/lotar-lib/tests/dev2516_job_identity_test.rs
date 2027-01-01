@@ -691,3 +691,119 @@ fn a_job_changes_nothing_held_for_another_ticket() {
     job(&ws, Place::Local, "triage").lotar().succeeds(&["assignee", "TEST-2", "--clear"]);
     assert_eq!(held("job-2").as_deref(), Some(""));
 }
+
+/// Every built-in field a caller can set on a new ticket, as REST and MCP
+/// name it (DEV-2521). The title and the reporter are not among them.
+const BUILT_IN: &str =
+    "{ enabled: true, fields: [Priority, status, type, assignee, due_date, effort, description, tags, acceptance_criteria, relationships, sprints, releases] }";
+
+fn built_in_values() -> Vec<(&'static str, Value)> {
+    vec![
+        ("priority", json!("High")),
+        ("status", json!("Done")),
+        ("type", json!("Bug")),
+        ("assignee", json!("ann")),
+        ("due_date", json!("2030-01-01")),
+        ("effort", json!("2d")),
+        ("description", json!("text")),
+        ("tags", json!(["x"])),
+        ("acceptance_criteria", json!(["x"])),
+        ("relationships", json!({"related": ["TEST-2"]})),
+        ("sprints", json!([1])),
+        ("releases", json!([1])),
+    ]
+}
+
+#[test]
+fn a_new_ticket_sets_no_guarded_built_in_field_over_the_cli() {
+    let ws = workspace(BUILT_IN);
+    let job = job(&ws, Place::Local, "fix");
+    let before = all_tickets(&ws);
+    for (args, field) in [
+        (["--priority", "High"], "priority"),
+        // Named, the default is refused too: no surface has to know it.
+        (["--priority", "Medium"], "priority"),
+        (["--status", "Done"], "status"),
+        (["--type", "Bug"], "type"),
+        (["--assignee", "ann"], "assignee"),
+        (["--due", "2030-01-01"], "due_date"),
+        (["--effort", "2d"], "effort"),
+        (["--description", "text"], "description"),
+        (["--tag", "x"], "tags"),
+        (["--related", "TEST-2"], "relationships"),
+    ] {
+        for dry_run in [false, true] {
+            let mut all = vec!["add", "bad", args[0], args[1]];
+            all.extend(dry_run.then_some("--dry-run"));
+            let (ok, text) = job.lotar().text(&all);
+            assert!(!ok && text.contains(&format!("set the field {field} on a new ticket")) && text.contains("job-1"), "{all:?}: {text}");
+        }
+    }
+    assert_eq!(all_tickets(&ws), before, "a refused ticket is not filed");
+    job.lotar().succeeds(&["add", "plain"]);
+    assert!(text(&ws, 3).contains("priority: Medium") && text(&ws, 3).contains("reporter: bot"), "{}", text(&ws, 3));
+}
+
+#[test]
+fn a_new_ticket_sets_no_guarded_built_in_field_over_mcp_and_rest() {
+    let ws = workspace(BUILT_IN);
+    let job = job(&ws, Place::Local, "fix");
+    let before = all_tickets(&ws);
+    for (field, value) in built_in_values() {
+        let mut body = json!({"title": "bad", "project": "TEST"});
+        body[field] = value;
+        let says = format!("set the field {field} on a new ticket");
+        let (status, answer) = job.rest("/api/tasks/add", &body);
+        assert!(status == 400 && answer.contains(&says), "REST {body}: {status} {answer}");
+        let answers = job.mcp(&[("task_create", body.clone())]);
+        assert!(answers[0].as_ref().is_err_and(|text| text.contains(&says)), "MCP {body}: {answers:?}");
+    }
+    assert_eq!(all_tickets(&ws), before, "a refused ticket is not filed");
+    let plain = json!({"title": "plain", "project": "TEST"});
+    let (status, answer) = job.rest("/api/tasks/add", &plain);
+    assert!(status < 300, "{answer}");
+    assert!(job.mcp(&[("task_create", plain)])[0].is_ok());
+}
+
+/// Defaults and the branch's suggestions, which the CLI fills in by itself,
+/// are not the job's wish; the branch is the job's to name.
+#[test]
+fn a_plain_ticket_gets_the_defaults_of_guarded_fields_here_and_through_the_instance() {
+    let ws = workspace(BUILT_IN);
+    let path = ws.fixtures.tasks_root.join("config.yml");
+    let config = std::fs::read_to_string(&path).unwrap().replace(
+        "  project: TEST\n",
+        "  project: TEST\n  priority: Low\n  assignee: ann\n  tags: [inbox]\nbranch:\n  priority_aliases: { hotfix: High }\n  status_aliases: { hotfix: Done }\n  type_aliases: { hotfix: Bug }\n",
+    );
+    std::fs::write(&path, config).unwrap();
+    std::fs::create_dir_all(ws.root.join(".git")).unwrap();
+    std::fs::write(ws.root.join(".git/HEAD"), "ref: refs/heads/hotfix/x\n").unwrap();
+    let values = |number| {
+        let ticket = text(&ws, number);
+        let has = |part: &str| ticket.contains(part);
+        (has("priority: High"), has("status: Done"), has("type: Bug"), has("priority: Low"), has("assignee: ann"), has("inbox"))
+    };
+    lotar(&ws, "ann").succeeds(&["add", "a person's"]);
+    assert_eq!(values(3), (true, true, true, false, true, true), "{}", text(&ws, 3));
+    let job = job(&ws, Place::Local, "fix");
+    job.lotar().succeeds(&["add", "plain here"]);
+    assert_eq!(values(4), (false, false, false, true, true, true), "{}", text(&ws, 4));
+
+    let mut server = lotar(&ws, "server").args(["serve", "--port", "0"]).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().unwrap();
+    let up = BufReader::new(server.stdout.take().unwrap()).lines().map_while(Result::ok).any(|line| line.contains("URL: http://"));
+    let plain = job.lotar().text(&["--verbose", "add", "plain there"]);
+    let urgent = job.lotar().text(&["add", "urgent", "--priority", "High"]);
+    let _ = server.kill();
+    let _ = server.wait();
+    assert!(up && plain.0 && plain.1.contains("through the running instance"), "{plain:?}");
+    assert_eq!(values(5), (false, false, false, true, true, true), "{}", text(&ws, 5));
+    assert!(!urgent.0 && urgent.1.contains("set the field priority"), "{urgent:?}");
+}
+
+#[test]
+fn a_profile_that_may_set_fields_files_a_ticket_with_them() {
+    let ws = workspace("{ enabled: true, fields: [priority], allow: { triage: [fields] } }");
+    let job = job(&ws, Place::Local, "triage");
+    job.lotar().succeeds(&["add", "urgent", "--priority", "High"]);
+    assert!(text(&ws, 3).contains("priority: High"), "{}", text(&ws, 3));
+}

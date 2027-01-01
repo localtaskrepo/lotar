@@ -177,6 +177,15 @@ impl AddHandler {
         let validator = CliValidator::new(&config).with_people(&resolver.path, Some(&choice.prefix), None);
         renderer.log_debug("add: arguments validated and normalized");
 
+        // A default the project fills in is not the job's wish for a field it
+        // may not set: the service then takes the default itself (DEV-2521).
+        let sends = |given: bool, field: &str| given || !crate::utils::job_identity::guards_field(field);
+        let sends_status = sends(args.status.is_some(), "status");
+        let sends_priority = sends(args.priority.is_some(), "priority");
+        let sends_type = sends(args.task_type.is_some(), "type");
+        let sends_assignee = sends(args.assignee.is_some(), "assignee");
+        let sends_tags = sends(!args.tags.is_empty(), "tags");
+
         // Process and validate arguments
         let validated_type = match args.task_type {
             Some(task_type) => validator.validate_task_type(&task_type).map_err(|e| format!("Task type validation failed: {}", e))?,
@@ -371,15 +380,15 @@ impl AddHandler {
         let request = crate::api_types::TaskCreate {
             title: task.title.clone(),
             project: Some(project_for_storage.clone()),
-            status: Some(task.status.to_string()),
-            priority: Some(task.priority.to_string()),
-            task_type: Some(task.task_type.to_string()),
+            status: sends_status.then(|| task.status.to_string()),
+            priority: sends_priority.then(|| task.priority.to_string()),
+            task_type: sends_type.then(|| task.task_type.to_string()),
             reporter: task.reporter.clone(),
-            assignee: task.assignee.clone(),
+            assignee: task.assignee.clone().filter(|_| sends_assignee),
             due_date: task.due_date.clone(),
             effort: task.effort.clone(),
             description: task.description.clone(),
-            tags: task.tags.clone(),
+            tags: if sends_tags { task.tags.clone() } else { Vec::new() },
             acceptance_criteria: Vec::new(),
             relationships: (!task.relationships.is_empty()).then(|| task.relationships.clone()),
             custom_fields: (!task.custom_fields.is_empty()).then(|| task.custom_fields.clone()),
