@@ -84,6 +84,7 @@ describe('agentIssues (DEV-1613)', () => {
                         name: 'builder',
                         hours: null,
                         timezone: null,
+                        on_demand: false,
                         within_hours: true,
                         reachable: false,
                         running_job_ids: [],
@@ -111,6 +112,20 @@ describe('agentIssues (DEV-1613)', () => {
             'odd',
         ])
         expect(new Set(issues.map((issue) => issue.key)).size).toBe(issues.length)
+    })
+
+    it('lists an unreachable host, not one that is off until needed (DEV-2575)', () => {
+        const off = (name: string, on_demand: boolean) => ({
+            name,
+            hours: null,
+            timezone: null,
+            on_demand,
+            within_hours: true,
+            reachable: false,
+            running_job_ids: [],
+        })
+        const feed = statusFeed({ hosts: [off('builder', true), off('studio', false)] })
+        expect(texts(list({ feed }))).toEqual(['studio is unreachable'])
     })
 
     it('says how long the queue stalled, whichever source reports it, and once', () => {

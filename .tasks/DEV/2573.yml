@@ -1,19 +1,116 @@
 title: Gantt diagram keeps its first width when the panel gets wider or narrower
-status: InProgress
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2027-01-01T21:29:24.317488+00:00
-modified: 2027-01-01T21:57:03.062651+00:00
+modified: 2027-01-01T22:08:58.898086+00:00
 effort: 2.19pt
 relationships:
   depends_on:
   - DEV-2570
   related:
   - DEV-2567
+  - DEV-2571
+comments:
+- date: 2027-01-01T22:05:28.424346+00:00
+  author: claude
+  text: |-
+    Gantts now fill their box again when the panel changes width (not live yet)
+
+    - **Large view:** switched on, the gantt goes from 586 to 838 px and fills its box; switched off, it goes back to 586 px. Before, it stayed 590 px.
+    - **Freshly opened panel:** no sideways scrolling at 1440 and 1920 px. Before, 4 px.
+    - **Phone width:** unchanged, a gantt keeps 560 px and scrolls in its box. The page itself doesn't scroll.
+    - **How:** `view/utils/mermaid.ts` draws a gantt again 0.1 s after its box stops changing width. Flowcharts aren't redrawn.
+    - **Also fixed there:** a description and a comment drawn at the same time could get each other's width, because Mermaid's settings are global. Diagrams now draw one after another.
+    - **Help:** `docs/help/comment.md` says a gantt is drawn again.
+    - **Tests:** the new smoke test opens a task at 1440, 1441, 1919 and 1920 px and switches the large view on and off. It checks fit, text height (10 px or more) and gaps between dates. It fails on the old code at all four widths, and passed 5 repeat runs on the new code.
+    - **Overlap with main:** none in these files; merges cleanly with `52b99f463` (DEV-2571).
+
+    **Screenshots** (24). `panel-large` at 390 px is the large view opened at 1440 px and then narrowed, as phones have no button for it. Its light before and after are identical.
+
+    - `panel-large` after: [dark 1440](attachment:panel-large-after-dark-1440.ee741ca7d52733a1f81e3c0079e2e38e.png), [dark 1920](attachment:panel-large-after-dark-1920.92d887d709fba80f8b5986deced537ca.png), [dark 390](attachment:panel-large-after-dark-390.61505007d858cb93e68b86f2c7486742.png), [light 1440](attachment:panel-large-after-light-1440.68e869b77de1d66fa2ccb83c1e1c800d.png), [light 1920](attachment:panel-large-after-light-1920.2b06a70dc422ff98ec39bbbbf1a72653.png), [light 390](attachment:panel-large-after-light-390.cea4e3a4ec8541fdb2c114897576023d.png)
+    - `panel-large` before: [dark 1440](attachment:panel-large-before-dark-1440.9b2e10ce564c357a410e4198c3a1843a.png), [dark 1920](attachment:panel-large-before-dark-1920.4103b6f1308d2220974767b84b3bd098.png), [dark 390](attachment:panel-large-before-dark-390.27043e1c35f961fbc4d7254df123a8b5.png), [light 1440](attachment:panel-large-before-light-1440.9b6711eb9cbc8b5f5b5a10d7082ae766.png), [light 1920](attachment:panel-large-before-light-1920.493e88a6338270df4dbb4a528aa8ed07.png), [light 390](attachment:panel-large-before-light-390.cea4e3a4ec8541fdb2c114897576023d.png)
+    - `panel-open` after: [dark 1440](attachment:panel-open-after-dark-1440.e90fe6dc7317fbc14daf97e14108e123.png), [dark 1920](attachment:panel-open-after-dark-1920.a44d33742d6367e9bacd9ed623120d4b.png), [dark 390](attachment:panel-open-after-dark-390.c601c1f600822e06288af0bca81dd62c.png), [light 1440](attachment:panel-open-after-light-1440.3499ebbbac8452df0e5ddf3f507c0795.png), [light 1920](attachment:panel-open-after-light-1920.3cc3e5dde471acaf304090bf32f950ed.png), [light 390](attachment:panel-open-after-light-390.25db841160174401f744340c25174e64.png)
+    - `panel-open` before: [dark 1440](attachment:panel-open-before-dark-1440.d85091b145ec522a3b84bcf3bce53cb6.png), [dark 1920](attachment:panel-open-before-dark-1920.64e9610a054ce7f991a398370f50e77f.png), [dark 390](attachment:panel-open-before-dark-390.20923bc9d67f5bcbaaf8f6feabbc1b0c.png), [light 1440](attachment:panel-open-before-light-1440.8ac2aec6142dec397a37229101933d46.png), [light 1920](attachment:panel-open-before-light-1920.bc2de95ce8a371c1dce3e6f293111822.png), [light 390](attachment:panel-open-before-light-390.d56094b277056583d058c85b38fc327c.png)
+  report:
+    commits:
+    - hash: 311cceb73
+      what: draw gantts again when their box changes width, one diagram at a time
+    checks:
+    - command: npm run lint
+      result: passed
+      reason: its parts run side by side; clippy ran before the last TypeScript edits, no Rust changed
+    - command: npm run test:changed
+      result: passed
+      reason: 1099 unit and 15 smoke tests
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20270101T215638.513Z-1
+- date: 2027-01-01T22:05:43.463906+00:00
+  author: automation
+  text: 'Screenshot check passed: 24 shots, 2 views; the review starts (STD-1041)'
+  job: job-20270101T220540.014Z-3
+- date: 2027-01-01T22:08:51.731636+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    Gantts fill their box again after the panel changes width; no findings, no tickets filed.
+
+    - **Read:** `311cceb73` (4 files), the ticket, DEV-2570, and the one newer commit on `main` (`52b99f463`). The branch merges cleanly with it.
+    - **Done when:** all four points hold in my own run of the app, light and dark, started at 1440 and 1920 px, with a one-bar gantt, a ten-bar gantt and a flowchart.
+      - Opened: gantts 586 and 592 px, exactly as wide as their boxes. Large view: 838 and 844 px. Back to the side panel: 586 and 592 px. No sideways scrolling in any of them.
+      - Texts are at least 11 px high; dates are at least 11 px apart.
+    - **Also tried:** narrowing the window in small steps to 1000 px, switching light/dark while the width changes, and 390 px. Every gantt ended at the right width and in the right colors. Under 560 px it scrolls in its box, as DEV-2570 chose; the page itself doesn't scroll. The flowchart isn't stretched.
+    - **The new smoke test covers the bug:** all four widths fail on the web UI built from the code before this change, and pass on the branch.
+    - **Drawing one at a time:** in scope, as two gantts drawn together could get each other's width. It has a unit test.
+    - **Screenshots:** read the 24 on the ticket and my own; no visible problem.
+    - One "400 Bad Request" in the browser console of my test workspace also shows with the old code, so it isn't from this change.
+  report:
+    checks:
+    - command: npm run test:changed
+      result: passed
+    - command: npm run lint:frontend, oxlint, fmt:js:check, lint:gates:js
+      result: passed
+    - command: clippy, rustfmt, workflow lint, cargo machete, vulture
+      result: not_run
+      reason: no Rust, workflow or script changed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Merge
+  job: job-20270101T220547.188Z-4
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afedea5516388c74cce80e20645836ee7cefdcd4a5948acada8b538fbce83fc61
+- attachment: panel-large-after-dark-1440.ee741ca7d52733a1f81e3c0079e2e38e.png
+- attachment: panel-large-after-dark-1920.92d887d709fba80f8b5986deced537ca.png
+- attachment: panel-large-after-dark-390.61505007d858cb93e68b86f2c7486742.png
+- attachment: panel-large-after-light-1440.68e869b77de1d66fa2ccb83c1e1c800d.png
+- attachment: panel-large-after-light-1920.2b06a70dc422ff98ec39bbbbf1a72653.png
+- attachment: panel-large-after-light-390.cea4e3a4ec8541fdb2c114897576023d.png
+- attachment: panel-large-before-dark-1440.9b2e10ce564c357a410e4198c3a1843a.png
+- attachment: panel-large-before-dark-1920.4103b6f1308d2220974767b84b3bd098.png
+- attachment: panel-large-before-dark-390.27043e1c35f961fbc4d7254df123a8b5.png
+- attachment: panel-large-before-light-1440.9b6711eb9cbc8b5f5b5a10d7082ae766.png
+- attachment: panel-large-before-light-1920.493e88a6338270df4dbb4a528aa8ed07.png
+- attachment: panel-large-before-light-390.cea4e3a4ec8541fdb2c114897576023d.png
+- attachment: panel-open-after-dark-1440.e90fe6dc7317fbc14daf97e14108e123.png
+- attachment: panel-open-after-dark-1920.a44d33742d6367e9bacd9ed623120d4b.png
+- attachment: panel-open-after-dark-390.c601c1f600822e06288af0bca81dd62c.png
+- attachment: panel-open-after-light-1440.3499ebbbac8452df0e5ddf3f507c0795.png
+- attachment: panel-open-after-light-1920.3cc3e5dde471acaf304090bf32f950ed.png
+- attachment: panel-open-after-light-390.25db841160174401f744340c25174e64.png
+- attachment: panel-open-before-dark-1440.d85091b145ec522a3b84bcf3bce53cb6.png
+- attachment: panel-open-before-dark-1920.64e9610a054ce7f991a398370f50e77f.png
+- attachment: panel-open-before-dark-390.20923bc9d67f5bcbaaf8f6feabbc1b0c.png
+- attachment: panel-open-before-light-1440.8ac2aec6142dec397a37229101933d46.png
+- attachment: panel-open-before-light-1920.bc2de95ce8a371c1dce3e6f293111822.png
+- attachment: panel-open-before-light-390.d56094b277056583d058c85b38fc327c.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A409c46712d8e8211917d5cf7f6c5d8e60e86d9ac01fdbc23d5636d19fc00506f
 description: |-
   Since DEV-2570 a gantt is drawn at the width its box has at that moment and isn't drawn again when the box changes. Before, it scaled with the box.
 
@@ -29,10 +126,10 @@ description: |-
 
   ## Done when
 
-  - [ ] After switching the large view on and off, a gantt fills its box again, without sideways scrolling
-  - [ ] A gantt in a freshly opened panel doesn't scroll sideways at 1440 and 1920 px
-  - [ ] Labels and dates stay at least 10 px high and dates don't overlap after the redraw
-  - [ ] A smoke test covers the switch to the large view
+  - [x] After switching the large view on and off, a gantt fills its box again, without sideways scrolling
+  - [x] A gantt in a freshly opened panel doesn't scroll sideways at 1440 and 1920 px
+  - [x] Labels and dates stay at least 10 px high and dates don't overlap after the redraw
+  - [x] A smoke test covers the switch to the large view
 tags:
 - ui
 - spare
@@ -71,3 +168,187 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afedea5516388c74cce80e20645836ee7cefdcd4a5948acada8b538fbce83fc61
+- at: 2027-01-01T22:05:13.741579+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-large-after-dark-1440.ee741ca7d52733a1f81e3c0079e2e38e.png
+- at: 2027-01-01T22:05:13.905101+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-large-after-dark-1920.92d887d709fba80f8b5986deced537ca.png
+- at: 2027-01-01T22:05:14.057248+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-large-after-dark-390.61505007d858cb93e68b86f2c7486742.png
+- at: 2027-01-01T22:05:14.209274+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-large-after-light-1440.68e869b77de1d66fa2ccb83c1e1c800d.png
+- at: 2027-01-01T22:05:14.385470+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-large-after-light-1920.2b06a70dc422ff98ec39bbbbf1a72653.png
+- at: 2027-01-01T22:05:14.541221+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-large-after-light-390.cea4e3a4ec8541fdb2c114897576023d.png
+- at: 2027-01-01T22:05:14.706626+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-large-before-dark-1440.9b2e10ce564c357a410e4198c3a1843a.png
+- at: 2027-01-01T22:05:14.882734+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-large-before-dark-1920.4103b6f1308d2220974767b84b3bd098.png
+- at: 2027-01-01T22:05:15.041562+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-large-before-dark-390.27043e1c35f961fbc4d7254df123a8b5.png
+- at: 2027-01-01T22:05:15.201821+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-large-before-light-1440.9b6711eb9cbc8b5f5b5a10d7082ae766.png
+- at: 2027-01-01T22:05:15.362289+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-large-before-light-1920.493e88a6338270df4dbb4a528aa8ed07.png
+- at: 2027-01-01T22:05:15.514086+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-large-before-light-390.cea4e3a4ec8541fdb2c114897576023d.png
+- at: 2027-01-01T22:05:15.676276+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-open-after-dark-1440.e90fe6dc7317fbc14daf97e14108e123.png
+- at: 2027-01-01T22:05:15.839154+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-open-after-dark-1920.a44d33742d6367e9bacd9ed623120d4b.png
+- at: 2027-01-01T22:05:15.997223+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-open-after-dark-390.c601c1f600822e06288af0bca81dd62c.png
+- at: 2027-01-01T22:05:16.156448+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-open-after-light-1440.3499ebbbac8452df0e5ddf3f507c0795.png
+- at: 2027-01-01T22:05:16.315419+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-open-after-light-1920.3cc3e5dde471acaf304090bf32f950ed.png
+- at: 2027-01-01T22:05:16.475947+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-open-after-light-390.25db841160174401f744340c25174e64.png
+- at: 2027-01-01T22:05:16.628960+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-open-before-dark-1440.d85091b145ec522a3b84bcf3bce53cb6.png
+- at: 2027-01-01T22:05:16.784323+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-open-before-dark-1920.64e9610a054ce7f991a398370f50e77f.png
+- at: 2027-01-01T22:05:16.939753+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-open-before-dark-390.20923bc9d67f5bcbaaf8f6feabbc1b0c.png
+- at: 2027-01-01T22:05:17.090823+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-open-before-light-1440.8ac2aec6142dec397a37229101933d46.png
+- at: 2027-01-01T22:05:17.248097+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-open-before-light-1920.bc2de95ce8a371c1dce3e6f293111822.png
+- at: 2027-01-01T22:05:17.400444+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-open-before-light-390.d56094b277056583d058c85b38fc327c.png
+- at: 2027-01-01T22:05:27.397215+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2027-01-01T22:05:27.650560+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2027-01-01T22:05:27.933591+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2027-01-01T22:05:28.236095+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2027-01-01T22:05:28.702591+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2571"]}'
+- at: 2027-01-01T22:05:38.441466+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2027-01-01T22:05:45.376866+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2027-01-01T22:05:50.893188+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A409c46712d8e8211917d5cf7f6c5d8e60e86d9ac01fdbc23d5636d19fc00506f
+- at: 2027-01-01T22:08:58.502882+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, review-passed
+- at: 2027-01-01T22:08:58.898086+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: ui, spare, review-passed
+    new: ui, spare
+fix_provider: claude

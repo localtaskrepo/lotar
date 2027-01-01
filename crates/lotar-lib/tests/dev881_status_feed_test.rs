@@ -90,7 +90,7 @@ fn the_status_feed_shows_running_jobs_a_held_queue_and_who_a_ticket_waits_on() {
     let home_config = root.join(".lotar");
     std::fs::write(
         &home_config,
-        "agent:\n  hosts:\n    remote:\n      ssh: remote\n      t3_environment: remote\n      hours: '00:00-24:00'\n      timezone: UTC\n",
+        "agent:\n  hosts:\n    remote:\n      ssh: remote\n      t3_environment: remote\n      hours: '00:00-24:00'\n      timezone: UTC\n    sleeper:\n      ssh: sleeper\n      t3_environment: sleeper\n      wake: wake-sleeper\n    unset:\n      ssh: unset\n      t3_environment: unset\n      wake: ' '\n",
     )
     .unwrap();
     #[cfg(unix)]
@@ -142,7 +142,7 @@ fn the_status_feed_shows_running_jobs_a_held_queue_and_who_a_ticket_waits_on() {
     let feed = status(&api);
 
     common::openapi_semantics::SpecValidator::load_published().validate_component("StatusFeed", &feed).unwrap();
-    assert_eq!(feed["version"], 5, "{feed}");
+    assert_eq!(feed["version"], 6, "{feed}");
     assert_eq!(feed["stall"], serde_json::Value::Null, "no look yet: no stall");
     assert_eq!(feed["instance"], serde_json::json!({"name": "Scenario", "url": "http://127.0.0.1:4242"}), "{feed}");
 
@@ -155,9 +155,13 @@ fn the_status_feed_shows_running_jobs_a_held_queue_and_who_a_ticket_waits_on() {
     assert_eq!(running[0]["job_url"], "http://127.0.0.1:4242/agents?job=job-elsewhere");
     assert_eq!(running[0]["ticket_url"], "http://127.0.0.1:4242/task/TEST-3");
     assert_eq!(
-        feed["hosts"],
-        json!([{"name": "remote", "hours": "00:00-24:00", "timezone": "UTC", "within_hours": true, "reachable": null, "running_job_ids": ["job-elsewhere"]}])
+        feed["hosts"][0],
+        json!({"name": "remote", "hours": "00:00-24:00", "timezone": "UTC", "on_demand": false, "within_hours": true, "reachable": null, "running_job_ids": ["job-elsewhere"]})
     );
+    // DEV-2575: only a host with a `wake` command is on demand, a blank one counts as unset; the command stays out of the feed.
+    let on_demand: Vec<_> = feed["hosts"].as_array().unwrap().iter().map(|host| (host["name"].as_str().unwrap(), host["on_demand"].as_bool())).collect();
+    assert_eq!(on_demand, [("remote", Some(false)), ("sleeper", Some(true)), ("unset", Some(false))], "{feed}");
+    assert!(!feed["hosts"].to_string().contains("wake-sleeper"), "{feed}");
     // DEV-1477: the memory gate holds; the fake reading has no free memory or load.
     let machine = &feed["machine"];
     assert_eq!((machine["memory"]["enabled"].as_bool(), machine["memory"]["holds"].as_bool()), (Some(true), Some(true)), "{machine}");

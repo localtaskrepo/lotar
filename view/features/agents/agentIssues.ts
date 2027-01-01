@@ -1,6 +1,6 @@
 import type { AgentQueueOverview, QueueStall, StatusFeed, StatusOdd } from '../../api/agentTypes'
 import { formatRelativeTime } from '../../utils/date'
-import { heldGates, jobIdOf } from './agentStatus'
+import { heldGates, isHostDown, jobIdOf } from './agentStatus'
 import { formatReset, providerName } from './providerUsage'
 import { holdReason, pauseCause, plainReason, stallDuration, stallText } from './queueState'
 
@@ -175,7 +175,7 @@ function hostIssues(queue: AgentQueueOverview | null, feed: StatusFeed | null): 
                   },
               ]
             : []
-    const unreachable = (feed?.hosts ?? []).filter((host) => host.reachable === false)
+    const unreachable = (feed?.hosts ?? []).filter(isHostDown)
     return [
         ...machine,
         ...unreachable.map((host) => ({

@@ -589,7 +589,7 @@ pub(crate) fn forget_probe(name: &str, host: &AgentHostConfig) {
 /// Run the host's `wake` command, unless it ran within ten minutes (in any
 /// process: the stamp file is shared). Never outside its hours.
 pub(crate) fn wake(name: &str, host: &AgentHostConfig, now: Timestamp) -> bool {
-    let Some(command) = host.wake.as_deref().map(str::trim).filter(|command| !command.is_empty()) else {
+    let Some(command) = host.wake_command() else {
         return false;
     };
     if !within_hours(host, now) {

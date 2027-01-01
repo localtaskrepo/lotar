@@ -1,15 +1,110 @@
 title: Automation rules can send a notification (action notify)
-status: Blocked
+status: Reviewing
 priority: High
 type: Feature
 reporter: claude
+assignee: '@review-critical'
 created: 2027-01-01T21:11:13.619459+00:00
-modified: 2027-01-01T21:11:16.282621+00:00
+modified: 2027-01-01T22:25:33.838390+00:00
 relationships:
   depends_on:
   - DEV-2571
   related:
   - DEV-2529
+  - DEV-2574
+comments:
+- date: 2027-01-01T22:16:18.984214+00:00
+  author: claude
+  text: |-
+    DEV-2574 changes `services/push/served.rs` and `turns.rs`, next to your work (branch `agent/DEV-2574`, not merged yet).
+
+    - `Waiting` has `verdict: Option<Verdict>` instead of `filter` and `matches`; `Turns::look` keeps its signature.
+    - It adds a test to `dev2515_push_notifications_test.rs` and changes the "can't be used" bullet in `docs/help/config.md`.
+    - `push/mod.rs`, `notice.rs` and `message.rs` are untouched.
+- date: 2027-01-01T22:24:59.254704+00:00
+  author: claude
+  text: |-
+    Automation rules can now send a notification to your devices with `notify`. Not live yet.
+
+    - **Rule:** `notify: "text"`, or a `title` and a `body`, with the same variables as `comment`. Tapping it opens the ticket.
+    - **From any process:** a change by the CLI or an agent job reaches the running server within about five seconds. If the server is down, it sends the message when it starts.
+    - **Preferences:** new row "An automation rule notifies you" with Sound, Silent or Off. It is on with sound, also for devices that already have notifications on.
+    - **No flood:** the same text from the same rule on the same ticket comes once in five minutes.
+    - **No `lotar trust` needed:** the action runs no command, and a cloned repository's rule reaches only devices of a server you run for that repository. The docs say so.
+    - **Several at once on one ticket** still come as one message; the rule's words name it, and the texts of several rules are all in it.
+    - **Also changed:** the server now looks for messages of other processes by the clock. Before, a constant stream of events could delay them, failed syncs included. This part has no test of its own.
+
+    `simulate`, `config validate`, the Automations page, docs, TS types and `openapi.json` know the action. The rule editor shows such a rule as YAML-only, like `note`.
+
+    **Screenshots** (the browser's subscription and its choices were mocked; "before" is the old web UI on the new server)
+
+    - automation before: [dark-1440](attachment:automation-before-dark-1440.b5214b493ef142baffe6d561cf51122e.png), [dark-1920](attachment:automation-before-dark-1920.a7271ec1de27026915c1412653599e74.png), [dark-390](attachment:automation-before-dark-390.277900e95385ed4d77a7774ce247f91e.png), [light-1440](attachment:automation-before-light-1440.5eacbd7d25261a79c303b5629385370c.png), [light-1920](attachment:automation-before-light-1920.18e68914829d759ea13d1696dad67483.png), [light-390](attachment:automation-before-light-390.1cb9e1b87870b428e09a5c4deb99271c.png); after: [dark-1440](attachment:automation-after-dark-1440.2df396f7ef7808329ac725831713f97e.png), [dark-1920](attachment:automation-after-dark-1920.ae75896222a0e12bdf5269d5d2d474b6.png), [dark-390](attachment:automation-after-dark-390.b094f4b1eae5ca6a4a0c3b107b6c7de0.png), [light-1440](attachment:automation-after-light-1440.01872e8cec335a21f80c316895aa9886.png), [light-1920](attachment:automation-after-light-1920.ec38a6ce152e7296b59cc2e1613afced.png), [light-390](attachment:automation-after-light-390.a23d05b008e1b98dee6642f5a424149f.png)
+    - preferences before: [dark-1440](attachment:preferences-before-dark-1440.1b618b59e748549978785c0def2e2656.png), [dark-1920](attachment:preferences-before-dark-1920.d1a4ae724a21a546d8ca5d7e8e88a968.png), [dark-390](attachment:preferences-before-dark-390.df260a99e9d43e23eb1553891c987653.png), [light-1440](attachment:preferences-before-light-1440.6fb62cf2f4d697dc1c30c2298208ee60.png), [light-1920](attachment:preferences-before-light-1920.61d3163b1bf0d5614540731738d03c34.png), [light-390](attachment:preferences-before-light-390.11cb8fbf7a6860afc3572f76be267cba.png); after: [dark-1440](attachment:preferences-after-dark-1440.e1541e7de088c83a2d0083f4d7e7bf2e.png), [dark-1920](attachment:preferences-after-dark-1920.c6220c3ea565bda617678e1880cc0838.png), [dark-390](attachment:preferences-after-dark-390.698063b5b1b96b599938cf6bb3ff107a.png), [light-1440](attachment:preferences-after-light-1440.20c960d504dec46a5c2525ccb7a7e2e5.png), [light-1920](attachment:preferences-after-light-1920.f3bd10eb3de8a096cfdfd9db5217cd11.png), [light-390](attachment:preferences-after-light-390.921fbc775417685f2184d94b8cc93ecb.png)
+    - viewport-automation before: [dark-390](attachment:viewport-automation-before-dark-390.08090c77db3b7ac631c647ee20101e78.png), [light-390](attachment:viewport-automation-before-light-390.0cc7eab7afc23d3e6611c10880ddbaee.png); after: [dark-390](attachment:viewport-automation-after-dark-390.3e4db0b123cfc48e022433ec068758ea.png), [light-390](attachment:viewport-automation-after-light-390.34d5bb1c7b26c7539e9345907669810b.png)
+    - viewport-preferences before: [dark-390](attachment:viewport-preferences-before-dark-390.97e51354b6bdff84c85624345458b9e7.png), [light-390](attachment:viewport-preferences-before-light-390.a546d61970111ea821cc78560d85dc45.png); after: [dark-390](attachment:viewport-preferences-after-dark-390.97e51354b6bdff84c85624345458b9e7.png), [light-390](attachment:viewport-preferences-after-light-390.a546d61970111ea821cc78560d85dc45.png)
+
+    `viewport-preferences` before and after are byte-identical in both themes: the card is below the first screen at 390.
+
+    **After install:** a real push to a phone was not tried; the tests use a local stand-in for the push service.
+
+    Overlap: none, main has nothing new. No durable guidance finding.
+  report:
+    commits:
+    - hash: 981d65f9c
+      what: notify action, Preferences row, tests and docs
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run (push, automation, trust, variable names, docs; 455 tests)
+      result: passed
+    - command: npm run test:ui -- NotificationsCard automationRules AutomationView
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: review, then merge
+  job: job-20270101T220900.688Z-11
+- date: 2027-01-01T22:25:20.029048+00:00
+  author: automation
+  text: 'Screenshot check passed: 32 shots, 4 views; the review starts (STD-1041)'
+  job: job-20270101T222514.756Z-20
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad57456b022cd6d7c2dc15f1250483eb50adba4b3c2ecd062b308ba6889a68e03
+- attachment: automation-after-dark-1440.2df396f7ef7808329ac725831713f97e.png
+- attachment: automation-after-dark-1920.ae75896222a0e12bdf5269d5d2d474b6.png
+- attachment: automation-after-dark-390.b094f4b1eae5ca6a4a0c3b107b6c7de0.png
+- attachment: automation-after-light-1440.01872e8cec335a21f80c316895aa9886.png
+- attachment: automation-after-light-1920.ec38a6ce152e7296b59cc2e1613afced.png
+- attachment: automation-after-light-390.a23d05b008e1b98dee6642f5a424149f.png
+- attachment: automation-before-dark-1440.b5214b493ef142baffe6d561cf51122e.png
+- attachment: automation-before-dark-1920.a7271ec1de27026915c1412653599e74.png
+- attachment: automation-before-dark-390.277900e95385ed4d77a7774ce247f91e.png
+- attachment: automation-before-light-1440.5eacbd7d25261a79c303b5629385370c.png
+- attachment: automation-before-light-1920.18e68914829d759ea13d1696dad67483.png
+- attachment: automation-before-light-390.1cb9e1b87870b428e09a5c4deb99271c.png
+- attachment: preferences-after-dark-1440.e1541e7de088c83a2d0083f4d7e7bf2e.png
+- attachment: preferences-after-dark-1920.c6220c3ea565bda617678e1880cc0838.png
+- attachment: preferences-after-dark-390.698063b5b1b96b599938cf6bb3ff107a.png
+- attachment: preferences-after-light-1440.20c960d504dec46a5c2525ccb7a7e2e5.png
+- attachment: preferences-after-light-1920.f3bd10eb3de8a096cfdfd9db5217cd11.png
+- attachment: preferences-after-light-390.921fbc775417685f2184d94b8cc93ecb.png
+- attachment: preferences-before-dark-1440.1b618b59e748549978785c0def2e2656.png
+- attachment: preferences-before-dark-1920.d1a4ae724a21a546d8ca5d7e8e88a968.png
+- attachment: preferences-before-dark-390.df260a99e9d43e23eb1553891c987653.png
+- attachment: preferences-before-light-1440.6fb62cf2f4d697dc1c30c2298208ee60.png
+- attachment: preferences-before-light-1920.61d3163b1bf0d5614540731738d03c34.png
+- attachment: preferences-before-light-390.11cb8fbf7a6860afc3572f76be267cba.png
+- attachment: viewport-automation-after-dark-390.3e4db0b123cfc48e022433ec068758ea.png
+- attachment: viewport-automation-after-light-390.34d5bb1c7b26c7539e9345907669810b.png
+- attachment: viewport-automation-before-dark-390.08090c77db3b7ac631c647ee20101e78.png
+- attachment: viewport-automation-before-light-390.0cc7eab7afc23d3e6611c10880ddbaee.png
+- attachment: viewport-preferences-after-dark-390.97e51354b6bdff84c85624345458b9e7.png
+- attachment: viewport-preferences-after-light-390.a546d61970111ea821cc78560d85dc45.png
+- attachment: viewport-preferences-before-dark-390.97e51354b6bdff84c85624345458b9e7.png
+- attachment: viewport-preferences-before-light-390.a546d61970111ea821cc78560d85dc45.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aefb00cf726b2292a1e1e91dc30d6636f586a346cc0426698fa2a8c206a4f57e4
 description: |-
   Automation rules can notify the devices that turned notifications on, for events lotar has no switch for. mallox in the chat thread, 2027-01-01: "I think we need to add other ways to trigger notifications, e.g. through automation". Design approved by him the same day ("Filter first, then notify rule").
 
@@ -26,14 +121,23 @@ description: |-
 
   No `lotar notify` command and no MCP tool: every agent could then notify the owner directly and go around triage. Changes made through the CLI and MCP fire rules, and that is enough. He chose this option over one with the command.
 
+  ## How it behaves (agent's decisions, 2027-01-01)
+
+  - A text alone is the body. No `title`: the ticket's ID and title; no `body`: the ticket's title. `config validate` refuses a `notify` without any text; when both come out empty at run time, nothing is sent.
+  - "Within a short time" is five minutes, counted from the first one. Another rule, ticket or text is a new message.
+  - Several kinds on one ticket at once come as one message, as before: the rule's words name it, the loudest level wins, and the words of several rules are all in it.
+  - Only the server that serves the rule's tasks folder sends it. If it is down, it sends when it starts. No device with the kind on: nothing is kept. Failing to hand it over warns and never fails the rule.
+  - Devices that turned notifications on before get the new kind with sound.
+
   ## Done when
 
-  - [ ] A rule with `notify` sends one message to a device with the kind on, none with it off, and silent when chosen (tests).
-  - [ ] It works for a change made by the CLI while the server runs in another process (test).
-  - [ ] `simulate`, `config validate`, docs, TS types and `openapi.json` know the action.
-  - [ ] Before and after screenshots of Preferences.
+  - [x] A rule with `notify` sends one message to a device with the kind on, none with it off, and silent when chosen (tests).
+  - [x] It works for a change made by the CLI while the server runs in another process (test).
+  - [x] `simulate`, `config validate`, docs, TS types and `openapi.json` know the action.
+  - [x] Before and after screenshots of Preferences.
 tags:
 - ui
+- spare
 custom_fields:
   provider: claudeAgent
 history:
@@ -52,3 +156,93 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-2571"]}'
+- at: 2027-01-01T22:05:57.824708+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: Todo
+- at: 2027-01-01T22:07:22.229672+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, spare
+- at: 2027-01-01T22:07:22.426872+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2027-01-01T22:09:21.047617+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2027-01-01T22:09:23.445704+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad57456b022cd6d7c2dc15f1250483eb50adba4b3c2ecd062b308ba6889a68e03
+- at: 2027-01-01T22:16:18.540259+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2574"]}'
+- at: 2027-01-01T22:22:55.445873+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +8 -0 lines
+- at: 2027-01-01T22:24:41.580118+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-after-dark-1440.2df396f7ef7808329ac725831713f97e.png, attachment:automation-after-dark-1920.ae75896222a0e12bdf5269d5d2d474b6.png, attachment:automation-after-dark-390.b094f4b1eae5ca6a4a0c3b107b6c7de0.png, attachment:automation-after-light-1440.01872e8cec335a21f80c316895aa9886.png, attachment:automation-after-light-1920.ec38a6ce152e7296b59cc2e1613afced.png, attachment:automation-after-light-390.a23d05b008e1b98dee6642f5a424149f.png, attachment:automation-before-dark-1440.b5214b493ef142baffe6d561cf51122e.png, attachment:automation-before-dark-1920.a7271ec1de27026915c1412653599e74.png, attachment:automation-before-dark-390.277900e95385ed4d77a7774ce247f91e.png, attachment:automation-before-light-1440.5eacbd7d25261a79c303b5629385370c.png, attachment:automation-before-light-1920.18e68914829d759ea13d1696dad67483.png, attachment:automation-before-light-390.1cb9e1b87870b428e09a5c4deb99271c.png, attachment:preferences-after-dark-1440.e1541e7de088c83a2d0083f4d7e7bf2e.png, attachment:preferences-after-dark-1920.c6220c3ea565bda617678e1880cc0838.png, attachment:preferences-after-dark-390.698063b5b1b96b599938cf6bb3ff107a.png, attachment:preferences-after-light-1440.20c960d504dec46a5c2525ccb7a7e2e5.png, attachment:preferences-after-light-1920.f3bd10eb3de8a096cfdfd9db5217cd11.png, attachment:preferences-after-light-390.921fbc775417685f2184d94b8cc93ecb.png, attachment:preferences-before-dark-1440.1b618b59e748549978785c0def2e2656.png, attachment:preferences-before-dark-1920.d1a4ae724a21a546d8ca5d7e8e88a968.png, attachment:preferences-before-dark-390.df260a99e9d43e23eb1553891c987653.png, attachment:preferences-before-light-1440.6fb62cf2f4d697dc1c30c2298208ee60.png, attachment:preferences-before-light-1920.61d3163b1bf0d5614540731738d03c34.png, attachment:preferences-before-light-390.11cb8fbf7a6860afc3572f76be267cba.png, attachment:viewport-automation-after-dark-390.3e4db0b123cfc48e022433ec068758ea.png, attachment:viewport-automation-after-light-390.34d5bb1c7b26c7539e9345907669810b.png, attachment:viewport-automation-before-dark-390.08090c77db3b7ac631c647ee20101e78.png, attachment:viewport-automation-before-light-390.0cc7eab7afc23d3e6611c10880ddbaee.png, attachment:viewport-preferences-after-dark-390.97e51354b6bdff84c85624345458b9e7.png, attachment:viewport-preferences-after-light-390.a546d61970111ea821cc78560d85dc45.png, attachment:viewport-preferences-before-dark-390.97e51354b6bdff84c85624345458b9e7.png, attachment:viewport-preferences-before-light-390.a546d61970111ea821cc78560d85dc45.png
+- at: 2027-01-01T22:24:57.997719+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2027-01-01T22:24:58.293776+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2027-01-01T22:24:58.601575+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2027-01-01T22:24:58.904034+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2027-01-01T22:25:11.107011+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2027-01-01T22:25:23.688603+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2027-01-01T22:25:24.250742+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@review-critical'
+- at: 2027-01-01T22:25:33.838390+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aefb00cf726b2292a1e1e91dc30d6636f586a346cc0426698fa2a8c206a4f57e4
+fix_provider: claude

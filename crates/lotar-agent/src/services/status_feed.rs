@@ -25,7 +25,7 @@ use std::sync::{LazyLock, Mutex, Once};
 use std::time::{Duration, Instant};
 
 /// The format's version: it grows when fields are added.
-pub const VERSION: u32 = 5;
+pub const VERSION: u32 = 6;
 
 const FULL_READ_EVERY: Duration = Duration::from_secs(15 * 60);
 
@@ -102,6 +102,7 @@ fn hosts(config: Option<&ResolvedConfig>, running: &[(StatusRunningJob, Option<S
             name: name.clone(),
             hours: host.hours.as_deref().map(str::trim).filter(|hours| !hours.is_empty()).map(str::to_string),
             timezone: host.time_zone().ok().and_then(|zone| zone.iana_name().map(str::to_string)),
+            on_demand: host.wake_command().is_some(),
             within_hours: agent_hosts::within_hours(host, now),
             reachable: agent_hosts::observed_reachability(name, host),
             last_seen_at: agent_hosts::last_seen(name, host).map(|at| at.to_string()),

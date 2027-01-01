@@ -13276,7 +13276,7 @@
         "type": "object",
         "description": "GET /api/status. Fields are only added, never change meaning; `version` grows with them.",
         "properties": {
-          "version": {"type": "integer", "description": "Format version, 5."},
+          "version": {"type": "integer", "description": "Format version, 6."},
           "instance": {"$ref": "#/components/schemas/StatusInstance"},
           "generated_at": {"type": "string", "format": "date-time"},
           "running": {"type": "array", "description": "Jobs running now in every served folder, oldest first.", "items": {"$ref": "#/components/schemas/StatusRunningJob"}},
@@ -13385,12 +13385,13 @@
           "name": {"type": "string"},
           "hours": {"type": ["string", "null"], "description": "Scheduled hours as HH:MM-HH:MM, or null for always."},
           "timezone": {"type": ["string", "null"], "description": "Effective IANA timezone, when known."},
+          "on_demand": {"type": "boolean", "description": "Whether the host has a wake command: it is switched on only when its capacity is needed, so being off is normal."},
           "within_hours": {"type": "boolean", "description": "Whether its schedule is open at generated_at."},
           "reachable": {"type": ["boolean", "null"], "description": "Recent observed reachability from job placement, or null when unknown."},
           "last_seen_at": {"type": "string", "format": "date-time", "description": "When the server last found the host ready; absent when it hasn't since it started."},
           "running_job_ids": {"type": "array", "items": {"type": "string"}}
         },
-        "required": ["name", "hours", "timezone", "within_hours", "reachable", "running_job_ids"]
+        "required": ["name", "hours", "timezone", "on_demand", "within_hours", "reachable", "running_job_ids"]
       },
       "StatusMachine": {
         "type": "object",

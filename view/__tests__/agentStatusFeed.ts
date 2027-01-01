@@ -4,7 +4,7 @@ const off: StatusGate = { enabled: false, holds: false }
 
 /** An `/api/status` answer with nothing going on, for the Agents page's sections. */
 export const statusFeed = (extra: Partial<StatusFeed> = {}, machine: Partial<StatusMachine> = {}): StatusFeed => ({
-    version: 5,
+    version: 6,
     instance: { name: 'lotar', url: 'http://127.0.0.1:8080' },
     generated_at: '2026-12-19T10:00:00Z',
     running: [],

@@ -1169,6 +1169,11 @@ impl HostHours {
 }
 
 impl AgentHostConfig {
+    /// The `wake` command; blank counts as unset.
+    pub fn wake_command(&self) -> Option<&str> {
+        self.wake.as_deref().map(str::trim).filter(|command| !command.is_empty())
+    }
+
     /// The host's time zone; an unknown name is an error.
     pub fn time_zone(&self) -> Result<jiff::tz::TimeZone, String> {
         match self.timezone.as_deref().map(str::trim).filter(|zone| !zone.is_empty()) {

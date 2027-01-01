@@ -68,7 +68,7 @@
         v-for="host in remote"
         :key="host.name"
         class="host"
-        :class="{ 'host--warn': host.reachable === false }"
+        :class="{ 'host--warn': isHostDown(host) }"
         data-testid="agent-host"
         :data-host="host.name"
         :aria-label="host.name"
@@ -76,13 +76,15 @@
         <div class="host__top">
           <h3 class="host__name">{{ host.name }}</h3>
           <span v-if="host.reachable === true" class="pill pill--ok">✓ Reachable</span>
-          <span v-else-if="host.reachable === false" class="pill pill--warn"
+          <span v-else-if="isHostDown(host)" class="pill pill--warn"
             ><IconGlyph name="alert" class="pill__icon" />Unreachable</span
           >
+          <span v-else-if="host.reachable === false" class="pill">Off</span>
           <span v-else class="pill">Not checked yet</span>
           <span class="pill">{{ host.within_hours ? 'Within hours' : 'Outside hours' }}</span>
         </div>
         <p class="host__meta" data-testid="agent-host-meta">
+          <template v-if="host.on_demand">Switched on when needed · </template>
           <template v-if="host.reachable === false"
             >{{
               host.last_seen_at
@@ -121,7 +123,7 @@ import { computed } from 'vue'
 import type { StatusAgentHost, StatusFeed, StatusGate, StatusRunningJob } from '../../api/agentTypes'
 import { formatDuration } from './agentJobs'
 import { formatRelativeTime } from '../../utils/date'
-import { heldGates, isPlainClick, jobPath } from './agentStatus'
+import { heldGates, isHostDown, isPlainClick, jobPath } from './agentStatus'
 import { QUEUE_LIMITS_LINK } from './queueLimits'
 import IconGlyph from '../../components/IconGlyph.vue'
 import AgentReadError from './AgentReadError.vue'

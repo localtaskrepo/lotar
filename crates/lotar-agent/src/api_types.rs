@@ -1232,6 +1232,8 @@ pub struct StatusAgentHost {
     pub name: String,
     pub hours: Option<String>,
     pub timezone: Option<String>,
+    /// Whether it has a `wake` command: it is switched on only when its capacity is needed, so being off is normal (DEV-2575).
+    pub on_demand: bool,
     pub within_hours: bool,
     pub reachable: Option<bool>,
     /// When the server last found the host ready (RFC 3339); unset when it hasn't since it started (DEV-1477).

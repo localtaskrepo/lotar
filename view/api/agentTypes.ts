@@ -522,6 +522,8 @@ export interface StatusAgentHost {
     name: string
     hours: string | null
     timezone: string | null
+    /** It has a `wake` command: switched on only when needed, so being off is normal (DEV-2575). */
+    on_demand: boolean
     within_hours: boolean
     reachable: boolean | null
     /** When the server last found the host ready; absent when it hasn't since it started (DEV-1477). */

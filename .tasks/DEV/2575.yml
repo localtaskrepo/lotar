@@ -1,13 +1,92 @@
 title: Status feed doesn't say which agent hosts are only switched on when needed, so one that is off counts as a problem
-status: InProgress
+status: Merging
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2027-01-01T21:56:19.559567+00:00
-modified: 2027-01-01T21:57:21.250398+00:00
+modified: 2027-01-01T22:07:11.070517+00:00
+relationships:
+  related:
+  - DEV-2571
+comments:
+- date: 2027-01-01T22:03:46.756071+00:00
+  author: claude
+  text: |-
+    Not live yet: the status feed now says which agent hosts are switched on only when needed, and the Agents page no longer treats one that is off as a problem.
+
+    - **For staff (STAF-404):** each entry of `hosts` in `GET /api/status` has `on_demand` (true or false), true when the host's `wake` is set and not blank. The command itself stays out. The feed's `version` is now 6.
+    - **Agents page:** such a host is not in Issues and not in "needs a look". A host without `wake` that doesn't answer still is.
+    - **Beyond the ticket:** its card in Hosts also warned. It now says "Off" and "Switched on when needed", without the yellow.
+    - A host with `wake` that is broken rather than off looks the same: lotar can't tell the two apart.
+    - **Overlap with main:** DEV-2571 (`52b99f463`) changed `crates/lotar-agent/src/services/status_feed.rs`, `docs/help/serve.md`, `docs/openapi.json` too; `git merge-tree` merges it without conflict.
+    - Screenshots use made-up hosts `builder` (with `wake`) and `studio` (without), as none is configured.
+    - Before: [light 1920](attachment:agents-before-light-1920.2dc90c0fe8d9162b194a815f1da8550e.png), [light 1440](attachment:agents-before-light-1440.17369c3a39484daf4908592f28bfcb3b.png), [light 390](attachment:agents-before-light-390.3e27d510006e9f1151f3786279f262f0.png), [dark 1920](attachment:agents-before-dark-1920.41c110105cc3dac78fd62610f8b8e543.png), [dark 1440](attachment:agents-before-dark-1440.82ac87d425d0562910a7ccb3193a9f2f.png), [dark 390](attachment:agents-before-dark-390.c8a12f9d71c407e37642faf5adadb0a8.png)
+    - After: [light 1920](attachment:agents-after-light-1920.285750daa392102475f236472840d022.png), [light 1440](attachment:agents-after-light-1440.a9588c7d80dc2c136237b6a2962f0fa9.png), [light 390](attachment:agents-after-light-390.6e308900d964103798141eda4cd5bc0b.png), [dark 1920](attachment:agents-after-dark-1920.80465fe04aeb29ebaaabc6a89513d918.png), [dark 1440](attachment:agents-after-dark-1440.ab6cfe35752dd2fc14a9f97ab3405689.png), [dark 390](attachment:agents-after-dark-390.cbac727698dbd744f4c717a0b9196fe5.png)
+  report:
+    commits:
+    - hash: 38f41e59d
+      what: on_demand in the status feed; Agents page leaves out hosts that are off until needed
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: 2782 unit and 38 smoke tests
+    - command: cargo nextest run (status feed, GET conformance, wake, openapi)
+      result: passed
+      reason: 13 tests
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20270101T215701.761Z-3
+- date: 2027-01-01T22:04:16.356933+00:00
+  author: automation
+  text: 'Screenshot check passed: 12 shots, 1 views; the review starts (STD-1041)'
+  job: job-20270101T220409.482Z-4
+- date: 2027-01-01T22:07:03.321491+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** commit `38f41e59d`, the ticket, the owner's quote from STAF-403, DEV-2571, `AGENTS.md`. Both "Done when" points are met, and nothing in it needs the owner's decision.
+    - **Feed:** a test server with one host with `wake` and one without gave `version` 6 and `on_demand` true and false; the command isn't in the feed. The test also covers a blank `wake`. The flag and the code that wakes a host now use the same check, so they can't disagree.
+    - **Agents page:** the host with `wake` that is off is not in Issues or "needs a look"; the one without still is, in both.
+    - **Host card, beyond the ticket:** "Off" without the yellow follows from what the owner asked; fine to keep.
+    - **Main:** DEV-2571 changed some of the same files. It merges without conflict; main is still on version 5, so 6 is right.
+    - **Screenshots:** read all 12 on the ticket and took 6 of my own (light and dark, 1920, 1440, 390 px). No visible problem, no sideways scroll. In mine only `reachable` and `last_seen_at` were faked, as no real host exists.
+    - No findings, no tickets filed.
+  report:
+    checks:
+    - command: vitest AgentHostsCard, agentIssues
+      result: passed
+    - command: smoke ui.agent-jobs
+      result: passed
+    - command: cargo nextest status feed, wake, openapi
+      result: passed
+    - command: 'lint: frontend, js, clippy --all-features, fmt, prettier on changed files'
+      result: passed
+    - command: lint:workflows, lint:gates, full suites
+      result: not_run
+      reason: the merge runs them
+    next: Merge
+  job: job-20270101T220428.284Z-2
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A91dc3b03b81e2fcc9ce526e8bcf073246f683ff9d4288d0c750edab559cb5925
+- attachment: agents-after-dark-1440.ab6cfe35752dd2fc14a9f97ab3405689.png
+- attachment: agents-after-dark-1920.80465fe04aeb29ebaaabc6a89513d918.png
+- attachment: agents-after-dark-390.cbac727698dbd744f4c717a0b9196fe5.png
+- attachment: agents-after-light-1440.a9588c7d80dc2c136237b6a2962f0fa9.png
+- attachment: agents-after-light-1920.285750daa392102475f236472840d022.png
+- attachment: agents-after-light-390.6e308900d964103798141eda4cd5bc0b.png
+- attachment: agents-before-dark-1440.82ac87d425d0562910a7ccb3193a9f2f.png
+- attachment: agents-before-dark-1920.41c110105cc3dac78fd62610f8b8e543.png
+- attachment: agents-before-dark-390.c8a12f9d71c407e37642faf5adadb0a8.png
+- attachment: agents-before-light-1440.17369c3a39484daf4908592f28bfcb3b.png
+- attachment: agents-before-light-1920.2dc90c0fe8d9162b194a815f1da8550e.png
+- attachment: agents-before-light-390.3e27d510006e9f1151f3786279f262f0.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad75a054479a2c2617e6e4c163d16ae8b51c5db832d0f87a7834a55bf8ac984be
 description: |-
   An agent host with a `wake` command is switched on only when its capacity is needed, so being off is normal. The status feed (`GET /api/status`) doesn't say which hosts those are, so nothing that reads it can tell such a host from one that is meant to stay on. Found in staff's STAF-404, which waits for this.
 
@@ -27,8 +106,8 @@ description: |-
 
   ## Done when
 
-  - [ ] The feed gives `on_demand` per host, with a test for a host with `wake`, one without and one with a blank `wake`; the feed's version, `docs/openapi.json`, `view/api/agentTypes.ts` and `docs/help/serve.md` match.
-  - [ ] The Agents page doesn't list or count an on-demand host that is off as an issue; a host without `wake` that is unreachable still is one. Tests for both.
+  - [x] The feed gives `on_demand` per host, with a test for a host with `wake`, one without and one with a blank `wake`; the feed's version, `docs/openapi.json`, `view/api/agentTypes.ts` and `docs/help/serve.md` match.
+  - [x] The Agents page doesn't list or count an on-demand host that is off as an issue; a host without `wake` that is unreachable still is one. Tests for both.
 tags:
 - agent
 - ui
@@ -63,3 +142,57 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A91dc3b03b81e2fcc9ce526e8bcf073246f683ff9d4288d0c750edab559cb5925
+- at: 2027-01-01T22:03:33.707310+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-dark-1440.ab6cfe35752dd2fc14a9f97ab3405689.png, attachment:agents-after-dark-1920.80465fe04aeb29ebaaabc6a89513d918.png, attachment:agents-after-dark-390.cbac727698dbd744f4c717a0b9196fe5.png, attachment:agents-after-light-1440.a9588c7d80dc2c136237b6a2962f0fa9.png, attachment:agents-after-light-1920.285750daa392102475f236472840d022.png, attachment:agents-after-light-390.6e308900d964103798141eda4cd5bc0b.png, attachment:agents-before-dark-1440.82ac87d425d0562910a7ccb3193a9f2f.png, attachment:agents-before-dark-1920.41c110105cc3dac78fd62610f8b8e543.png, attachment:agents-before-dark-390.c8a12f9d71c407e37642faf5adadb0a8.png, attachment:agents-before-light-1440.17369c3a39484daf4908592f28bfcb3b.png, attachment:agents-before-light-1920.2dc90c0fe8d9162b194a815f1da8550e.png, attachment:agents-before-light-390.3e27d510006e9f1151f3786279f262f0.png
+- at: 2027-01-01T22:03:45.956533+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +2 -2 lines
+- at: 2027-01-01T22:03:48.539814+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2571"]}'
+- at: 2027-01-01T22:04:06.855500+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2027-01-01T22:04:19.777501+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2027-01-01T22:04:33.965497+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad75a054479a2c2617e6e4c163d16ae8b51c5db832d0f87a7834a55bf8ac984be
+- at: 2027-01-01T22:07:10.719256+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agent, ui, spare
+    new: agent, ui, spare, review-passed
+- at: 2027-01-01T22:07:11.070517+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: agent, ui, spare, review-passed
+    new: agent, ui, spare
+fix_provider: claude

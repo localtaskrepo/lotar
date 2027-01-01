@@ -1,4 +1,4 @@
-import type { StatusFeed, StatusGate, StatusMachine } from '../../api/agentTypes'
+import type { StatusAgentHost, StatusFeed, StatusGate, StatusMachine } from '../../api/agentTypes'
 
 // What the sections of the Agents page share from `/api/status`.
 
@@ -29,11 +29,13 @@ export function heldGates(machine?: StatusMachine | null): StatusGate[] {
     return machine ? [machine.load, machine.memory, machine.disk].filter((gate) => gate.holds) : []
 }
 
+/** An agent host that should answer and doesn't; one switched on only when needed may be off. */
+export const isHostDown = (host: StatusAgentHost) => host.reachable === false && !host.on_demand
+
 /** Hosts' header count: this machine and the agent hosts, and how many need a look. */
 export function hostsNote(feed: StatusFeed): string {
     const hosts = feed.hosts
-    const attention =
-        hosts.filter((host) => host.reachable === false).length + Number(heldGates(feed.machine).length > 0)
+    const attention = hosts.filter(isHostDown).length + Number(heldGates(feed.machine).length > 0)
     const total = `${hosts.length + 1}`
     return attention ? `${total} · ${attention} need${attention === 1 ? 's' : ''} a look` : total
 }

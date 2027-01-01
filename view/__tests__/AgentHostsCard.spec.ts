@@ -113,6 +113,7 @@ describe('AgentHostsCard', () => {
                             name: 'studio',
                             hours: '08:00-20:00',
                             timezone: 'Europe/Berlin',
+                            on_demand: false,
                             within_hours: true,
                             reachable: false,
                             last_seen_at: '2026-12-19T09:40:00Z',
@@ -122,6 +123,7 @@ describe('AgentHostsCard', () => {
                             name: 'mini',
                             hours: null,
                             timezone: null,
+                            on_demand: false,
                             within_hours: true,
                             reachable: true,
                             last_seen_at: '2026-12-19T09:59:00Z',
@@ -131,6 +133,7 @@ describe('AgentHostsCard', () => {
                             name: 'nyx',
                             hours: '22:00-06:00',
                             timezone: null,
+                            on_demand: false,
                             within_hours: false,
                             reachable: null,
                             running_job_ids: [],
@@ -182,6 +185,7 @@ describe('AgentHostsCard', () => {
                             name: 'studio',
                             hours: null,
                             timezone: null,
+                            on_demand: false,
                             within_hours: true,
                             reachable: false,
                             running_job_ids: [],
@@ -195,6 +199,33 @@ describe('AgentHostsCard', () => {
         expect(text(host(wrapper, 'studio').find('[data-testid="agent-host-meta"]'))).toBe(
             'Not seen since the server started · Always within hours',
         )
+    })
+
+    it('shows a host that is switched on only when needed as off, without a warning (DEV-2575)', () => {
+        const builder = {
+            name: 'builder',
+            hours: null,
+            timezone: null,
+            within_hours: true,
+            reachable: false,
+            running_job_ids: [],
+        }
+        const wrapper = mount(AgentHostsCard, {
+            props: {
+                feed: feed({ hosts: [{ ...builder, on_demand: true }] }),
+                error: '',
+                loading: false,
+            },
+        })
+        expect(hostsNote(wrapper.props('feed')!)).toBe('2')
+        const card = host(wrapper, 'builder')
+        expect(card.classes()).not.toContain('host--warn')
+        expect(card.findAll('.pill').map((pill) => pill.text())).toEqual(['Off', 'Within hours'])
+        expect(text(card.find('[data-testid="agent-host-meta"]'))).toBe(
+            'Switched on when needed · Not seen since the server started · Always within hours',
+        )
+        // The same host without `wake` needs a look.
+        expect(hostsNote(feed({ hosts: [{ ...builder, on_demand: false }] }))).toBe('2 · 1 needs a look')
     })
 
     it('opens a job in the drawer on a plain click and keeps the link for a modified one', async () => {
