@@ -76,7 +76,7 @@ pub fn plan_auto_populate_members(ctx: &mut TaskCommandContext, task: &Task, pro
 
     let mut merged = ctx.config.members.clone();
     for candidate in missing.iter() {
-        if !merged.iter().any(|existing| existing.eq_ignore_ascii_case(candidate)) {
+        if !merged.iter().any(|existing| crate::types::eq_letters(existing, candidate)) {
             merged.push(candidate.clone());
         }
     }

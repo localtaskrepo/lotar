@@ -254,7 +254,7 @@ impl PersonCheck<'_> {
         if name.is_empty() {
             return Ok(());
         }
-        let is_named = |known: &str| known.trim() == name || member_for_comparison(known) == name.to_ascii_lowercase();
+        let is_named = |known: &str| known.trim() == name || member_for_comparison(known) == name.to_lowercase();
         let [assignee, reporter] = self.on_ticket;
         let held = if label.eq_ignore_ascii_case("reporter") { reporter } else { assignee };
         if !held.is_some_and(is_named) && !name.strip_prefix('@').is_some_and(|name| self.config.is_agent(name)) {

@@ -1,12 +1,44 @@
 title: 'Spare pass (2026-12-29, round 11): lotar improvements from agent friction'
-status: InProgress
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2027-01-01T11:42:00.419669+00:00
-modified: 2027-01-01T12:09:56.753288+00:00
+modified: 2027-01-01T12:34:22.063086+00:00
 effort: 1.67pt
+relationships:
+  related:
+  - DEV-1757
+  - DEV-2359
+  - DEV-2532
+  - DEV-2549
+  - DEV-2552
+comments:
+- date: 2027-01-01T12:33:26.251429+00:00
+  author: claude
+  text: |-
+    No new ticket: I found no recurring friction that isn't fixed or covered already. No code changed, nothing to commit.
+
+    **Looked at, not filed**
+    - **`lotar show` cut with `cut -c`:** 279 calls in 187 sessions, but only 33 calls had a line that reached the limit. The same ticket was shown again later in 7 of those.
+    - **Ticket writes refused with a proxy 403:** 22 sessions since 2026-12-31. I found no new one after the fixed build was installed at 05:53 UTC today; the one later match quotes an older failure.
+    - **`lotar show --fields status` read as ticket IDs:** fixed by DEV-2532.
+    - **Cutting out descriptions, filtering option help, reading ticket files directly:** DEV-2549 and the open checks DEV-2552, DEV-1757 and DEV-2359 cover most of it.
+    - **Too rare to file:** `lotar list` refuses a date as a `due` filter (2 sessions), and a link to a ticket in a repo missing from the `repos` setting is refused (2 sessions).
+
+    **Read:** the lines naming lotar in both evidence files (cut at 400 characters), the scorecard, and `lotar` calls since 2026-12-31 in 870 session files, Claude's plus 64 Codex calls. Counts come from pattern matching, so approximate.
+    **Not read:** the rest of the evidence files, Antigravity sessions, outside sources.
+
+    Filed: none
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/scorecard.ts
+      result: passed
+    - command: npm run lint, npm run test:changed
+      result: not_run
+      reason: no code changed
+    next: None
+  job: job-20270101T120740.418Z-23
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A53a8140d97a9ac17f0bfbbde1a98762eeb0155aefc2a9f8d897c2d66421f533a
 description: |-
@@ -56,3 +88,17 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A53a8140d97a9ac17f0bfbbde1a98762eeb0155aefc2a9f8d897c2d66421f533a
+- at: 2027-01-01T12:33:45.858572+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1757","DEV-2359","DEV-2532","DEV-2549","DEV-2552"]}'
+- at: 2027-01-01T12:34:22.063086+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

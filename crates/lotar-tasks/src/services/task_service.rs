@@ -2354,11 +2354,11 @@ impl TaskService {
 
         let actor = resolve_current_user_for_project(Some(storage.root_path.as_path()), Some(project));
         let reporter = existing.reporter.as_deref();
-        let is_reporter = actor.as_deref().zip(reporter).is_some_and(|(current, reporter)| current.eq_ignore_ascii_case(reporter));
+        let is_reporter = actor.as_deref().zip(reporter).is_some_and(|(current, reporter)| eq_letters(current, reporter));
         // Only literal identities delegate authority, even for hand-edited files.
         let reviewers: Vec<&str> =
             config.review_reviewers.iter().map(|name| name.trim()).filter(|name| !name.is_empty() && !name.starts_with('@') && *name != "*").collect();
-        let is_reviewer = actor.as_deref().is_some_and(|current| reviewers.iter().any(|reviewer| current.trim().eq_ignore_ascii_case(reviewer)));
+        let is_reviewer = actor.as_deref().is_some_and(|current| reviewers.iter().any(|reviewer| eq_letters(current.trim(), reviewer)));
 
         if is_reporter || is_reviewer {
             return Ok(());
@@ -3319,11 +3319,10 @@ impl TaskService {
         let mut seen: HashSet<String> = HashSet::new();
 
         for candidate in candidates {
-            let lower = candidate.to_ascii_lowercase();
-            if !seen.insert(lower.clone()) {
+            if !seen.insert(candidate.to_lowercase()) {
                 continue;
             }
-            let already_present = config.members.iter().any(|existing| existing.eq_ignore_ascii_case(&candidate));
+            let already_present = config.members.iter().any(|existing| eq_letters(existing, &candidate));
             if !already_present {
                 missing.push(candidate);
             }

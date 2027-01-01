@@ -53,9 +53,10 @@ pub fn normalize_member_value(value: &str, is_agent_profile: impl Fn(&str) -> bo
 /// Strip the `@` prefix (if any) and lowercase for **comparison** purposes.
 ///
 /// This allows matching stored `@alice` (old data) against `alice` (new data)
-/// and vice-versa, as well as case-insensitive member list checks.
+/// and vice-versa, as well as case-insensitive member list checks, also of
+/// non-English letters (`özil` is `Özil`), as `types::eq_letters` compares.
 pub fn member_for_comparison(value: &str) -> String {
-    value.trim().trim_start_matches('@').to_ascii_lowercase()
+    value.trim().trim_start_matches('@').to_lowercase()
 }
 
 /// Whether `value` is a word for "no one" rather than a name: `none`,
@@ -74,7 +75,7 @@ pub fn is_unassigned(value: &str) -> bool {
 /// Compare assignment identities without conflating operational directives
 /// with same-named humans. Unknown human aliases still normalize as before.
 pub fn member_for_assignment_comparison(value: &str, is_agent_profile: impl Fn(&str) -> bool) -> String {
-    normalize_member_value(value, is_agent_profile).to_ascii_lowercase()
+    normalize_member_value(value, is_agent_profile).to_lowercase()
 }
 
 /// Returns `true` when `c` is valid in a bare username
@@ -106,6 +107,7 @@ mod tests {
         let agent = |name: &str| name == "copilot";
         assert_ne!(member_for_assignment_comparison("@copilot", agent), member_for_assignment_comparison("copilot", agent));
         assert_eq!(member_for_assignment_comparison(" @Alice ", agent), member_for_assignment_comparison("alice", agent));
+        assert_eq!(member_for_assignment_comparison("Özil", agent), member_for_assignment_comparison("özil", agent));
         assert_ne!(member_for_assignment_comparison("@me", agent), member_for_assignment_comparison("me", agent));
     }
 
@@ -155,6 +157,8 @@ mod tests {
         assert_eq!(member_for_comparison("alice"), "alice");
         assert_eq!(member_for_comparison("  @BOB  "), "bob");
         assert_eq!(member_for_comparison("user@example.com"), "user@example.com");
+        assert_eq!(member_for_comparison("@ÖZIL"), member_for_comparison("özil"));
+        assert_ne!(member_for_comparison("Özil"), member_for_comparison("Ozil"));
     }
 
     #[test]

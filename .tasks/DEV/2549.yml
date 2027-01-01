@@ -1,11 +1,11 @@
 title: 'lotar show: print only a ticket''s description, so agents stop cutting it out with sed and grep'
-status: Reviewing
+status: Merging
 priority: Low
 type: Feature
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2027-01-01T11:37:59.019101+00:00
-modified: 2027-01-01T12:10:35.490265+00:00
+modified: 2027-01-01T12:37:14.979659+00:00
 effort: 3.31pt
 relationships:
   blocks:
@@ -14,6 +14,7 @@ relationships:
   - DEV-2484
   - DEV-2532
   - DEV-2544
+  - DEV-2550
 comments:
 - date: 2027-01-01T12:09:40.981309+00:00
   author: claude
@@ -51,8 +52,36 @@ comments:
       reason: they start agent jobs, which the sandbox refuses
     next: Review the staged change; lotar commits it when this job ends
   job: job-20270101T115438.477Z-3
+- date: 2027-01-01T12:36:33.020506+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    `lotar show <ID>... --description` does all that "Done when" asks; no findings, no tickets filed.
+
+    - **Read**: `d7eab7ef9` against `main`, all of the changed code and its callers, DEV-2484, DEV-2532, DEV-2544 and DEV-2552.
+    - **Tried the built branch** on real tickets: `--description` prints the title line and the description; `--fields description` points to it; with `--brief` it is refused and both options are named.
+    - **Other options unchanged**: plain `show`, `--brief`, `--fields`, `--last` and `--comment` print the same as the installed `lotar`, byte for byte, in text and JSON, on DEV-2549 and DEV-2484.
+    - **Tests** cover each case in text and JSON: no description, several IDs with one missing, moved, deleted, another repo, refused options.
+    - **Job instructions**: the only other change is the shortened "another project's values", which the fix comment names. Its meaning stays.
+    - **Ran what the fix agent's sandbox blocked**: the agent and browser smoke specs, the agent job tests and the workflow lint pass here.
+    - `Predicts`, `Must not change` and `Check on` are there; DEV-2552 does the check on 2027-01-08.
+    - The branch merges into `main` without conflict.
+  report:
+    checks:
+    - command: 'cargo nextest: show, help, docs, prompt, instruction tests (249), then dev2549, dev2484, dev2532, dev503 and the job instructions test (136)'
+      result: passed
+    - command: clippy (also the feature builds), cargo fmt, prettier, oxlint, eslint, typechecks, lint:workflows, lint:gates
+      result: passed
+    - command: 'npm run test:changed picks, run as separate commands: 9 smoke specs (76 tests), docLinks (4)'
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+  job: job-20270101T123043.800Z-27
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A740dc2eb4914df169d63b39d73f3996af38153a61cce2eddbe9ba2c63eeef8db
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4912219ea8f4a6bf09d17e84ddfffd20fd1d66238e9f9b934aed52e2234ab20a
 description: |-
   Agents re-read a ticket's description to check its `## Done when` list before they tick boxes or review. No `lotar show` option prints just that, so they print the whole ticket and cut it with `sed`, `grep` or `rg`. The filters depend on the text layout, and the checkbox ones also catch comments with checkboxes.
 
@@ -162,4 +191,32 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2027-01-01T12:30:50.175615+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4912219ea8f4a6bf09d17e84ddfffd20fd1d66238e9f9b934aed52e2234ab20a
+- at: 2027-01-01T12:33:45.858243+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2550"]}'
+- at: 2027-01-01T12:37:13.600018+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare, job-paused
+    new: spare, job-paused, review-passed
+- at: 2027-01-01T12:37:14.979659+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, job-paused, review-passed
+    new: spare, job-paused
 fix_provider: claude

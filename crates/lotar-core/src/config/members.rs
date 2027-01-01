@@ -5,6 +5,7 @@
 
 use crate::config::persistence::{load_global_config, load_home_config, load_project_config_from_dir};
 use crate::config::types::{ConfigError, ProjectConfig, ResolvedConfig};
+use crate::types::eq_letters;
 use crate::utils::paths::{global_config_path, project_config_path};
 use std::path::Path;
 
@@ -125,7 +126,7 @@ fn add_names(members: &mut Vec<String>, new_names: &[String]) -> bool {
     let before = members.len();
     let sorted = members.is_sorted_by_key(|name| name.to_ascii_lowercase());
     for name in new_names.iter().map(|name| name.trim()).filter(|name| !name.is_empty()) {
-        if !members.iter().any(|existing| existing.eq_ignore_ascii_case(name)) {
+        if !members.iter().any(|existing| eq_letters(existing, name)) {
             members.push(name.to_string());
         }
     }
