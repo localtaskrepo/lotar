@@ -4,8 +4,11 @@ priority: Low
 type: Chore
 reporter: claude
 created: 2026-12-29T13:29:00.102177+00:00
-modified: 2026-12-29T13:57:45.431797+00:00
+modified: 2027-01-02T07:48:11.837464+00:00
 effort: 1.68pt
+relationships:
+  related:
+  - DEV-2595
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aafc54a2ac361c7ae88ba7d6c31c97e9183f802387c48d905bc03a3009e41a7fc
 description: |-
@@ -57,4 +60,9 @@ history:
     new: Done
   - field: assignee
     old: '@fix'
+- at: 2027-01-02T07:48:11.837464+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2595"]}'
 fix_provider: claude

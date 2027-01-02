@@ -1,12 +1,14 @@
 title: A queue worker started by a rule's run command keeps LOTAR_AUTOMATION_EVENT, so the merges it runs fail their push
-status: Merging
+status: Done
 priority: High
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2027-01-02T06:56:34.861410+00:00
-modified: 2027-01-02T07:12:11.699988+00:00
+modified: 2027-01-02T07:36:04.438640+00:00
 effort: 2.21pt
+relationships:
+  related:
+  - DEV-1523
 comments:
 - date: 2027-01-02T07:07:29.953544+00:00
   author: claude
@@ -59,9 +61,45 @@ comments:
     - command: npm run lint:fmt + prettier --check docs/help/automation.md + cargo machete
       result: passed
   job: job-20270102T070758.990Z-33
+- date: 2027-01-02T07:34:06.281311+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2594` is in `main`.
+
+    - Rebase onto `main` changed nothing (`fb3017604d2a`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 21 min on `fb3017604d2a`: https://github.com/localtaskrepo/lotar/actions/runs/53264705273
+    - Fast-forwarded `main` to `fb3017604d2a`
+    - Amended the pending `.tasks` changes into the merged commit: `9c6744abcd5b`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 9c6744abc
+      what: DEV-2594 A queue worker started by a rule's run command keeps LOTAR_AUTOMATION_EVENT, so the merges it runs fail their push
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53264705273'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53264705273'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53264705273'
+- date: 2027-01-02T07:35:59.771436+00:00
+  author: automation
+  text: DEV-2594 is on main (`@localtaskrepo/lotar` at `9c6744abc`, `step lotar` at `9c6744abc`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 9c6744abcd5ba9f591557b458d4513e9fa3c839f
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abddf855487a1e57b0206ba4a9c06fd0268358eb786f226e92236d381d1258fee
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A677d1b594979f36b462a419081b2413e168b75097c5d8583d769579daf792067
+releases:
+- 34
 description: |-
   Found 2027-01-02 on STD-1818 (standards): lotar's own merge had `git push` refused twice by the pre-push tests, which pass in a normal shell.
 
@@ -75,6 +113,8 @@ description: |-
   - [x] The commands a merge runs (checks, git push) don't see them.
 tags:
 - spare
+custom_fields:
+  provider: claudeAgent
 history:
 - at: 2027-01-02T06:56:36.199022+00:00
   actor: claude
@@ -145,5 +185,49 @@ history:
     new: '@merge'
   - field: tags
     old: spare, review-passed
+    new: spare
+- at: 2027-01-02T07:34:08.075062+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
+- at: 2027-01-02T07:35:59.233684+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2027-01-02T07:35:59.442717+00:00
+  actor: automation
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2027-01-02T07:36:00.040542+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2027-01-02T07:36:00.594264+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2027-01-02T07:36:02.162610+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2027-01-02T07:36:04.063414+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2027-01-02T07:36:04.438640+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
     new: spare
 fix_provider: claude

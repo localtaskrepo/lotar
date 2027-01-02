@@ -124,9 +124,10 @@ t3 = ["lotar-lib/t3"]
 # HARN-268 and HARN-288: a prompt after a lost or refused T3 launch is never dropped (DEV-1868);
 # HARN-352: a T3 turn reports its token counts (DEV-2000); HARN-359: `spawn::turn`, the lock lotar-core's
 # process starts share with the agents' on macOS (DEV-2324); HARN-389: `Error::NoFreeProcess` and a T3 sign-in
-# that waits at the process limit (DEV-2498).
+# that waits at the process limit (DEV-2498); HARN-423: a T3 result accepted for an earlier run of the turn is
+# reported (DEV-2595).
 [patch.crates-io]
-harnessmux = { git = "https://github.com/localtaskrepo/harnessmux", rev = "96ba4751ebc630f5dd4f80aaa391a2d3d1c9a713" }
+harnessmux = { git = "https://github.com/localtaskrepo/harnessmux", rev = "9d66897f4d59b5f7b9dd8dbade98432ebf8b5c04" }
 
 # Production release profile optimized for minimal binary size
 [profile.release]

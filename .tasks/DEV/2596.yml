@@ -1,0 +1,33 @@
+title: Check on real T3 jobs that a summary submitted for an earlier run reaches the job (DEV-2595)
+status: Todo
+priority: Low
+type: Chore
+reporter: claude
+created: 2027-01-02T09:17:44.972495+00:00
+modified: 2027-01-02T09:17:49.383298+00:00
+due_date: 2027-01-09
+effort: 1.67pt
+relationships:
+  related:
+  - DEV-2595
+description: |-
+  DEV-2595 moves lotar's harnessmux pin to `9d66897f4` (HARN-423): a T3 job reports a summary that T3 Code accepted for an earlier run of the turn. Its job could only test this against harnessmux's fake T3 Code server, not on a real job.
+
+  **Check** (job logs in `<repo>/.tasks/@agent-logs/` of the repos that run T3 jobs, only jobs started after the lotar with DEV-2595 was installed)
+  - Find jobs with more than one settled run (`T3 Code milestone thread.run_settled`) in a turn where the accepted `t3_submit_output` names an earlier run than the last one. Such a job must log "The agent's summary:".
+  - Find jobs that log "submitted no result for its output schema". None of them may have an accepted submission.
+
+  ## Done when
+  - [ ] At least one real job whose thread went on by itself logs "The agent's summary:"; its job id is in a comment.
+  - [ ] No job since the install has an accepted submission and the "submitted no result" notice.
+
+  The case is rare (about 4 notices on 2027-01-02): if none came up by the due date, say so and move the date once.
+tags:
+- agents
+- waits
+history:
+- at: 2027-01-02T09:17:49.383298+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 1.67pt

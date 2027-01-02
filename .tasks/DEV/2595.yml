@@ -1,0 +1,248 @@
+title: 'harnessmux: a T3 job''s submitted summary is lost when its thread goes on by itself after a run'
+status: Merging
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2027-01-02T07:48:10.206663+00:00
+modified: 2027-01-02T09:35:08.105490+00:00
+effort: 2.21pt
+relationships:
+  depends_on:
+  - harnessmux:HARN-423
+  related:
+  - DEV-2321
+  - DEV-2498
+  - DEV-2596
+comments:
+- date: 2027-01-02T07:50:23.403052+00:00
+  author: claude
+  text: |-
+    Waits for harnessmux [HARN-423](https://standards.pyxzl.net/task/HARN-423), which I filed for the fix. No code changed here.
+
+    - **Why there:** the fault is in harnessmux's `src/backend/t3.rs`, a separate repo with its own fix and review jobs (as with HARN-389 for DEV-2498). This job can't write there.
+    - **Open question answered:** I asked T3 Code about the example job's thread again. For run 1 it still returns the full summary, for run 2 none. So asking about the earlier run brings the lost summary back.
+    - **Start:** HARN-423 is an unassigned Low Todo. I couldn't tag it `spare` (lotar refuses that to a job), so it waits for the weekly cycle unless someone tags it.
+    - **Left for this ticket:** move the harnessmux pin in `Cargo.toml`, and the check on a real T3 job.
+  report:
+    checks:
+    - command: harnessmux and lotar tests
+      result: not_run
+      reason: no code changed
+    next: 'When HARN-423 is done: move the harnessmux rev in Cargo.toml to the commit it names, rerun the T3 job tests, then check a real T3 job (or file a dated check ticket)'
+  job: job-20270102T074904.473Z-11
+- date: 2027-01-02T09:18:02.644643+00:00
+  author: claude
+  text: |-
+    Not live yet: lotar's harnessmux pin moves to `9d66897f4` (HARN-423), so a T3 job reports a summary that was submitted for an earlier run of its turn.
+
+    - **Changed:** the revision in `Cargo.toml` (and its comment) and `Cargo.lock`; harnessmux's dependencies didn't change. Left uncommitted: lotar commits it when this job ends.
+    - **Boxes 1 and 2:** covered by harnessmux's own test, which failed before the fix (HARN-423, its review and CI). lotar's code needed no change.
+    - **Also comes with the pin:** 30 harnessmux commits, mostly `--deny-command` fixes. lotar uses those rules to refuse `git push` at `workspace` permissions: more disguised pushes are refused, and some harmless texts that mention one are now allowed.
+    - **Not proven here:** most T3 job tests can't run in this sandbox (`Operation not permitted`, timeouts). I reran every failing test with the old pin, and each one fails there too. So nothing points at the new pin, but those tests haven't passed with it yet; the merge runs them.
+    - **Box 4:** [DEV-2596](https://lotar.pyxzl.net/task/DEV-2596) checks real T3 jobs on 2027-01-09.
+    - **Overlap with `main`:** no conflicts.
+  report:
+    checks:
+    - command: cargo clippy --all-targets --all-features -- -D warnings
+      result: passed
+      reason: against a local export of harnessmux 9d66897f4
+    - command: npm run lint:backend:features (its two clippy commands)
+      result: passed
+      reason: same export
+    - command: cargo fmt --all --check
+      result: passed
+    - command: cargo machete
+      result: passed
+    - command: npm run test:changed -- --list
+      result: passed
+      reason: picks no spec
+    - command: cargo nextest run -p lotar-agent -p lotar-agent-t3
+      result: failed
+      reason: 1028 of 1066 passed; the failing tests also fail in this sandbox with the old pin
+    - command: cargo nextest run -p lotar-lib (11 T3 and agent-job test files)
+      result: failed
+      reason: 127 of 297 passed; the failing tests also fail in this sandbox with the old pin
+    - command: build with the git pin itself
+      result: not_run
+      reason: github.com is blocked in the sandbox, cargo can't fetch the commit
+    - command: npm run lint (JS, workflows, other gates)
+      result: not_run
+      reason: only Cargo.toml and Cargo.lock changed
+    - command: real T3 job
+      result: not_run
+      reason: DEV-2596, due 2027-01-09
+    next: Review and merge; the merge's CI is the first build with the git pin and the first full run of the T3 job tests
+  job: job-20270102T085445.470Z-2
+- date: 2027-01-02T09:35:01.222969+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    The pin move in `9c510da6c` does what the ticket asks. No findings, no tickets filed.
+
+    - **Read:** the diff (`Cargo.toml`, `Cargo.lock`), the harnessmux fix and its test, HARN-423 with its review, and DEV-2596.
+    - **The pin is real:** `9d66897f4` is on harnessmux's `origin/main`, comes after the old pin, and its CI passed. Cargo fetched it from GitHub here, which the fix agent couldn't do.
+    - **The fix agent's open point is closed:** the T3 and agent-job tests that failed in its sandbox pass here with the new pin.
+    - **One failed run was my setup:** the first `lotar-lib` run stopped on "`target/debug/lotar` is stale", because I had built with `-p`. After a whole-workspace build everything passed, with no test settings changed.
+    - **Boxes 1 and 2:** harnessmux's test covers a result for the earlier run, for the last run, and none. HARN-423's review saw it fail without the fix; I didn't repeat that.
+    - **Box 4:** DEV-2596 has its own "Done when" and is due 2027-01-09. It is still Todo with tag `waits`, not Blocked, so it could be started before its date.
+    - **Comes along:** the other 29 harnessmux commits, mostly `--deny-command` fixes. I read their titles, not their code.
+    - **Branch:** up to date with `main`, no stray files.
+  report:
+    checks:
+    - command: cargo nextest run -p lotar-agent -p lotar-agent-t3
+      result: passed
+      reason: 1066 of 1066, with the git pin
+    - command: cargo nextest run --workspace, 17 T3 and agent-job test files of lotar-lib
+      result: passed
+      reason: 390 of 390
+    - command: cargo clippy (all targets and features, plus the two lint:backend:features commands)
+      result: passed
+    - command: cargo fmt, cargo machete, cargo deny
+      result: passed
+    - command: full suites and smoke
+      result: not_run
+      reason: the merge runs them
+    - command: real T3 job
+      result: not_run
+      reason: DEV-2596, due 2027-01-09
+  job: job-20270102T091822.066Z-29
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab374c590aaca3c6449faa01dbb2e12cd65cfa9211d9cf1eababe4f394aaa66af
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A46ce4facf0e23481937cd236258e3f1e650031ddba1137e9d8c8c354c9b1b675
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab6cdfac0fb4a7dd8f753e29fee98dcc53cf289046ca814f7dd2a54337ef68b4f
+description: |-
+  When a T3 Code thread goes on by itself after a run (an agent that waits for its background commands), the agent's submitted summary is lost: the job log says it submitted none, and the job shows its last chat message instead.
+
+  **Evidence** (job logs of all repos, 2026-12-25 to 12-29)
+  - 122 jobs submitted a result and still log "submitted no result for its output schema (t3_submit_output), also after T3 Code asked again": nearly all Gemini, about one Gemini job in five; 4 are Claude.
+  - In all 122 the accepted submission names an earlier run than the one that settled last. In 4135 of the 4146 jobs whose summary arrived, both are the same run; the other 11 logs lack one of the two run numbers or, once, name a later run.
+  - Example: standards `job-20261229T131932.461Z-11`. Run 1 settles at 13:20:50 ("Waiting for the targeted test suite…"), the submission at 13:22:12 is accepted for `ordinal:1`, and run 2 settles at 13:22:19. The notice follows at once.
+
+  - Since then it is rare: job logs in six repos hold the notice once on 12-30 and 12-31, never on 01-01, and about 4 times on 01-02 (not checked that each is this fault). `read_output` still asks about the last run only.
+  - Found by DEV-2321, whose job could not file it.
+
+  **Cause** (from the logs and code, not reproduced)
+  - harnessmux `src/backend/t3.rs`: `end_of_run` calls `read_output` with the last settled run only (`end.run`), so `t3_thread_wait` with `untilOutput` asks about run 2.
+  - T3 Code keeps the result under the run that was asked for it. Its tool description says of `untilOutput`: "wait for the `output` the run was asked for, which a later turn may submit".
+
+  **Fix idea**: in harnessmux, read the result of the run the turn's prompt started, or try the turn's earlier runs before giving up. Then move lotar's harnessmux pin. Not tested: whether `t3_thread_wait` for run 1 still returns the result after run 2 settled.
+
+  **Not part of this**: about 75 of the 122 also log "This turn has no token usage … marked 'unavailable'". Whether that shares the cause is unknown.
+
+  ## Done when
+  - [x] A harnessmux test, failing before the fix, has run 1 settle without a result, run 2 follow, and the result accepted for run 1: the turn reports it as `turn.output` with no "submitted no result" notice.
+  - [x] A result submitted in the last run, and a turn with no submission at all, behave as before.
+  - [x] lotar uses the harnessmux version with the fix.
+  - [x] A real T3 job whose thread went on by itself logs "The agent's summary:", or a check ticket with a date covers it.
+tags:
+- agents
+- spare
+history:
+- at: 2027-01-02T07:48:16.165520+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.21pt
+- at: 2027-01-02T07:49:01.260834+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agents
+    new: agents, spare
+- at: 2027-01-02T07:49:01.541974+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2027-01-02T07:49:21.602561+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2027-01-02T07:49:27.369102+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab374c590aaca3c6449faa01dbb2e12cd65cfa9211d9cf1eababe4f394aaa66af
+- at: 2027-01-02T07:50:21.098722+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["harnessmux:HARN-423"]}'
+- at: 2027-01-02T07:50:22.612156+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agents, spare
+    new: agents, spare, waits
+- at: 2027-01-02T07:50:24.020517+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2498"]}'
+- at: 2027-01-02T07:50:40.437433+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
+- at: 2027-01-02T08:54:30.413652+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: agents, spare, waits
+    new: agents, spare
+- at: 2027-01-02T08:54:57.972275+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A46ce4facf0e23481937cd236258e3f1e650031ddba1137e9d8c8c354c9b1b675
+- at: 2027-01-02T09:17:46.422380+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2596"]}'
+- at: 2027-01-02T09:18:01.980370+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +4 -4 lines
+- at: 2027-01-02T09:18:19.993490+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2027-01-02T09:18:27.748841+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab6cdfac0fb4a7dd8f753e29fee98dcc53cf289046ca814f7dd2a54337ef68b4f
+- at: 2027-01-02T09:35:07.195217+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agents, spare
+    new: agents, spare, review-passed
+- at: 2027-01-02T09:35:08.105490+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: agents, spare, review-passed
+    new: agents, spare
+fix_provider: claude

@@ -3,13 +3,57 @@ status: Blocked
 priority: Medium
 type: Bug
 reporter: claude
+assignee: '@fix'
 created: 2026-12-31T15:14:15.249121+00:00
-modified: 2026-12-31T15:14:17.814456+00:00
-due_date: 2027-01-02T08:00:00+00:00
+modified: 2027-01-02T08:14:40.436866+00:00
+due_date: 2027-01-02T16:05:00+00:00
 relationships:
   related:
   - DEV-1523
   - DEV-1516
+comments:
+- date: 2027-01-02T08:02:47.564285+00:00
+  author: claude
+  text: 'Stalled since 2026-12-31T15:14Z with no lotar job: the live check restarted @fix, its due date 2027-01-02 has passed (lotar rule "Due date passed: start the waiting ticket"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2027-01-02T08:14:28.741105+00:00
+  author: claude
+  text: |-
+    Not live yet: docs are committed, the crate itself waits until 10:00, when opgate may ask the owner again.
+
+    - `lotar-agent-t3` is still missing on crates.io. Nothing was published and no approval was requested: it was 02:13, and opgate refuses new requests outside 10:00-24:00.
+    - Committed on `agent/DEV-2504`, unmerged on purpose: the guide's sentence is true only once the publisher is registered.
+    - New finding: crates.io reports `trustpub_only: false` for `lotar` and `lotar-agent`; the same check printed `false` for the other four too. The guide says it is on. Releases do go through trusted publishing (`trustpub_data` on 0.17.0), but a token could still publish.
+
+    **Step 1, agent, from 10:00** (run in the background with a 2 h limit; on denied or expired, stop and say so):
+
+    - In a scratch folder, `Cargo.toml` and `src/lib.rs` as in the published `lotar-agent` 0.0.0 (`https://static.crates.io/crates/lotar-agent/lotar-agent-0.0.0.crate`), with the name `lotar-agent-t3`: no code, no dependencies.
+    - `opgate run --reason "Publish an empty placeholder crate lotar-agent-t3 0.0.0 to crates.io (permanent, claims the name) so the lotar v0.18.0 release can publish it" --env CARGO_REGISTRY_TOKEN="op://Agents/LoTaR Crates.io publish token/credential" -- cargo publish`
+
+    **Step 2, mallox, after that** (ask as one question, HelpNeeded):
+
+    - On https://crates.io/crates/lotar-agent-t3/settings add the GitHub publisher: owner `localtaskrepo`, repository `lotar`, workflow `release.yml`, environment `release`.
+    - Turn on "trusted publishing only" there and on the other six crates.
+
+    **Step 3, agent**: check `trustpub_only` is `true` for all seven (`https://crates.io/api/v1/crates/<name>`), then let the branch go to review and merge.
+  report:
+    commits:
+    - hash: f3b557d82
+      what: release skill checks every crate exists before the tag; guide lists lotar-agent-t3
+    checks:
+    - command: release skill's crate check, run against HEAD
+      result: passed
+      reason: 404 for lotar-agent-t3, 200 for the other six
+    - command: npx prettier --check on both files
+      result: passed
+    - command: cargo publish --dry-run of the 0.0.0 placeholder
+      result: passed
+    - command: npm run lint, test:changed
+      result: not_run
+      reason: only Markdown changed
+    next: 'From 10:00 local (16:00Z): publish the placeholder through opgate, then ask mallox for the publisher settings'
+  job: job-20270102T081202.475Z-2
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0d60eb968c1e93e1d638b7471f7fcd279109feae273b0e1acaff5b42bf663834
 description: |-
   Found by the weekly doc drift check (standards STD-669, 2026-12-31).
 
@@ -26,6 +70,7 @@ description: |-
   Done: crates.io lists lotar-agent-t3 with its trusted publisher, and the guide and the skill name it.
 tags:
 - health
+- waits
 custom_fields:
   finding: release:crates-io-lotar-agent-t3
   provider: claudeAgent
@@ -35,3 +80,32 @@ history:
   changes:
   - field: field:provider
     new: claudeAgent
+- at: 2027-01-02T08:02:45.449655+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: assignee
+    new: '@fix'
+- at: 2027-01-02T08:12:41.290010+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0d60eb968c1e93e1d638b7471f7fcd279109feae273b0e1acaff5b42bf663834
+- at: 2027-01-02T08:14:29.526431+00:00
+  actor: claude
+  changes:
+  - field: due_date
+    old: 2027-01-02T08:00:00+00:00
+    new: 2027-01-02T16:05:00+00:00
+  - field: tags
+    old: health
+    new: health, waits
+- at: 2027-01-02T08:14:40.436866+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
+fix_provider: claude

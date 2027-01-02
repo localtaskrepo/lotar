@@ -4,7 +4,7 @@ priority: Low
 type: Bug
 reporter: claude
 created: 2026-12-31T09:32:03.459757+00:00
-modified: 2026-12-31T13:14:01.374323+00:00
+modified: 2027-01-02T07:50:24.019837+00:00
 relationships:
   depends_on:
   - harnessmux:HARN-389
@@ -15,6 +15,7 @@ relationships:
   - DEV-2493
   - DEV-1523
   - DEV-2500
+  - DEV-2595
 comments:
 - date: 2026-12-31T09:42:06.507071+00:00
   author: claude
@@ -490,4 +491,9 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2500"]}'
+- at: 2027-01-02T07:50:24.019837+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2595"]}'
 fix_provider: claude
