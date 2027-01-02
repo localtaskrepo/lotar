@@ -1,11 +1,10 @@
 title: Help says a sandbox and actor_verified stop a job from passing as a person; a plain REST request still does
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2027-01-02T01:25:41.166251+00:00
-modified: 2027-01-02T02:39:08.568191+00:00
+modified: 2027-01-02T02:56:23.609173+00:00
 effort: 2.21pt
 relationships:
   related:
@@ -137,6 +136,40 @@ comments:
     - **Merge**: three commits share one subject; squash them.
     - No tickets filed.
   job: job-20270102T020908.542Z-14
+- date: 2027-01-02T02:54:38.997464+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2590` is in `main`.
+
+    - Rebased `agent/DEV-2590` onto `main` (`9d7134d49383`): `e22de7016541`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 18 min on `e22de7016541`: https://github.com/localtaskrepo/lotar/actions/runs/53236758787
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2590` onto `main` (`4111550aa28b`): `0fd066479870`
+    - The CI run passed on `e22de7016541`, and the rebase onto `main` was clean: `0fd066479870` landed without a new run
+    - Fast-forwarded `main` to `0fd066479870`
+    - Amended the pending `.tasks` changes into the merged commit: `fd09263f8a52`
+    - Pushed 3 commits to `origin/main`
+  report:
+    commits:
+    - hash: 61875e374
+      what: DEV-2590 Help says a sandbox and actor_verified stop a job from passing as a person; a plain REST request still does
+    - hash: a5893a113
+      what: DEV-2590 Help says a sandbox and actor_verified stop a job from passing as a person; a plain REST request still does
+    - hash: fd09263f8
+      what: DEV-2590 Help says a sandbox and actor_verified stop a job from passing as a person; a plain REST request still does
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53236758787, on `e22de7016541` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53236758787, on `e22de7016541` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53236758787, on `e22de7016541` before a clean rebase'
+- date: 2027-01-02T02:56:16.034034+00:00
+  author: automation
+  text: DEV-2590 is on main (`@localtaskrepo/lotar` at `fd09263f8`) and live for the applicable delivery steps.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A70bc7b56df46fe5162c03a3eeb0f25497f8fb04e853bc8b409a2e49164470e46
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aae6a38317b8b12cbe14a5d469b65b3c86e9e3e4aedf1ba48ddea06aebb27af96
@@ -164,8 +197,6 @@ tags:
 - security
 - spare
 - small-diff
-- review-returned
-- review-returned-twice
 history:
 - at: 2027-01-02T01:25:42.847513+00:00
   actor: claude
@@ -309,4 +340,39 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2536"]}'
+- at: 2027-01-02T02:54:40.591700+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: security, spare, small-diff, review-returned, review-returned-twice
+    new: security, spare, small-diff
+- at: 2027-01-02T02:54:40.858877+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: security, spare, small-diff
+    new: security, spare, small-diff, live-pending
+- at: 2027-01-02T02:56:16.616411+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: security, spare, small-diff, live-pending
+    new: security, spare, small-diff, live-closing
+- at: 2027-01-02T02:56:17.727314+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2027-01-02T02:56:23.309253+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2027-01-02T02:56:23.609173+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: security, spare, small-diff, live-closing
+    new: security, spare, small-diff
 fix_provider: claude
