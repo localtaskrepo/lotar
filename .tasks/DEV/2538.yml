@@ -1,11 +1,10 @@
 title: Tests for job, queue stall and sync notifications
-status: Merging
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2027-01-01T08:12:24.329184+00:00
-modified: 2027-01-02T02:23:24.837597+00:00
+modified: 2027-01-02T03:11:13.286699+00:00
 effort: 1.67pt
 relationships:
   depends_on:
@@ -13,6 +12,7 @@ relationships:
   related:
   - DEV-2529
   - DEV-2536
+  - DEV-1523
 comments:
 - date: 2027-01-02T02:19:16.034801+00:00
   author: claude
@@ -65,9 +65,48 @@ comments:
       result: not_run
       reason: only Rust tests changed
   job: job-20270102T021929.607Z-19
+- date: 2027-01-02T03:07:25.985606+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2538` is in `main`.
+
+    - Rebased `agent/DEV-2538` onto `main` (`4111550aa28b`): `739698915eb3`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 27 min on `739698915eb3`: https://github.com/localtaskrepo/lotar/actions/runs/53237085368
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2538` onto `main` (`472e63426233`): `75c97b2b8349`
+    - The CI run passed on `739698915eb3`, and the rebase onto `main` was clean: `75c97b2b8349` landed without a new run
+    - Fast-forwarded `main` to `75c97b2b8349`
+    - Amended the pending `.tasks` changes into the merged commit: `1a29f621b538`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 1a29f621b
+      what: DEV-2538 Tests for job, queue stall and sync notifications
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53237085368, on `739698915eb3` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53237085368, on `739698915eb3` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53237085368, on `739698915eb3` before a clean rebase'
+- date: 2027-01-02T03:11:01.081961+00:00
+  author: automation
+  text: DEV-2538 is on main (`@localtaskrepo/lotar` at `1a29f621b`, `step lotar` at `1a29f621b`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 1a29f621b538cd05d9535dde416aae50e548446c
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac2adebc0c6b02df321c6310edc16900e6a3b4ad5fba0ab04b3e086d2487974e9
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab1ff518d058632bfe548c64c8962030b3d11a2c7bc96fec880a32ec8dcb291b2
+releases:
+- 34
 description: |-
   DEV-2529 has no automated test for some of the notifications it adds. Its review saw the job, and failed sync messages arrive correctly from a running server, so this guards against later breaks. The queue stall message was only read in the code.
 
@@ -82,6 +121,8 @@ description: |-
 tags:
 - testing
 - spare
+custom_fields:
+  provider: claudeAgent
 history:
 - at: 2027-01-01T08:12:26.915882+00:00
   actor: claude
@@ -156,5 +197,49 @@ history:
     new: '@merge'
   - field: tags
     old: testing, spare, review-passed
+    new: testing, spare
+- at: 2027-01-02T03:07:27.850716+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: testing, spare
+    new: testing, spare, live-pending
+- at: 2027-01-02T03:11:00.160709+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2027-01-02T03:11:00.691326+00:00
+  actor: automation
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2027-01-02T03:11:01.640882+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2027-01-02T03:11:02.493517+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: testing, spare, live-pending
+    new: testing, spare, live-closing
+- at: 2027-01-02T03:11:03.755628+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2027-01-02T03:11:12.957319+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2027-01-02T03:11:13.286699+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: testing, spare, live-closing
     new: testing, spare
 fix_provider: claude

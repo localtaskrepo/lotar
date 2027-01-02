@@ -1,17 +1,53 @@
 title: docs/developers/sse.md lacks usage_changed and waiting_for_you and is behind the help page
-status: InProgress
+status: Merging
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2027-01-02T02:11:19.751997+00:00
-modified: 2027-01-02T03:03:55.735275+00:00
+modified: 2027-01-02T03:07:08.059681+00:00
 effort: 1.67pt
 relationships:
   depends_on:
   - DEV-2537
   related:
   - DEV-2537
+comments:
+- date: 2027-01-02T03:06:43.224447+00:00
+  author: claude
+  text: |-
+    `docs/developers/sse.md` now points to `docs/help/sse.md` instead of repeating it; not live yet
+
+    - Kinds, the `project` filter and payloads link to the help page. I compared its kinds list and filter with `sse.rs`: they agree, including `usage_changed` and `waiting_for_you`.
+    - The developer page keeps what only developers need: which file builds each payload, and that a new kind without a task ID needs its own arm in the filter.
+    - Also fixed: the example port (`8080`, was `4183`), and the payload link in `docs/developers/agent-automation-tracker.md`.
+    - Left alone: the help page names `agent_job_init` and `agent_job_question` but has no payload entry for them. The developer page says all `agent_job_*` events carry the same fields.
+    - No overlap with main: it merges cleanly.
+    - Commit: none yet, signing is off in the sandbox; LoTaR commits when the job ends.
+  report:
+    checks:
+    - command: npm run lint
+      result: failed
+      reason: every step up to zizmor passed; zizmor can't write uv's cache in the sandbox (Operation not permitted), no workflow files changed
+    - command: actionlint
+      result: passed
+    - command: npm run lint:gates:js, cargo machete, vulture
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: zizmor
+      result: not_run
+      reason: sandbox
+    next: Diff check, then merge
+  job: job-20270102T030338.287Z-1
+- date: 2027-01-02T03:07:05.287300+00:00
+  author: automation
+  text: |-
+    Review: passed by the docs-only check, no review agent (STD-707): the merge's checks are the gate
+
+    - `docs/developers/agent-automation-tracker.md`
+    - `docs/developers/sse.md`
+  job: job-20270102T030700.572Z-2
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaf74868f89b9f036a3734b63004d63a3ba69a9c4c251392fda6c4eb7f697bb5f
 description: |-
@@ -23,7 +59,7 @@ description: |-
 
   ## Done when
 
-  - [ ] Kinds, payloads and the `project` filter in `docs/developers/sse.md` agree with the code, or point to `docs/help/sse.md` instead of repeating it
+  - [x] Kinds, payloads and the `project` filter in `docs/developers/sse.md` agree with the code, or point to `docs/help/sse.md` instead of repeating it
 tags:
 - docs
 - spare
@@ -55,3 +91,39 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaf74868f89b9f036a3734b63004d63a3ba69a9c4c251392fda6c4eb7f697bb5f
+- at: 2027-01-02T03:06:42.622527+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+  - field: tags
+    old: docs, spare
+    new: docs, spare, docs-only
+- at: 2027-01-02T03:06:59.673433+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-docs'
+- at: 2027-01-02T03:07:06.293919+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: docs, spare, docs-only
+    new: docs, spare, docs-only, review-passed
+- at: 2027-01-02T03:07:08.059681+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-docs'
+    new: '@merge'
+  - field: tags
+    old: docs, spare, docs-only, review-passed
+    new: docs, spare
+fix_provider: claude

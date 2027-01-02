@@ -1,11 +1,10 @@
 title: task reference add, remove and upload write the ticket files directly, not through the running instance
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2027-01-02T01:23:05.212398+00:00
-modified: 2027-01-02T03:03:21.638561+00:00
+modified: 2027-01-02T03:06:33.713115+00:00
 effort: 2.21pt
 relationships:
   blocks:
@@ -15,6 +14,7 @@ relationships:
   - DEV-2216
   - DEV-2592
   - DEV-2536
+  - DEV-1523
 comments:
 - date: 2027-01-02T01:40:15.815709+00:00
   author: claude
@@ -176,10 +176,22 @@ comments:
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53236778432, on `7323d0da8b46` before a clean rebase'
     - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
       result: passed
+- date: 2027-01-02T03:06:07.981377+00:00
+  author: automation
+  text: DEV-2588 is on main (`@localtaskrepo/lotar` at `472e63426`, `step lotar` at `1a29f621b`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 472e63426233aadb8c520752c44e97a84ac6d7d2
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A56d18816b9b59c59b85455e4adec430fe9654738095652556ac7c784d33d4212
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8cc411c194f0e059cc1f387eec2972de0dbba79976c27144062e26db26adcebe
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9041193f12531b1ae589149758c012333e4cfcc9017647883001f45894e80202
+releases:
+- 34
 description: |-
   Found in a sandboxed Claude job (standards STD-1805, lotar `0.18.0-next.149`). `lotar --verbose task edit` says "Writing through the running instance"; `lotar --verbose task reference add link` and `remove link` don't, and write the file themselves. In the source, `cli/handlers/task/reference.rs` and the MCP reference tools (`mcp/server/handlers/tasks.rs`) call `ReferenceService` and the attachment store directly. The REST routes exist (`/api/tasks/references/...`, `/api/tasks/attachments/upload`). `docs/help/serve.md` doesn't list these commands on either side.
 
@@ -193,9 +205,9 @@ description: |-
 tags:
 - health
 - spare
-- live-pending
 custom_fields:
   finding: instance-writes:references
+  provider: claudeAgent
 history:
 - at: 2027-01-02T01:23:06.757506+00:00
   actor: claude
@@ -323,4 +335,42 @@ history:
   - field: tags
     old: health, spare
     new: health, spare, live-pending
+- at: 2027-01-02T03:06:07.429759+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2027-01-02T03:06:07.683893+00:00
+  actor: automation
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2027-01-02T03:06:08.332013+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2027-01-02T03:06:10.667011+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-pending
+    new: health, spare, live-closing
+- at: 2027-01-02T03:06:13.180790+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2027-01-02T03:06:33.037265+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2027-01-02T03:06:33.713115+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-closing
+    new: health, spare
 fix_provider: claude

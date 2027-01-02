@@ -40,7 +40,7 @@ All planned features are implemented. See `docs/help/agent.md` and `docs/help/au
 - [x] CLI — `agent run`, `status`, `logs`, `cancel`, `check`, `list-running`, `list-jobs`, `worktree list/cleanup`, `worker`, `queue`
 - [x] CLI — `automation simulate` / `dry-run`
 - [x] REST API — Job create/list/get/logs/cancel/cancel-all/message (`crates/lotar-lib/src/routes/jobs.rs`), queue stats, automation inspect/set/simulate (`crates/lotar-lib/src/routes/automation.rs`)
-- [x] SSE events — `agent_job_started`, `agent_job_progress`, `agent_job_message`, `agent_job_input`, `agent_job_completed`, `agent_job_failed`, `agent_job_cancelled` (payloads in `docs/developers/sse.md`).
+- [x] SSE events — `agent_job_started`, `agent_job_progress`, `agent_job_message`, `agent_job_input`, `agent_job_completed`, `agent_job_failed`, `agent_job_cancelled` (payloads in `docs/help/sse.md`).
 - [x] MCP tools — Job creation and management (`agent_run`, `agent_status`, `agent_cancel`, `agent_list_jobs`, `agent_send_message`)
 - [x] Web UI — Agent Jobs page with queue stats, job creation, profile picker, live log viewer, cancel/remove
 - [x] Fix agent-in-members bug — `@`-prefixed agent profiles filtered from member lists
