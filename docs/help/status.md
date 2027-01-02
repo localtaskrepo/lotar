@@ -97,7 +97,8 @@ While an agent job runs on the ticket, both are recorded for the job's end, and 
 
 ## Review resolution
 
-While a task is in a review state such as `NeedsReview`, genuine status or
+While a task is in a review state, one listed in
+[`review.states`](./config.md#review-states) (unset: `NeedsReview` and `Review`), genuine status or
 assignee changes require the reporter's identity by default. A project can
 explicitly delegate resolution to additional named reviewers:
 

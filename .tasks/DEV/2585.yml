@@ -1,11 +1,10 @@
 title: tag:a OR tag:b finds nothing without a hint, and as notifications.waiting_filter it keeps tickets quiet
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2027-01-02T00:12:14.343394+00:00
-modified: 2027-01-02T01:05:23.465157+00:00
+modified: 2027-01-02T01:25:56.932915+00:00
 effort: 2.21pt
 relationships:
   blocks:
@@ -17,6 +16,7 @@ relationships:
   - DEV-2586
   - DEV-2584
   - DEV-2587
+  - DEV-1523
 comments:
 - date: 2027-01-02T00:23:59.934628+00:00
   author: claude
@@ -101,10 +101,47 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53224420456'
     next: The merge agent takes over in a new session
+- date: 2027-01-02T01:24:25.085993+00:00
+  author: claude
+  text: |-
+    Merged into `main` and pushed as `d6f94792d`
+
+    - **Conflict:** `waiting_filter.rs` and `docs/help/config.md` overlapped with [DEV-2584](https://lotar.pyxzl.net/task/DEV-2584). Both changes are kept: the imports are combined, and the docs bullet names `OR`/`AND` and the `config set` warning.
+    - **Follows from both:** `config set` uses the same check, so it should now also warn about `tag:a OR tag:b`. I read this in the code; no test covers that combination.
+    - **Checks:** all CI jobs passed on the rebased commit `e2bce8988`. `d6f94792d` has the same code and adds only ticket files.
+    - **Trust:** not needed, no rules or agent profiles changed.
+    - **Open, minor:** [DEV-2587](https://lotar.pyxzl.net/task/DEV-2587), the same query in parentheses.
+  report:
+    commits:
+    - hash: d6f94792d
+      what: hint for OR/AND between filters, error in notifications.waiting_filter
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53227091202'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53227091202'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53227091202'
+  job: job-20270102T004109.534Z-53
+- date: 2027-01-02T01:25:51.947165+00:00
+  author: automation
+  text: DEV-2585 is on main (`@localtaskrepo/lotar` at `d6f94792d`, `step lotar` at `d6f94792d`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: d6f94792d4ed5652d81e7da4ea88503288f0f8b7
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A39ce5b4be789970c4bae6eab53c5d1a0ab6f9cc0195f206c30afda2ed11079ee
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A70842643454bc4c00e42b50e821af12f95f1a6605a02039acef19771a9058615
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1956b5747b17b4ade0296009808cf3c2d903b19dad6228d7a735e83eedcbf0c3
+releases:
+- 34
 description: |-
   In the search language, `OR` and `AND` between filters are search text, so `tag:a OR tag:b` finds tickets tagged `a` or `b` that also contain the word "or". `docs/help/list.md` says there is no OR across filters, but nothing tells someone who types it.
 
@@ -131,6 +168,8 @@ description: |-
   Round 41 ([DEV-1980](https://lotar.pyxzl.net/task/DEV-1980)) saw the empty list and left it; `waiting_filter` (DEV-2571) came later and makes it cost notifications.
 tags:
 - spare
+custom_fields:
+  provider: claudeAgent
 history:
 - at: 2027-01-02T00:12:29.626139+00:00
   actor: claude
@@ -216,4 +255,48 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1956b5747b17b4ade0296009808cf3c2d903b19dad6228d7a735e83eedcbf0c3
+- at: 2027-01-02T01:24:32.858765+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
+- at: 2027-01-02T01:25:51.437508+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2027-01-02T01:25:51.667328+00:00
+  actor: automation
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2027-01-02T01:25:52.263358+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2027-01-02T01:25:52.833725+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2027-01-02T01:25:53.957092+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2027-01-02T01:25:56.659668+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2027-01-02T01:25:56.932915+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
+    new: spare
 fix_provider: claude

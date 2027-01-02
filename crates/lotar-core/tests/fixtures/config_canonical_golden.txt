@@ -84,6 +84,9 @@ issue:
       color: '#000001'
     tag1:
       color: '#ff0000'
+review:
+  states:
+  - Review1
 custom:
   fields:
   - '*-1'
@@ -226,6 +229,9 @@ issue:
       color: '#000002'
     tag2:
       color: '#ff0000'
+review:
+  states:
+  - Review2
 custom:
   fields:
   - '*-2'
@@ -321,6 +327,8 @@ project:
 review:
   reviewers:
   - reviewer3
+  states:
+  - Review3
 project:
   name: PRJ3
 default:
@@ -507,6 +515,7 @@ members: default
 notifications.waiting_filter: default
 remotes: default
 review.reviewers: default
+review.states: default
 scan.enable_mentions: default
 scan.enable_ticket_words: default
 scan.signal_words: default
@@ -573,6 +582,7 @@ members: global
 notifications.waiting_filter: global
 remotes: global
 review.reviewers: default
+review.states: global
 scan.enable_mentions: global
 scan.enable_ticket_words: global
 scan.signal_words: global
@@ -639,6 +649,7 @@ members: global
 notifications.waiting_filter: global
 remotes: global
 review.reviewers: default
+review.states: global
 scan.enable_mentions: global
 scan.enable_ticket_words: global
 scan.signal_words: global
@@ -705,6 +716,7 @@ members: default
 notifications.waiting_filter: default
 remotes: global
 review.reviewers: default
+review.states: default
 scan.enable_mentions: default
 scan.enable_ticket_words: default
 scan.signal_words: default
@@ -728,23 +740,23 @@ ui.theme: global
 ui.theme_file: global
 
 ## global labels: home sets half the keys over global
-attachments.dir: default
-attachments.max_upload_mb: home
-auto.assign_on_status: global
-auto.branch_infer_priority: home
-auto.branch_infer_status: global
-auto.branch_infer_type: home
-auto.codeowners_assign: home
-auto.identity: global
-auto.identity_git: home
-auto.link_mentions: home
+attachments.dir: home
+attachments.max_upload_mb: default
+auto.assign_on_status: home
+auto.branch_infer_priority: global
+auto.branch_infer_status: home
+auto.branch_infer_type: global
+auto.codeowners_assign: global
+auto.identity: home
+auto.identity_git: global
+auto.link_mentions: global
 auto.populate_members: home
-auto.reciprocal_relationships: global
-auto.set_reporter: home
-auto.tags_from_path: global
-branch.priority_aliases: home
-branch.status_aliases: default
-branch.type_aliases: home
+auto.reciprocal_relationships: home
+auto.set_reporter: global
+auto.tags_from_path: home
+branch.priority_aliases: default
+branch.status_aliases: home
+branch.type_aliases: default
 custom.field_properties: default
 custom.fields: default
 default.assignee: default
@@ -758,7 +770,7 @@ issue.blocked_states: home
 issue.bug_types: home
 issue.done_states: home
 issue.merging_states: home
-issue.priorities: default
+issue.priorities: home
 issue.review_states: default
 issue.states: default
 issue.tag_properties: default
@@ -769,29 +781,30 @@ issue.wont_do_states: home
 issue.work_states: default
 members: home
 notifications.waiting_filter: home
-remotes: global
+remotes: home
 review.reviewers: default
-scan.enable_mentions: home
-scan.enable_ticket_words: global
-scan.signal_words: default
-scan.strip_attributes: global
-scan.ticket_patterns: home
+review.states: default
+scan.enable_mentions: global
+scan.enable_ticket_words: home
+scan.signal_words: home
+scan.strip_attributes: home
+scan.ticket_patterns: default
 server.port: home
 server.public_url: default
-sprints.defaults.capacity_hours: home
-sprints.defaults.capacity_points: default
-sprints.defaults.length: default
-sprints.defaults.overdue_after: home
-sprints.notifications.enabled: global
-sync.reports_dir: default
-sync.write_reports: home
+sprints.defaults.capacity_hours: default
+sprints.defaults.capacity_points: home
+sprints.defaults.length: home
+sprints.defaults.overdue_after: default
+sprints.notifications.enabled: home
+sync.reports_dir: home
+sync.write_reports: global
 ui.custom_fields_from: default
-ui.icon: global
-ui.logo: global
-ui.logo_dark: home
-ui.name: home
-ui.theme: global
-ui.theme_file: home
+ui.icon: home
+ui.logo: home
+ui.logo_dark: global
+ui.name: global
+ui.theme: home
+ui.theme_file: global
 
 ## global labels: served folder, global sets half the keys
 attachments.dir: global
@@ -835,8 +848,9 @@ issue.wont_do_states: global
 issue.work_states: global
 members: global
 notifications.waiting_filter: global
-remotes: instance
+remotes: global
 review.reviewers: default
+review.states: global
 scan.enable_mentions: global
 scan.enable_ticket_words: global
 scan.signal_words: global
@@ -852,12 +866,12 @@ sprints.notifications.enabled: global
 sync.reports_dir: global
 sync.write_reports: global
 ui.custom_fields_from: global
-ui.icon: instance
-ui.logo: instance
-ui.logo_dark: global
-ui.name: global
-ui.theme: instance
-ui.theme_file: global
+ui.icon: global
+ui.logo: global
+ui.logo_dark: instance
+ui.name: instance
+ui.theme: global
+ui.theme_file: instance
 
 ## global labels: served folder, instance sets half the keys
 attachments.dir: instance
@@ -901,8 +915,9 @@ issue.wont_do_states: instance
 issue.work_states: instance
 members: instance
 notifications.waiting_filter: instance
-remotes: home
+remotes: instance
 review.reviewers: default
+review.states: instance
 scan.enable_mentions: instance
 scan.enable_ticket_words: instance
 scan.signal_words: instance
@@ -918,12 +933,12 @@ sprints.notifications.enabled: instance
 sync.reports_dir: instance
 sync.write_reports: instance
 ui.custom_fields_from: instance
-ui.icon: home
-ui.logo: home
-ui.logo_dark: instance
-ui.name: instance
-ui.theme: home
-ui.theme_file: instance
+ui.icon: instance
+ui.logo: instance
+ui.logo_dark: home
+ui.name: home
+ui.theme: instance
+ui.theme_file: home
 
 ## global labels: env over global
 attachments.dir: env
@@ -969,6 +984,7 @@ members: env
 notifications.waiting_filter: env
 remotes: global
 review.reviewers: default
+review.states: env
 scan.enable_mentions: env
 scan.enable_ticket_words: env
 scan.signal_words: env
@@ -1035,6 +1051,7 @@ members: global
 notifications.waiting_filter: global
 remotes: global
 review.reviewers: default
+review.states: global
 scan.enable_mentions: global
 scan.enable_ticket_words: global
 scan.signal_words: global
@@ -1101,6 +1118,7 @@ members: global
 notifications.waiting_filter: global
 remotes: global
 review.reviewers: default
+review.states: global
 scan.enable_mentions: global
 scan.enable_ticket_words: global
 scan.signal_words: global
@@ -1167,6 +1185,7 @@ members: project
 notifications.waiting_filter: project
 remotes: project
 review.reviewers: project
+review.states: project
 scan.enable_mentions: project
 scan.enable_ticket_words: project
 scan.signal_words: project
@@ -1233,6 +1252,7 @@ members: project
 notifications.waiting_filter: project
 remotes: project
 review.reviewers: project
+review.states: project
 scan.enable_mentions: project
 scan.enable_ticket_words: project
 scan.signal_words: project
@@ -1299,6 +1319,7 @@ members: global
 notifications.waiting_filter: global
 remotes: global
 review.reviewers: default
+review.states: global
 scan.enable_mentions: global
 scan.enable_ticket_words: global
 scan.signal_words: global
@@ -1365,6 +1386,7 @@ members: env
 notifications.waiting_filter: env
 remotes: project
 review.reviewers: project
+review.states: env
 scan.enable_mentions: env
 scan.enable_ticket_words: env
 scan.signal_words: env

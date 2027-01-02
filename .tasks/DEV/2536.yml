@@ -1,16 +1,75 @@
 title: Notify about a sync that ends with failed items
-status: Todo
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
+assignee: '@merge'
 created: 2027-01-01T08:12:13.636894+00:00
-modified: 2027-01-01T08:12:18.257219+00:00
+modified: 2027-01-02T02:03:34.935626+00:00
 effort: 2.22pt
 relationships:
   depends_on:
   - DEV-2529
   related:
   - DEV-2529
+  - DEV-2538
+comments:
+- date: 2027-01-02T01:58:45.938827+00:00
+  author: claude
+  text: |-
+    A sync that ends with failed items now sends one notification with their number; not live yet.
+
+    - The message: title `Sync of origin: 2 items failed`, text `Push: 0 created, 0 updated, 0 skipped.` It uses the existing choice "A sync or automation rule fails" (still Off on a new device).
+    - Cause: only a sync that stopped with an error was passed on to the notifications. Now every sync that ends is, in `sync_service`, and `push/notice.rs` picks those with failed items. Dry runs and syncs without failed items stay quiet.
+    - New test in `dev2515_push_notifications_test.rs` failed before the fix. It covers a sync without failures, a failing `lotar push` in another process and a failing sync of the server, each announced once. Dry runs are covered by a unit test in `push/notice.rs`, as a push dry run reported no failed items against the failing test server.
+    - Help: `docs/help/preferences.md` and `docs/help/serve.md` say it.
+    - No overlap with main. The changes are uncommitted: LoTaR commits them when the job ends.
+    - DEV-2538 stays open: its test for a sync that stops with an error is not part of this.
+  report:
+    checks:
+    - command: cargo nextest run (push, sync_service, dev2515, dev67, dev300)
+      result: passed
+    - command: cargo nextest run (help, docs, openapi)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm run lint (all parts except zizmor)
+      result: passed
+    - command: zizmor
+      result: not_run
+      reason: the sandbox blocks uv's cache; no workflow file changed
+    next: Review
+  job: job-20270102T014630.587Z-29
+- date: 2027-01-02T02:03:24.800889+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Reviewed `70d770c88`: it does all three "Done when" points and nothing beyond them. It merges into main without conflicts.
+    - Once only: every caller of a sync (`lotar push`/`pull`, the web API, MCP) goes through `SyncService::run`, which hands the end of the run to the notifications in one place. The server's own event only wakes the sender and adds no second message.
+    - Quiet when it should be: dry runs and syncs without failed items stop in `push/notice.rs`. A sync that stops with an error is still announced as before.
+    - Tests: 277 sync and notification tests pass, including the new one with a failing `lotar push` in another process and a failing sync of the server. I did not rerun the new test on the old code; from reading, it must fail there, as `sync_completed` never reached the notifications.
+    - The help pages match what the code does.
+    - No findings, no new tickets. DEV-2538 still holds the test for a sync that stops with an error.
+  report:
+    checks:
+    - command: cargo nextest run --cargo-profile dev (dev2515, dev300 sync, push::notice, all sync tests)
+      result: passed
+    - command: npm run lint:backend
+      result: passed
+    - command: npm run lint:fmt
+      result: passed
+    - command: npm run lint:gates:js
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm run lint:workflows
+      result: not_run
+      reason: no workflow file changed
+  job: job-20270102T015934.411Z-2
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aeb18d8094a507a12fb158b19c7b8491418eaea88a4f1f51d8b61be62092b670d
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac056abdcc0e682a8f053526cdbd4e674a1c54b9e513285e0f4d19ec2567bb910
 description: |-
   A sync that runs but fails on its items sends no notification, even with "A sync or automation rule fails" on.
 
@@ -18,11 +77,12 @@ description: |-
 
   ## Done when
 
-  - [ ] A sync, not a dry run, that ends with failed items is announced once, with the number of failed items, also from another process
-  - [ ] A sync without failed items announces nothing
-  - [ ] A test covers both, and the help page says it
+  - [x] A sync, not a dry run, that ends with failed items is announced once, with the number of failed items, also from another process
+  - [x] A sync without failed items announces nothing
+  - [x] A test covers both, and the help page says it
 tags:
 - sync
+- spare
 history:
 - at: 2027-01-01T08:12:17.394478+00:00
   actor: claude
@@ -34,3 +94,68 @@ history:
   changes:
   - field: effort
     new: 2.22pt
+- at: 2027-01-02T01:37:47.850868+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: sync
+    new: sync, spare
+- at: 2027-01-02T01:37:48.315817+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2027-01-02T01:47:36.317530+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2027-01-02T01:47:43.989469+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aeb18d8094a507a12fb158b19c7b8491418eaea88a4f1f51d8b61be62092b670d
+- at: 2027-01-02T01:58:45.443363+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +3 -3 lines
+- at: 2027-01-02T01:58:48.383056+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2538"]}'
+- at: 2027-01-02T01:59:24.241838+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2027-01-02T01:59:47.440605+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac056abdcc0e682a8f053526cdbd4e674a1c54b9e513285e0f4d19ec2567bb910
+- at: 2027-01-02T02:03:33.775521+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: sync, spare
+    new: sync, spare, review-passed
+- at: 2027-01-02T02:03:34.935626+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: sync, spare, review-passed
+    new: sync, spare
+fix_provider: claude

@@ -1,25 +1,71 @@
 title: List agent_queue_stalled among the SSE event kinds
-status: Todo
+status: Merging
 priority: Low
 type: Chore
 reporter: claude
+assignee: '@merge'
 created: 2027-01-01T08:12:19.105427+00:00
-modified: 2027-01-01T08:12:24.000142+00:00
+modified: 2027-01-02T02:11:43.029855+00:00
 effort: 1.67pt
 relationships:
   depends_on:
   - DEV-2529
+  blocks:
+  - DEV-2591
   related:
   - DEV-2529
+  - DEV-2591
+comments:
+- date: 2027-01-02T01:59:09.202652+00:00
+  author: claude
+  text: |-
+    Not live yet: the SSE docs and the API spec now list `agent_queue_stalled`.
+
+    - `docs/help/sse.md` and `docs/developers/sse.md`: in the list of kinds, with its payload. Besides `queued` and `running` it carries `ticket_id`, the first ticket that could start, so the docs name that too.
+    - `docs/openapi.json`: in the `kinds` parameter, with the payload.
+    - Fixed in the same line of `docs/openapi.json`: `agent_job_question` and `agent_job_init` were missing from the list.
+    - Documented as it works today: a stream with a `project` filter never gets this event (`crates/lotar-lib/src/web_server/sse.rs` looks for an `id`, which the event doesn't have).
+    - No overlap with main: `git merge-tree` is clean. No hash yet: lotar commits the change when this job ends.
+  report:
+    checks:
+    - command: npm run lint:agent
+      result: not_run
+      reason: every step up to actionlint passed; only zizmor did not run (the sandbox refuses uvx's cache in ~/.cache/uv); no workflow file changed
+    - command: npm run lint:gates
+      result: passed
+    - command: cargo nextest run -p lotar-lib (openapi_contract_test, dev82_*, dev1214_capabilities_test)
+      result: passed
+    - command: cargo nextest run -E 'test(/help/) - test(/^agent_safety_test::/)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    next: Light review, then merge
+  job: job-20270102T014918.815Z-31
+- date: 2027-01-02T02:11:34.645121+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Read `8041ba7f1` (3 docs files) against `queue_stall.rs` and `web_server/sse.rs`: kind, payload (`ticket_id`, `queued`, `running`), once per stall and the `project` filter drop match the code.
+    - Both "Done when" boxes are met. The added `agent_job_question` and `agent_job_init` make the `docs/openapi.json` list match `docs/help/sse.md`.
+    - Reran: nextest contract (`dev82_contract_semantics_test`) and help tests, 37 passed; `docs/openapi.json` parses.
+    - Not rerun: lint and `npm run test:changed` (docs only; the merge runs them).
+    - Minor, filed as DEV-2591: `docs/developers/sse.md` was already behind the help page (no `usage_changed`, `waiting_for_you`).
+  job: job-20270102T020834.329Z-13
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A13bbf2dc182e7f5d3e8fc34cadc0a8236fcba1ab6445faf079ec7c134595a37b
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A06e704580162f8b2e8b97c40f1af5731ee4757969fd92d3df4a255b4b7cef3d3
 description: |-
   DEV-2529 adds the event `agent_queue_stalled` (`crates/lotar-agent/src/services/queue_stall.rs`). Every `/api/events` stream without a `kinds` filter gets it, but the lists of valid kinds don't name it.
 
   ## Done when
 
-  - [ ] `docs/help/sse.md` and `docs/developers/sse.md` list the kind and its payload (`queued`, `running`)
-  - [ ] The `kinds` parameter in `docs/openapi.json` lists it
+  - [x] `docs/help/sse.md` and `docs/developers/sse.md` list the kind and its payload (`queued`, `running`)
+  - [x] The `kinds` parameter in `docs/openapi.json` lists it
 tags:
 - docs
+- spare
+- small-diff
 history:
 - at: 2027-01-01T08:12:23.547382+00:00
   actor: claude
@@ -31,3 +77,71 @@ history:
   changes:
   - field: effort
     new: 1.67pt
+- at: 2027-01-02T01:37:53.325619+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: docs
+    new: docs, spare
+- at: 2027-01-02T01:37:53.648889+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2027-01-02T01:51:52.870032+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2027-01-02T01:51:57.496959+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A13bbf2dc182e7f5d3e8fc34cadc0a8236fcba1ab6445faf079ec7c134595a37b
+- at: 2027-01-02T01:59:08.800766+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +2 -2 lines
+  - field: tags
+    old: docs, spare
+    new: docs, spare, small-diff
+- at: 2027-01-02T01:59:31.910337+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-light'
+- at: 2027-01-02T02:09:08.010024+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A06e704580162f8b2e8b97c40f1af5731ee4757969fd92d3df4a255b4b7cef3d3
+- at: 2027-01-02T02:11:28.325386+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-2591"],"related":["DEV-2591"]}'
+- at: 2027-01-02T02:11:41.407472+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: docs, spare, small-diff
+    new: docs, spare, small-diff, review-passed
+- at: 2027-01-02T02:11:43.029855+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-light'
+    new: '@merge'
+  - field: tags
+    old: docs, spare, small-diff, review-passed
+    new: docs, spare, small-diff
+fix_provider: claude

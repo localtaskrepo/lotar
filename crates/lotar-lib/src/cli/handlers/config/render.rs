@@ -343,13 +343,18 @@ fn render_resolved_config_yaml(
         sections.push(format!("attachments:\n{}", attachments_body));
     }
 
-    // Project-only reviewers (shown when any are set), sync reports and agent
-    // context files: present in the JSON output, missing here before DEV-300.
+    // Project-only reviewers (shown when any are set), review statuses, sync reports
+    // and agent context files: present in the JSON output, missing here before DEV-300.
+    let mut review_body = String::new();
+    let mut review_written = false;
     if !resolved.review_reviewers.is_empty() {
-        let mut review_body = String::new();
-        if write_sequence(&mut review_body, 2, "reviewers", &resolved.review_reviewers, sources.get("review.reviewers"), options) {
-            sections.push(format!("review:\n{}", review_body));
-        }
+        review_written |= write_sequence(&mut review_body, 2, "reviewers", &resolved.review_reviewers, sources.get("review.reviewers"), options);
+    }
+    if let Some(states) = &resolved.review_states {
+        review_written |= write_sequence(&mut review_body, 2, "states", &states.values, sources.get("review.states"), options);
+    }
+    if review_written {
+        sections.push(format!("review:\n{}", review_body));
     }
 
     let mut sync_body = String::new();

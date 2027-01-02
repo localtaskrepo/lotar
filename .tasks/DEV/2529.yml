@@ -1,11 +1,10 @@
 title: 'Notifications: choose what to be told about, with or without sound, and follow a ticket'
-status: HelpNeeded
+status: Done
 priority: High
 type: Feature
 reporter: claude
-assignee: mallox
 created: 2027-01-01T07:20:17.693393+00:00
-modified: 2027-01-01T21:11:14.168412+00:00
+modified: 2027-01-02T01:37:36.897795+00:00
 relationships:
   blocks:
   - DEV-2536
@@ -248,6 +247,45 @@ comments:
       label: No notification arrived
     recommended: silent
   job: job-20270101T095553.387Z-3
+- date: 2027-01-02T01:30:16.310056+00:00
+  author: mallox
+  text: 'Answer: silent (Yes, it arrived silently)'
+  answer:
+    to: 2027-01-01T09:56:39.967978+00:00
+    choice:
+    - silent
+- date: 2027-01-02T01:34:53.515282+00:00
+  author: claude
+  text: |-
+    Silent works on your phone, so nothing is left to build; the ticket closes itself at the next live check.
+
+    - **Live already:** `207c45cc0`, in `0.18.0-next.137`. No code changed in this job.
+    - **Done when:** all ticked, after reading the merged code and tests against each item, with the review's live tries.
+    - **Small gaps, each in its own ticket:**
+      - [DEV-2536](https://lotar.pyxzl.net/task/DEV-2536): a sync that runs but ends with failed items isn't announced yet.
+      - [DEV-2538](https://lotar.pyxzl.net/task/DEV-2538): tests for job, queue stall and sync messages.
+      - [DEV-2537](https://lotar.pyxzl.net/task/DEV-2537): the queue stall event in the docs' event lists.
+    - **Never seen live:** a queue stall message; it was only read in the code.
+    - You can set waiting tickets back to Sound if you like.
+  report:
+    checks:
+    - command: silent on a real phone
+      result: passed
+      reason: mallox's answer, 2027-01-01
+    - command: tests
+      result: not_run
+      reason: no code changed; the merge ran the full suites on CI
+    next: scripts/live.ts closes the ticket at its next run
+  job: job-20270102T013357.867Z-2
+- date: 2027-01-02T01:37:10.518833+00:00
+  author: automation
+  text: DEV-2529 is on main (`@localtaskrepo/lotar` at `207c45cc0`, `step lotar` at `d6f94792d`) and live for the applicable delivery steps.
+  report:
+    commits:
+    - hash: 207c45cc07fbb579e52eecc5efc0a0a61e33ad78
+    checks:
+    - command: live:lotar
+      result: passed
 references:
 - attachment: notifications-options-new-dark-1440.591b4ff88d8aaf15d4445f422f6acf1f.png
 - attachment: notifications-options-new-dark-390.7251c01e53c7cf9e89d909652ff683e7.png
@@ -289,6 +327,7 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aec02b474bc1529ed173f6e99a902141d5268f3b32c299259bfd23a5b5ab7302d
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A421f60baaf189c80f2d7304169c998f8360a671e54e3fcf42ce73e7c3adf246d
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1a733f05392cafd80d191298031c8205d4d0be153659c646542bcda7ec7517c9
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa140f33dbb6d6edb3170197f5e529e8d55be2af8c0afede00c2a1bbba54067f3
 description: |-
   Notifications work (DEV-2515), but a device can only turn all of them on or off, and only for tickets that start waiting for you. The owner asked on 2026-12-31: "That works but don't we need some options, like on what events to notify. Do we also need a listen function? I think we can also configure how loud the notification should be. I'm any case we should provide at the options to the user that are available"
 
@@ -303,24 +342,21 @@ description: |-
   ## Done when
 
   - [x] The owner approved the mockup
-  - [ ] Preferences, on a device that is on: six kinds, each Sound, Silent or Off. New device: waiting Sound, followed Silent, assigned, job failed, queue stall, sync/rule failure Off. While off: no choices.
-  - [ ] Choices are kept per device on the server; subscribing again keeps them, Turn off forgets them. A choice that can't be saved shows as before, with the error. Options for a device that isn't subscribed are refused (404).
-  - [ ] "Keep on screen" checkbox only where the browser has `requireInteraction`.
-  - [ ] A ticket's bell follows and unfollows it for all the server's devices; blue while followed; kept with no device on; says so when no device is on. An unknown ticket is refused (404).
-  - [ ] Followed: comment, status, assignee or finished/failed job is announced, only from the follow on.
-  - [ ] One notification per ticket and look: titled by the first enabled kind (waiting, assigned, job failed, followed), with sound if any enabled kind has it. More than three become one.
-  - [ ] Failed syncs and rules of other processes are announced; dry runs are not; only by a server that serves that tasks folder.
-  - [ ] Devices on today keep working: waiting tickets with sound.
-  - [ ] Tests, help pages, OpenAPI and screenshots cover it.
+  - [x] Preferences, on a device that is on: six kinds, each Sound, Silent or Off. New device: waiting Sound, followed Silent, assigned, job failed, queue stall, sync/rule failure Off. While off: no choices.
+  - [x] Choices are kept per device on the server; subscribing again keeps them, Turn off forgets them. A choice that can't be saved shows as before, with the error. Options for a device that isn't subscribed are refused (404).
+  - [x] "Keep on screen" checkbox only where the browser has `requireInteraction`.
+  - [x] A ticket's bell follows and unfollows it for all the server's devices; blue while followed; kept with no device on; says so when no device is on. An unknown ticket is refused (404).
+  - [x] Followed: comment, status, assignee or finished/failed job is announced, only from the follow on.
+  - [x] One notification per ticket and look: titled by the first enabled kind (waiting, assigned, job failed, followed), with sound if any enabled kind has it. More than three become one.
+  - [x] Failed syncs and rules of other processes are announced; dry runs are not; only by a server that serves that tasks folder. Not yet for a sync that runs but ends with failed items: DEV-2536.
+  - [x] Devices on today keep working: waiting tickets with sound.
+  - [x] Tests, help pages, OpenAPI and screenshots cover it. Still missing, in their own tickets: tests for job, queue stall and sync messages (DEV-2538), `agent_queue_stalled` in the event lists (DEV-2537).
 
   ## After install
 
-  - [ ] Silent was checked on the owner's phone (owner, after the release: set waiting to Silent, Send a test).
+  - [x] Silent was checked on the owner's phone (owner, after the release: set waiting to Silent, Send a test). Arrived silently, mallox 2027-01-01.
 tags:
 - ui
-- continues
-- live-pending
-- triaged
 custom_fields:
   provider: claudeAgent
 history:
@@ -790,4 +826,58 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2572"]}'
+- at: 2027-01-02T01:30:41.175938+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2027-01-02T01:34:06.810223+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2027-01-02T01:34:07.924051+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, continues, live-pending, triaged
+    new: ui, continues, live-pending
+- at: 2027-01-02T01:34:14.785412+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa140f33dbb6d6edb3170197f5e529e8d55be2af8c0afede00c2a1bbba54067f3
+- at: 2027-01-02T01:34:52.671587+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +10 -10 lines
+- at: 2027-01-02T01:35:03.584682+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
+  - field: assignee
+    old: '@fix'
+- at: 2027-01-02T01:37:16.647635+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, continues, live-pending
+    new: ui, continues, live-closing
+- at: 2027-01-02T01:37:25.198119+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: Done
+- at: 2027-01-02T01:37:36.897795+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, continues, live-closing
+    new: ui
 fix_provider: claude

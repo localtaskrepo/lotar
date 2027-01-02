@@ -481,6 +481,7 @@ const GLOBAL_LAYOUT: &[Key<GlobalConfig>] = &[
     Field("issue.bug_types"),
     Field("issue.priorities"),
     Joined(global_tags),
+    Field("review.states"),
     Joined(global_custom_fields),
     Field("scan.signal_words"),
     Field("scan.ticket_patterns"),
@@ -519,6 +520,7 @@ const GLOBAL_LAYOUT: &[Key<GlobalConfig>] = &[
 /// Project keys, written when the project sets them.
 const PROJECT_LAYOUT: &[Key<ProjectConfig>] = &[
     Field("review.reviewers"),
+    Field("review.states"),
     NotBlank("project.name"),
     Field("default.assignee"),
     Field("default.reporter"),

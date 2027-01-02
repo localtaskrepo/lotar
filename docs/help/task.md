@@ -154,7 +154,7 @@ lotar task edit [TASK_ID] [--select QUERY] [--title|-T] [--type|-t] [--priority|
 - A dry run writes nothing and refuses the same values as the edit itself. It lists what the task's history would record, so a configured default (`default.tags`) that the edit fills into a field you didn't set is not listed. It doesn't tell whether an automation rule would refuse the edit, or whether a running agent job would hold back an assignee.
 - Dry runs validate membership against an in-memory member list without writing task or configuration files.
 - Backlog and sprint task order is stored in collection metadata, not task fields. Use row drag-and-drop or `lotar sprint order`; see [manual backlog ordering](./sprints.md#manual-backlog-ordering).
-- Review-state status/assignee changes require the reporter or an explicit project reviewer from `review.reviewers`; empty lists keep reporter-only behavior. Reporter metadata is preserved and history records the acting identity. See [review resolution](./status.md#review-resolution).
+- Status/assignee changes in a [review state](./config.md#review-states) (`review.states`; unset, `NeedsReview` and `Review`) require the reporter or an explicit project reviewer from `review.reviewers`; empty lists keep reporter-only behavior. Reporter metadata is preserved and history records the acting identity. See [review resolution](./status.md#review-resolution).
 
 ### status
 

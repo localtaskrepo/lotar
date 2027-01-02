@@ -129,6 +129,9 @@ pub struct TaskType(String);
 /// The built-in type that groups child tickets (DEV-1060).
 pub const EPIC_TYPE: &str = "Epic";
 
+/// The statuses that wait for a person's review while `review.states` is unset (DEV-2551).
+pub const REVIEW_STATES: [&str; 2] = ["NeedsReview", "Review"];
+
 /// The built-in type that counts as a bug while `issue.bug_types` is unset (DEV-1875).
 pub const BUG_TYPE: &str = "Bug";
 

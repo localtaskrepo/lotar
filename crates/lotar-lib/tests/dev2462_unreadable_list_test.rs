@@ -20,6 +20,7 @@ const NAME_LISTS: &[(&str, &str)] = &[
     ("issue.wont_do_states", "issue_wont_do_states"),
     ("issue.types", "issue_types"),
     ("issue.bug_types", "issue_bug_types"),
+    ("review.states", "review_states"),
     ("issue.priorities", "issue_priorities"),
     ("issue.tags", "tags"),
     ("default.tags", "default_tags"),

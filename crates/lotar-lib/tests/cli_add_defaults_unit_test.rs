@@ -23,6 +23,7 @@ fn make_cfg(priorities: Vec<Priority>, default_priority: Priority, statuses: Vec
         issue_review_states: None,
         issue_wont_do_states: None,
         issue_bug_types: None,
+        review_states: None,
         issue_blocked_states: None,
         issue_types: ConfigurableField { values: vec![TaskType::from("Feature"), TaskType::from("Bug")] },
         issue_priorities: ConfigurableField { values: priorities },

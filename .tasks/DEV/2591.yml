@@ -1,0 +1,31 @@
+title: docs/developers/sse.md lacks usage_changed and waiting_for_you and is behind the help page
+status: Todo
+priority: Low
+type: Chore
+reporter: claude
+created: 2027-01-02T02:11:19.751997+00:00
+modified: 2027-01-02T02:11:33.263995+00:00
+effort: 1.67pt
+relationships:
+  depends_on:
+  - DEV-2537
+  related:
+  - DEV-2537
+description: |-
+  `docs/developers/sse.md` is behind `docs/help/sse.md` (found in the review of DEV-2537).
+
+  - The `kinds` row (line 18) lacks `usage_changed` and `waiting_for_you`, and the payload list has no entry for either.
+  - The `project` row (line 19) doesn't say how `agent_job_*`, `config_updated`, span-project kinds or events without an ID are filtered (`crates/lotar-lib/src/web_server/sse.rs`).
+  - The `agent_job_started` payload lacks `project`, which `docs/help/sse.md` lists.
+
+  ## Done when
+
+  - [ ] Kinds, payloads and the `project` filter in `docs/developers/sse.md` agree with the code, or point to `docs/help/sse.md` instead of repeating it
+tags:
+- docs
+history:
+- at: 2027-01-02T02:11:33.263995+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 1.67pt

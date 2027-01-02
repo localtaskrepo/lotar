@@ -25,6 +25,7 @@ fn cfg() -> ResolvedConfig {
         issue_review_states: None,
         issue_wont_do_states: None,
         issue_bug_types: None,
+        review_states: None,
         issue_types: ConfigurableField { values: vec![TaskType::from("Feature"), TaskType::from("Bug"), TaskType::from("Epic")] },
         issue_priorities: ConfigurableField {
             values: vec![Priority::from("Low"), Priority::from("Medium"), Priority::from("High"), Priority::from("Critical")],

@@ -367,6 +367,11 @@ pub struct ProjectConfig {
     pub issue_wont_do_states: Option<ConfigurableField<TaskStatus>>,
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub issue_types: Option<ConfigurableField<TaskType>>,
+    /// Statuses in which a ticket waits for a person's review (DEV-2551): only
+    /// its reporter and `review_reviewers` change its status or assignee.
+    /// Unset, the built-in ones ([`crate::types::REVIEW_STATES`]); an empty list guards none.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub review_states: Option<ConfigurableField<TaskStatus>>,
     /// Types that count as bugs in the insights (DEV-1875); unset, the
     /// built-in type `Bug` does.
     #[serde(skip_serializing_if = "Option::is_none", default)]
@@ -486,6 +491,7 @@ impl ProjectConfig {
             issue_wont_do_states: None,
             issue_types: None,
             issue_bug_types: None,
+            review_states: None,
             issue_priorities: None,
             tags: None,
             default_assignee: None,
@@ -624,6 +630,11 @@ pub struct GlobalConfig {
     pub issue_wont_do_states: Option<ConfigurableField<TaskStatus>>,
     #[serde(default = "default_issue_types")]
     pub issue_types: ConfigurableField<TaskType>,
+    /// Statuses in which a ticket waits for a person's review (DEV-2551): only
+    /// its reporter and `review_reviewers` change its status or assignee.
+    /// Unset, the built-in ones ([`crate::types::REVIEW_STATES`]); an empty list guards none.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub review_states: Option<ConfigurableField<TaskStatus>>,
     /// Types that count as bugs in the insights (DEV-1875); unset, the
     /// built-in type `Bug` does.
     #[serde(skip_serializing_if = "Option::is_none", default)]
@@ -798,6 +809,7 @@ pub struct ResolvedConfig {
     pub issue_review_states: Option<ConfigurableField<TaskStatus>>,
     pub issue_wont_do_states: Option<ConfigurableField<TaskStatus>>,
     pub issue_types: ConfigurableField<TaskType>,
+    pub review_states: Option<ConfigurableField<TaskStatus>>,
     pub issue_bug_types: Option<ConfigurableField<TaskType>>,
     pub issue_priorities: ConfigurableField<Priority>,
     pub tags: StringConfigField,
@@ -919,6 +931,15 @@ impl ResolvedConfig {
     /// Whether `status` is in `issue.wont_do_states`, case aside (DEV-1856).
     pub fn is_wont_do_state(&self, status: &str) -> bool {
         states_contain(self.issue_wont_do_states.as_ref(), status)
+    }
+
+    /// Whether a ticket in `status` waits for a person's review (DEV-2551), case
+    /// aside: `review.states`, unset the built-in review statuses.
+    pub fn awaits_review(&self, status: &TaskStatus) -> bool {
+        match &self.review_states {
+            Some(_) => states_contain(self.review_states.as_ref(), status.as_str()),
+            None => crate::types::REVIEW_STATES.iter().any(|state| status.eq_ignore_case(state)),
+        }
     }
 
     /// The types that count as bugs (DEV-1875): `issue.bug_types`, unset the
@@ -1123,6 +1144,7 @@ impl Default for GlobalConfig {
             issue_wont_do_states: None,
             issue_types: default_issue_types(),
             issue_bug_types: None,
+            review_states: None,
             issue_priorities: default_issue_priorities(),
             tags: default_tags(),
             tag_properties: BTreeMap::new(),

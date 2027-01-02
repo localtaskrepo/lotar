@@ -5966,6 +5966,11 @@
             "type": ["array", "null"],
             "items": { "type": "string" },
             "description": "Types that count as bugs in the insights (DEV-1875), a subset of the effective issue_types; empty for none. Absent/null project values inherit; unset everywhere, the type Bug."
+          },
+          "review_states": {
+            "type": ["array", "null"],
+            "items": { "type": "string" },
+            "description": "Statuses in which only the reporter and review.reviewers change a ticket's status or assignee (DEV-2551, canonical YAML key review.states), a subset of the effective issue_states; empty for none. Absent/null project values inherit; unset everywhere, NeedsReview and Review."
           }
         },
         "additionalProperties": true

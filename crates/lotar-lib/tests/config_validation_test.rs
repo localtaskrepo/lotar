@@ -42,6 +42,7 @@ fn test_global_config_validation_valid() {
         issue_review_states: None,
         issue_wont_do_states: None,
         issue_bug_types: None,
+        review_states: None,
         issue_types: ConfigurableField { values: vec![TaskType::from("Feature"), TaskType::from("Bug")] },
         issue_priorities: ConfigurableField { values: vec![Priority::from("Low"), Priority::from("Medium"), Priority::from("High")] },
         tags: StringConfigField::new_wildcard(),
@@ -121,6 +122,7 @@ fn test_global_config_validation_privileged_port_warning() {
         issue_review_states: None,
         issue_wont_do_states: None,
         issue_bug_types: None,
+        review_states: None,
         issue_types: ConfigurableField { values: vec![TaskType::from("Feature")] },
         issue_priorities: ConfigurableField { values: vec![Priority::from("Medium")] },
         tags: StringConfigField::new_wildcard(),
@@ -209,6 +211,7 @@ fn test_global_config_validation_empty_lists_error() {
         issue_review_states: None,
         issue_wont_do_states: None,
         issue_bug_types: None,
+        review_states: None,
         issue_types: ConfigurableField {
             values: vec![], // Empty list should trigger error
         },
@@ -301,6 +304,7 @@ fn test_global_config_validation_invalid_defaults() {
         issue_review_states: None,
         issue_wont_do_states: None,
         issue_bug_types: None,
+        review_states: None,
         issue_types: ConfigurableField { values: vec![TaskType::from("Feature")] },
         issue_priorities: ConfigurableField {
             values: vec![Priority::from("Low")], // Default priority is Medium but only Low is in list
@@ -386,6 +390,7 @@ fn test_global_config_duplicate_entries_warning() {
         issue_review_states: None,
         issue_wont_do_states: None,
         issue_bug_types: None,
+        review_states: None,
         issue_types: ConfigurableField { values: vec![TaskType::from("Feature"), TaskType::from("feature")] },
         issue_priorities: ConfigurableField { values: vec![Priority::from("Low"), Priority::from("Medium")] },
         tags: StringConfigField::new_wildcard(),
@@ -502,16 +507,22 @@ fn test_status_roles_must_be_configured_statuses() {
     config.issue_review_states = statuses(&["Check"]);
     config.issue_merging_states = statuses(&["Land"]);
     config.issue_wont_do_states = statuses(&["Done"]);
+    config.review_states = statuses(&["Check"]);
     assert!(!validator.validate_global_config(&config).has_errors());
 
     config.issue_work_states = statuses(&["InProgress"]);
     config.issue_review_states = statuses(&["Reviewing"]);
     config.issue_merging_states = statuses(&["Merging"]);
     config.issue_wont_do_states = statuses(&["Dropped"]);
+    config.review_states = statuses(&["NeedsReview"]);
     let result = validator.validate_global_config(&config);
-    for (field, status) in
-        [("issue_work_states", "InProgress"), ("issue_review_states", "Reviewing"), ("issue_merging_states", "Merging"), ("issue_wont_do_states", "Dropped")]
-    {
+    for (field, status) in [
+        ("issue_work_states", "InProgress"),
+        ("issue_review_states", "Reviewing"),
+        ("issue_merging_states", "Merging"),
+        ("issue_wont_do_states", "Dropped"),
+        ("review_states", "NeedsReview"),
+    ] {
         let message = format!("{field} contains values not present in issue_states: {status}");
         assert!(result.errors.iter().any(|err| err.message == message), "{message}: {:?}", result.errors);
     }

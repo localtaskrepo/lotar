@@ -1,16 +1,73 @@
 title: Tests for job, queue stall and sync notifications
-status: Todo
+status: Merging
 priority: Low
 type: Chore
 reporter: claude
+assignee: '@merge'
 created: 2027-01-01T08:12:24.329184+00:00
-modified: 2027-01-01T08:12:27.475724+00:00
+modified: 2027-01-02T02:23:24.837597+00:00
 effort: 1.67pt
 relationships:
   depends_on:
   - DEV-2529
   related:
   - DEV-2529
+  - DEV-2536
+comments:
+- date: 2027-01-02T02:19:16.034801+00:00
+  author: claude
+  text: |-
+    Not live yet: the job, queue stall, sync and "many at once" notifications now have tests. Only tests changed.
+
+    - **Jobs** (real server, reading job logs): a finished job is told only to followers, silently. A failed one is told for any ticket when that choice is on, and silently to followers when it is off.
+    - **Failed sync** (real server, `lotar pull` in another process): announced once; the dry run before it is not.
+    - **Queue stall** (unit test in `notice.rs`): title, counts, opens `/agents`. It builds the event by hand, with the fields `queue_stall.rs` sends; a real stall is still not run end to end.
+    - **Four of different kinds**: one message, as loud as the loudest. Three that are on come one by one.
+    - **Do they catch breaks?** With the dry-run guard, follower check, `/agents` link and limit of three each broken on purpose, all four new tests failed.
+    - **Overlap:** [DEV-2536](https://lotar.pyxzl.net/task/DEV-2536) (merging) changes the same three files; `git merge-tree` shows no conflict with it or with `main`.
+    - No commit hash: the sandbox can't sign, so lotar commits the work when this job ends.
+  report:
+    checks:
+    - command: cargo nextest run (push notification, notice and dev300 sync tests, 28)
+      result: passed
+    - command: new tests repeated 8 times
+      result: passed
+    - command: npm run lint:frontend, lint:js, fmt:js:check, lint:backend, lint:fmt, lint:gates
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches these files
+    - command: npm run lint:workflows
+      result: not_run
+      reason: sandbox refuses uv's cache (~/.cache/uv); no workflow file changed
+    next: Review, then merge
+  job: job-20270102T021157.219Z-16
+- date: 2027-01-02T02:23:18.798198+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Scope:** all four "Done when" points are covered. `f04e36ac9` changes only test code: new tests in `notice.rs` and `dev2515_push_notifications_test.rs`, and `failing_server` in `dev300_cli_sync_followups_test.rs` made visible to them.
+    - **Tests:** 43 targeted tests pass on a fresh build. The two new server tests also passed 8 times in a row.
+    - **They catch breaks:** in a scratch copy I broke the dry-run guard, the follower check, the `/agents` link and the limit of three. All four new tests failed, each on the message it guards.
+    - **Queue stall:** the unit test uses the same fields `queue_stall.rs` sends (`ticket_id`, `queued`, `running`). A real stall is still not run end to end, as the fix comment says; the ticket doesn't ask for it.
+    - **Overlap:** the branch sits on current `main`, and a trial merge with `agent/DEV-2536` has no conflict. The merged result was not built or tested here.
+    - No findings, no tickets filed.
+  report:
+    checks:
+    - command: cargo nextest run -p lotar-lib (dev2515, dev300_cli_sync_followups, push)
+      result: passed
+    - command: cargo clippy -p lotar-lib --all-targets --all-features
+      result: passed
+    - command: npm run lint:fmt
+      result: passed
+    - command: npm run lint (the other parts)
+      result: not_run
+      reason: only Rust tests changed
+  job: job-20270102T021929.607Z-19
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac2adebc0c6b02df321c6310edc16900e6a3b4ad5fba0ab04b3e086d2487974e9
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab1ff518d058632bfe548c64c8962030b3d11a2c7bc96fec880a32ec8dcb291b2
 description: |-
   DEV-2529 has no automated test for some of the notifications it adds. Its review saw the job, and failed sync messages arrive correctly from a running server, so this guards against later breaks. The queue stall message was only read in the code.
 
@@ -18,12 +75,13 @@ description: |-
 
   Tests in `crates/lotar-lib/tests/dev2515_push_notifications_test.rs` or `crates/lotar-lib/src/services/push/notice.rs` cover:
 
-  - [ ] A failed job on a followed and on an unfollowed ticket; a finished job on a followed ticket, and none on an unfollowed one
-  - [ ] A queue stall: title, counts, opens `/agents`
-  - [ ] A failed sync of another process, and none for a dry run
-  - [ ] More than three notifications of different kinds come as one
+  - [x] A failed job on a followed and on an unfollowed ticket; a finished job on a followed ticket, and none on an unfollowed one
+  - [x] A queue stall: title, counts, opens `/agents`
+  - [x] A failed sync of another process, and none for a dry run
+  - [x] More than three notifications of different kinds come as one
 tags:
 - testing
+- spare
 history:
 - at: 2027-01-01T08:12:26.915882+00:00
   actor: claude
@@ -35,3 +93,68 @@ history:
   changes:
   - field: effort
     new: 1.67pt
+- at: 2027-01-02T01:37:56.774676+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: testing
+    new: testing, spare
+- at: 2027-01-02T01:37:57.150164+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2027-01-02T01:58:48.383304+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2536"]}'
+- at: 2027-01-02T02:13:05.298342+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2027-01-02T02:13:09.108890+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac2adebc0c6b02df321c6310edc16900e6a3b4ad5fba0ab04b3e086d2487974e9
+- at: 2027-01-02T02:19:15.798831+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +4 -4 lines
+- at: 2027-01-02T02:19:28.325077+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2027-01-02T02:19:35.805905+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab1ff518d058632bfe548c64c8962030b3d11a2c7bc96fec880a32ec8dcb291b2
+- at: 2027-01-02T02:23:24.521750+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: testing, spare
+    new: testing, spare, review-passed
+- at: 2027-01-02T02:23:24.837597+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: testing, spare, review-passed
+    new: testing, spare
+fix_provider: claude

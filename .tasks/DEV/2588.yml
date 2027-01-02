@@ -1,28 +1,165 @@
 title: task reference add, remove and upload write the ticket files directly, not through the running instance
-status: Todo
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2027-01-02T01:23:05.212398+00:00
-modified: 2027-01-02T01:23:50.492457+00:00
+modified: 2027-01-02T02:17:11.990534+00:00
 effort: 2.21pt
 relationships:
+  blocks:
+  - DEV-2592
   related:
   - standards:STD-1805
+  - DEV-2216
+  - DEV-2592
+comments:
+- date: 2027-01-02T01:40:15.815709+00:00
+  author: claude
+  text: |-
+    `lotar task reference add`, `remove` and `upload` now go through the running instance, and so do the MCP reference tools. Not live yet: it needs the merge and a release.
+
+    - **Without an instance** the commands write the files as before, through the same code the REST routes use.
+    - **Uploads** use a new route, `POST /api/tasks/attachments/upload-set`: all files or none, one write of the ticket, `--replace` included. With an instance, one command can send about 383 MiB at most.
+    - `POST /api/tasks/references/add` and `remove` now also take the kind `attachment`. Another kind gets a new error text that names all three.
+    - **Tests**: `dev2588_references_through_instance_test.rs` runs the commands on a `.tasks` folder they can't write, with an instance that can. It also covers no instance, the same refusal text either way, and MCP single and bulk.
+    - **Job limits**: the job identity test now uploads too. The job's own ticket is allowed; another one is refused and no file is left in the store.
+    - **Docs**: `serve.md`, `task.md`, both API quick references and `openapi.json`.
+    - The new route has no types in `view/api/types.ts`: the web UI doesn't use it, and the unused-export check refuses them.
+    - **Overlap with main**: none in these files, and a trial merge is clean. The branch starts from `e2bce8988`, which main has since amended; only `.tasks` files differ.
+    - No change to the agent guidance needed.
+  report:
+    checks:
+    - command: npm run lint
+      result: not_run
+      reason: every step passes except zizmor (uvx can't write its cache in the sandbox); no workflow file changed
+    - command: cargo nextest run (reference, attachment, upload, job identity and REST contract tests)
+      result: passed
+      reason: 365 passed; 90 contract and docs tests passed again after the last edit
+    - command: npm run test:changed, unit specs
+      result: passed
+      reason: 2764 passed
+    - command: npm run test:changed, smoke specs
+      result: not_run
+      reason: no browser starts in the sandbox, 14 tests in 5 files failed on launch
+    - command: gate.ts pre-commit
+      result: passed
+    next: review, then the merge runs the full suites with a browser
+  job: job-20270102T012350.853Z-2
+- date: 2027-01-02T01:52:13.930430+00:00
+  author: claude
+  text: |-
+    Review: blocking. From a git worktree, `reference add file` and `add code` now check the main checkout's files, not the worktree's.
+
+    **Finding** (`crates/lotar-lib/src/services/reference_writes.rs`, `change` and `repo_root`)
+    - In a worktree without its own `.tasks`, lotar uses the main checkout's tickets but the worktree's code (DEV-2216, `docs/help/precedence.md` line 56). `code_repo_root` knows the worktree only inside the command's own process. The instance gets just the typed path and looks in the main checkout.
+    - I ran it with an instance on the main checkout and the command in such a worktree. `lotar` `0.18.0-next.149` accepts all three; this branch refuses them:
+      - `add file TEST-1 src/new.rs` (new in the worktree): `Reference target not found: …/main/src/new.rs`
+      - `add code TEST-1 src/new.rs#2`: the same error
+      - `add code TEST-1 src/a.rs#3` (file longer in the worktree): `Reference line 3 exceeds file length 1`
+    - Without an instance this branch accepts them too. The MCP tools call the same `change`, so they should fail the same way; I didn't run those.
+    - It hits agents in worktrees of repos that ignore `.tasks`, such as harnessmux and opgate, when they link a file they just wrote.
+
+    **What would fix it**
+    - Check and normalize the path in the command's worktree, and have the instance save that result instead of checking it against the main checkout. `remove file` needs the same root to normalize its path.
+    - If the request names a folder, the instance must accept only a linked worktree of that repository, so a caller can't point it at any folder.
+    - A test with a linked worktree, an ignored `.tasks` and a running instance: a new file, a line only the worktree has, and `remove`. The new tests only run in the folder that holds `.tasks`.
+
+    **Otherwise fine**
+    - Read: the whole diff, the instance client, the job limits, the upload service and the docs. Uploads, links, attachments, job limits and the `serve.md` list do what the ticket asks.
+    - No follow-up tickets filed.
+  report:
+    checks:
+    - command: cargo nextest run (reference, attachment, upload, job identity, REST contract)
+      result: passed
+      reason: 298 tests
+    - command: 'npm run lint parts: frontend, js, fmt:js:check, fmt, backend, gates'
+      result: passed
+    - command: npm run lint:workflows
+      result: not_run
+      reason: no workflow file changed
+    - command: npm run test:changed
+      result: not_run
+      reason: left to the merge's full suites
+    next: 'fix agent: read file and code references from the command''s worktree, with a test'
+  job: job-20270102T014508.341Z-26
+- date: 2027-01-02T02:12:32.264719+00:00
+  author: claude
+  text: |-
+    Fixed: from a git worktree, `reference add file`, `add code` and `remove file` use the worktree's files again, also through the instance. Not live yet: it needs the merge and a release.
+
+    - **The finding was right.** A new test, with a linked worktree and an instance on the main checkout, failed first with the review's error (`Reference target not found`).
+    - **Fix:** a command in such a worktree now sends its path (`worktree`) with the request, and the instance checks the file there. The MCP tools do the same.
+    - **Only this repository's worktrees:** the instance accepts a folder only if git lists it as a checkout of the repository that holds the tickets. Any other gets a 400, also a folder whose `.git` file just claims to be a worktree.
+    - **Tests:** a file only the worktree has (relative and absolute path), a line only its copy has, and removal, from the CLI and MCP, with and without an instance. Another test covers the refused folders.
+    - **Docs:** `serve.md`, `api-quick-reference.md`, `openapi.json` and `view/api/types.ts` have the new field.
+    - **Left as is:** if `lotar serve` itself runs in a worktree that uses the main checkout's tickets, a command in the main checkout is checked against that worktree's files. I saw this in the code and didn't run it.
+    - **Commit:** the sandbox refuses signing, so this rework sits uncommitted on top of `061983d1b` and lotar commits it when the job ends. It is not amended into that commit.
+    - **Overlap with main:** none in these files, and a trial merge is clean.
+  report:
+    checks:
+    - command: cargo nextest run (reference, attachment, upload, job identity, worktree and REST contract tests)
+      result: passed
+      reason: 333 passed
+    - command: npm run lint, each part except lint:workflows
+      result: passed
+    - command: npm run lint:workflows
+      result: not_run
+      reason: uvx can't write its cache in the sandbox; no workflow file changed
+    - command: npm run test:changed, unit specs
+      result: passed
+      reason: 2764 passed
+    - command: npm run test:changed, smoke specs
+      result: not_run
+      reason: no browser starts in the sandbox, 14 tests in 5 files failed on launch
+    - command: gate.ts pre-commit
+      result: passed
+    next: review again, then the merge runs the full suites with a browser
+  job: job-20270102T020624.574Z-10
+- date: 2027-01-02T02:17:03.283668+00:00
+  author: claude
+  text: |-
+    Review: passed. From a git worktree, file and code references use the worktree's files again, also through the running instance.
+
+    - **Read:** both commits up to `739c748d3`, the instance client, the worktree lookup, the job limits test, the MCP tools and the docs. All four "Done when" points hold.
+    - **The blocking finding is fixed.** I ran this branch's build with an instance on the main checkout and the command in a worktree without `.tasks`. `add file src/new.rs`, `add code src/new.rs#2`, `add code src/a.rs#3` and `remove file` all work and go through the instance. So do `upload` and `add link`.
+    - **Folder check:** the instance takes only a folder git lists as a checkout of the repository; a test covers the refused ones.
+    - **Main since then:** `main` only has an amended `DEV-2585`; a trial merge is clean.
+    - **Minor, filed as [DEV-2592](https://lotar.pyxzl.net/task/DEV-2592) (Low):** the case the fix comment left as is does fail. With `lotar serve` started in a worktree, `reference add file` from the main checkout looks in that worktree and refuses a file only the main checkout has. `0.18.0-next.149` accepts it. It needs the instance itself to run in a worktree, so it doesn't block; it starts once this is on main.
+  report:
+    checks:
+    - command: cargo nextest run (reference, attachment, upload, job identity, worktree, REST contract and docs tests)
+      result: passed
+      reason: 448 tests
+    - command: 'npm run lint parts: frontend, js, fmt:js:check, backend, fmt, gates'
+      result: passed
+    - command: npm run lint:workflows
+      result: not_run
+      reason: no workflow file changed
+    - command: npm run test:changed
+      result: not_run
+      reason: left to the merge's full suites
+    next: merge
+  job: job-20270102T021305.923Z-17
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A56d18816b9b59c59b85455e4adec430fe9654738095652556ac7c784d33d4212
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8cc411c194f0e059cc1f387eec2972de0dbba79976c27144062e26db26adcebe
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9041193f12531b1ae589149758c012333e4cfcc9017647883001f45894e80202
 description: |-
   Found in a sandboxed Claude job (standards STD-1805, lotar `0.18.0-next.149`). `lotar --verbose task edit` says "Writing through the running instance"; `lotar --verbose task reference add link` and `remove link` don't, and write the file themselves. In the source, `cli/handlers/task/reference.rs` and the MCP reference tools (`mcp/server/handlers/tasks.rs`) call `ReferenceService` and the attachment store directly. The REST routes exist (`/api/tasks/references/...`, `/api/tasks/attachments/upload`). `docs/help/serve.md` doesn't list these commands on either side.
 
   Why it matters: standards wants to make `.tasks` read-only for sandboxed jobs. Then a job can't attach a link, file or screenshot to its ticket.
 
   ## Done when
-  - [ ] With a running instance, `lotar task reference add` and `remove` for `link`, `file`, `code` and `attachment`, and `upload`, go through it, as do the MCP reference tools; without an instance they write the files as now.
-  - [ ] A test runs them with a `.tasks` folder the command can't write, and an instance that can.
-  - [ ] `agent.job_limits` gives the same answer as before for the job's own ticket and for another one.
-  - [ ] `docs/help/serve.md` lists them under what goes through the instance.
+  - [x] With a running instance, `lotar task reference add` and `remove` for `link`, `file`, `code` and `attachment`, and `upload`, go through it, as do the MCP reference tools; without an instance they write the files as now.
+  - [x] A test runs them with a `.tasks` folder the command can't write, and an instance that can.
+  - [x] `agent.job_limits` gives the same answer as before for the job's own ticket and for another one.
+  - [x] `docs/help/serve.md` lists them under what goes through the instance.
 tags:
 - health
 - spare
+- review-returned
 custom_fields:
   finding: instance-writes:references
 history:
@@ -42,3 +179,97 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2027-01-02T01:24:07.550478+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2027-01-02T01:24:09.065867+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A56d18816b9b59c59b85455e4adec430fe9654738095652556ac7c784d33d4212
+- at: 2027-01-02T01:40:14.537606+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +4 -4 lines
+- at: 2027-01-02T01:41:20.050538+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2027-01-02T01:45:13.638018+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8cc411c194f0e059cc1f387eec2972de0dbba79976c27144062e26db26adcebe
+- at: 2027-01-02T01:52:15.858362+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2216"]}'
+- at: 2027-01-02T01:52:18.053269+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, review-blocked
+- at: 2027-01-02T01:52:33.115286+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@fix'
+  - field: tags
+    old: health, spare, review-blocked
+    new: health, spare, review-returned
+- at: 2027-01-02T02:06:41.709257+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2027-01-02T02:13:00.880035+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2027-01-02T02:13:14.734644+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9041193f12531b1ae589149758c012333e4cfcc9017647883001f45894e80202
+- at: 2027-01-02T02:16:53.902445+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-2592"],"related":["DEV-2592"]}'
+- at: 2027-01-02T02:17:11.036666+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare, review-returned
+    new: health, spare, review-returned, review-passed
+- at: 2027-01-02T02:17:11.990534+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, spare, review-returned, review-passed
+    new: health, spare, review-returned
+fix_provider: claude

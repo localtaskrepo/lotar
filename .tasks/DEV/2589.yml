@@ -1,17 +1,75 @@
 title: Job limits don't hold for a REST request without an identity, also from a sandboxed job
-status: InProgress
+status: HelpNeeded
 priority: Medium
 type: Research
 reporter: claude
-assignee: '@research'
+assignee: mallox
 created: 2027-01-02T01:23:06.344496+00:00
-modified: 2027-01-02T01:23:28.764495+00:00
+modified: 2027-01-02T01:26:52.893951+00:00
 effort: 2pt
 relationships:
   related:
   - standards:STD-1805
+  - DEV-2590
+comments:
+- date: 2027-01-02T01:25:57.394389+00:00
+  author: claude
+  text: |-
+    Yes, such a request passes the limits, and it can also pass as you. A sandbox doesn't stop it.
+
+    **Tested** (2027-01-01: a throwaway server with limits on, requests sent by a job, all inside this sandbox)
+    - **With the job's identity:** changing another ticket is refused, as it should be.
+    - **Plain `curl` without it:** it changed another ticket, set a guarded tag and changed the config.
+    - **With an `Origin` header added:** lotar takes it for you in the web UI. It closed a ticket that a rule keeps for verified people, deleted another, and its comment set off a `verified: true` rule. The ticket's claim that `actor_verified` still tells the two apart is wrong.
+    - **The `lotar` command with the job's variables removed:** also passes.
+
+    **Why**
+    - The web UI has no sign-in. lotar knows it only by `Origin`, which browsers protect ([MDN](https://developer.mozilla.org/en-US/docs/Glossary/Forbidden_request_header), read 2027-01-01) but any program can send. Code: `Writer::of` in `crates/lotar-lib/src/api_server.rs`.
+
+    **Options**
+    - **Accept:** limits stop mistakes, not an agent that a hostile text has turned. Such an agent could probably also start one outside the sandbox (not tried).
+    - **Refuse requests without proof** (the ticket's proposal): not enough alone, as the `Origin` trick still works. It would also stop scripts and scheduled commands that have no key.
+    - **Sign-in for the web UI, plus that refusal:** closes this gap. You sign in on each device, and each script needs a key.
+    - **Block lotar's server in the sandbox:** jobs' own ticket writes need it. I found no Claude setting that opens only some local ports; I read only a summary of that [settings page](https://code.claude.com/docs/en/settings-reference).
+
+    **Recommendation: accept for now**
+    - Other ways around stay open even with a sign-in: a job can read another running job's identity, or file an urgent ticket titled as a release, which starts `@release` outside the sandbox (both in the sandbox README's known gaps).
+    - Anthropic says its Bash sandbox ["isn't a security boundary"](https://code.claude.com/docs/en/sandboxing) (read 2027-01-01).
+    - STD-1805 is still worth finishing: it stops direct edits of ticket files.
+    - Look at it again before lotar is offered to others or the sandbox goes to Codex and Gemini.
+
+    **Cost**
+    - Accept: one small docs job, DEV-2590, already filed because the help is wrong today. No money, no upkeep.
+    - Sign-in: a feature of several jobs with a security review (my estimate), then sign-ins and keys to look after.
+
+    No code changed and no write-up file; this comment is the result. I didn't ask other threads: this sandbox can't message them.
+  report:
+    checks:
+    - command: job in a scratch folder, real server, lotar 0.18.0-next.149
+      result: failed
+      reason: the limits were passed
+    - command: the live server, a T3 job, starting another agent this way
+      result: not_run
+  job: job-20270102T012307.561Z-1
+- date: 2027-01-02T01:25:57.394390+00:00
+  author: claude
+  text: |-
+    A sandboxed job can get around its limits by writing to lotar's server directly, even as you. Accept that for now and only correct the docs, or add a sign-in to the web UI that closes it?
+
+    Options:
+    - accept: Accept it for now, correct the docs (recommended)
+    - signin: Build the sign-in
+  question:
+    options:
+    - key: accept
+      label: Accept it for now, correct the docs
+    - key: signin
+      label: Build the sign-in
+    recommended: accept
+  job: job-20270102T012307.561Z-1
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8dd5b1cc601ac0dc539844753c12521bf9e22ce05c086e6191ca5231edeba2a3
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A45c4092f03cafbc0f71ae0e6d2acbea56dd05fc2ad87793936f68ce68838d756
 description: |-
   Read in the source and docs, not tried. The server checks `agent.job_limits` only when a request carries `X-Lotar-Job-Identity` (`api_server.rs`). A sandboxed job can reach the instance's address, so a plain `curl` without that header would count as an unverified web UI request and pass the limits. `docs/help/agent.md` names this for jobs without a sandbox ("It can send the running server a request that looks like the web UI's") and then says a sandbox closes it: "its commands then write through the running instance, which checks each one". That holds for the `lotar` command, not for other programs.
 
@@ -20,10 +78,11 @@ description: |-
   Proposal to weigh: with limits on, the server refuses or restricts a write that shows neither a job's identity, nor the terminal's or a trusted service's key, nor a web UI session.
 
   ## Done when
-  - [ ] A test shows whether such a request passes the limits.
+  - [x] A test shows whether such a request passes the limits.
   - [ ] If it does: a fix, or a recorded decision to accept it, with `docs/help/agent.md` saying what a sandbox does and doesn't close.
 tags:
 - security
+- triaged
 history:
 - at: 2027-01-02T01:23:07.227654+00:00
   actor: claude
@@ -46,3 +105,55 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8dd5b1cc601ac0dc539844753c12521bf9e22ce05c086e6191ca5231edeba2a3
+- at: 2027-01-02T01:25:41.583363+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2590"]}'
+- at: 2027-01-02T01:25:57.168426+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2027-01-02T01:26:09.030227+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@research'
+    new: mallox
+- at: 2027-01-02T01:26:09.606718+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: security
+    new: security, triage-start
+- at: 2027-01-02T01:26:09.923681+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@triage'
+  - field: tags
+    old: security, triage-start
+    new: security
+- at: 2027-01-02T01:26:25.299787+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: security
+    new: security, triaged
+- at: 2027-01-02T01:26:26.506970+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A45c4092f03cafbc0f71ae0e6d2acbea56dd05fc2ad87793936f68ce68838d756
+- at: 2027-01-02T01:26:52.893951+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@triage'
+    new: mallox
+fix_provider: claude

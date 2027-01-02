@@ -498,6 +498,36 @@ fn copy_from_without_statuses_keeps_the_template_statuses_and_roles() {
     assert_eq!(copied["issue"], plain["issue"]);
 }
 
+/// DEV-2551: `review.states` is a status role outside `issue`: a template sets it and a copy keeps it.
+#[test]
+fn review_states_follow_the_statuses() {
+    let review_states = |tmp: &TempDir, prefix: &str| yaml(&tmp.path().join(format!(".tasks/{prefix}/config.yml")))["review"]["states"].clone();
+    let list = |names: &[&str]| serde_yaml_ng::Value::from(names.to_vec());
+
+    let tmp = workspace_with_source("issue:\n  states: [Open, Abnahme, Shipped]\nreview:\n  states: [Abnahme]\n");
+    silent_in(tmp.path()).stdout_ok(&copy_from_old(&["--workflow=agent-reviewed"]));
+    assert_eq!(review_states(&tmp, "NEW"), list(&["Abnahme"]));
+    silent_in(tmp.path()).stdout_ok(&["init", "--yes", "--project=Plain", "--prefix=PLAIN", "--workflow=agent-reviewed"]);
+    assert_eq!(review_states(&tmp, "PLAIN"), list(&["Review"]));
+    silent_in(tmp.path()).stdout_ok(&["init", "--yes", "--project=Given", "--prefix=GIVE", "--workflow=agent-reviewed", "--states=Open,Shipped"]);
+    assert!(review_states(&tmp, "GIVE").is_null());
+
+    // The template's list doesn't stay next to copied statuses.
+    let tmp = workspace_with_source("issue:\n  states: [Open, Shipped]\n");
+    silent_in(tmp.path()).stdout_ok(&copy_from_old(&["--workflow=agent-reviewed"]));
+    assert!(review_states(&tmp, "NEW").is_null());
+
+    // A status the new project lacks stops the command before it writes.
+    let tmp = workspace_with_source("review:\n  states: [Abnahme]\n");
+    let (ok, text) = silent_in(tmp.path()).text(&copy_from_old(&[]));
+    assert!(!ok && text.contains("review.states: Abnahme"), "{text}");
+    assert!(!tmp.path().join(".tasks/NEW").exists());
+
+    let tmp = TempDir::new().unwrap();
+    silent_in(tmp.path()).stdout_ok(&["init", "--yes", "--global", "--workflow=agent-reviewed"]);
+    assert_eq!(yaml(&tmp.path().join(".tasks/config.yml"))["review"]["states"], list(&["Review"]));
+}
+
 /// DEV-1875: bug types travel with the types they name.
 #[test]
 fn bug_types_follow_the_types() {

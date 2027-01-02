@@ -43,6 +43,8 @@ config:
       - Critical
     tags:
       - "*"
+  review:
+    states: [Review]            # Only the reporter and review.reviewers move a ticket out of it
 
   # One agent profile per phase. LoTaR adds its own instructions to every job
   # (how to use the lotar CLI, the worktree branch, and how the job ends);

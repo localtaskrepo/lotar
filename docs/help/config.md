@@ -54,7 +54,7 @@ Behavior:
   - `agents:pipeline` / `agents:reviewed` / `agents:team` — merges the agent template's statuses, types, priorities, agent profiles and worktree settings into the project config. `--states`/`--types`/`--priorities`/`--tags` still win.
   - `sync:jira` / `sync:github` — appends a commented `remotes:` block to the project config.
 - Overrides: `--default-assignee`, `--default-reporter`, `--default-priority`, `--default-status`, `--states`, `--types`, `--priorities`, `--tags`. The last four take comma-separated text or a YAML/JSON list (`--states 'Todo,Done'` or `--states '[Todo, Done]'`) and can be repeated. A value that starts with `[` or `{` but isn't a readable list is refused and nothing is written.
-- `--copy-from` merges non-identity fields from an existing project (pass its prefix). Its statuses are copied together with their roles (`issue.done_states`, `waiting_states`, `blocked_states`, `work_states`, `review_states`, `merging_states`, `wont_do_states`), its types with `issue.bug_types`, its tags and custom fields with their properties (colour, type); see [Templates](templates.md#initializing-from-a-template).
+- `--copy-from` merges non-identity fields from an existing project (pass its prefix). Its statuses are copied together with their roles (`issue.done_states`, `waiting_states`, `blocked_states`, `work_states`, `review_states`, `merging_states`, `wont_do_states`, and `review.states`), its types with `issue.bug_types`, its tags and custom fields with their properties (colour, type); see [Templates](templates.md#initializing-from-a-template).
 - For a project, init warns when the default status or priority isn't in the list the project will have, as `lotar config validate --project` does: its own list, or the one it inherits from the global config or the built-in defaults. The project is still written.
 - `--global` writes `.tasks/config.yml` only. Combine with overrides to set workspace-wide defaults. It shows the warnings `lotar config validate --global` would show for that config, such as a default status that isn't in the list, and writes nothing when the check finds errors, also with `--force`.
 - `--dry-run` makes the checks of the real command and creates no file or folder. Where the real command would refuse (an existing config without `--force`, an unknown `--copy-from` source, an invalid config), it fails with the same message and exit code; otherwise it shows the same warnings and prints the plan:
@@ -472,6 +472,27 @@ lotar config set issue.wont_do_states 'WontDo' --global
 lotar config set issue.wont_do_states '[]' --project=ENG
 ```
 
+## Review States
+
+`review.states` names the statuses in which a ticket waits for a person's review. While a ticket is in one, only its reporter and the people in `review.reviewers` change its status or assignee ([review resolution](./status.md#review-resolution)). It is not `issue.review_states`, which names the statuses an *agent* reviews in.
+
+```yaml
+issue:
+  states: [Todo, InProgress, Abnahme, Done]
+review:
+  states: [Abnahme]
+```
+
+Values must belong to the resolved project's `issue.states`; case is ignored. A project list replaces the global one, and `[]` lets anyone change these tickets. When no layer sets it, the built-in statuses `NeedsReview` and `Review` are guarded, so a project that uses them needs no setting. A project with another name for its review status has to set the key.
+
+```bash
+lotar config set review.states 'Abnahme' --global
+lotar config set review.states '[]' --project=ENG
+lotar config set review.states '' --project=ENG
+```
+
+The last command clears the project override, so the project inherits the global list again.
+
 ## Bug Types
 
 `issue.bug_types` names the types that count as bugs in the bug figures of [Insights](./serve.md): reported, fixed and open bugs, time to fix and bug share. LoTaR never guesses them from other type names. `has:bug` ([list](./list.md)) finds these tickets, each project by its own list; the open bug figures link to it.
@@ -518,6 +539,7 @@ The last command clears the project override, so the project inherits the global
 - `default.status` - Default task status, matched against `issue.states` the same way
 - `members` - Allowed members when `default.strict_members` is true
 - `review.reviewers` - Opt-in project-only list of named identities allowed to resolve review status/assignee changes alongside the reporter. Absent or empty means reporter-only. No workspace-global, home, environment, or inline-global override inheritance; use `--project` with config mutations. Entries are literal names/emails, not `@me`, agent directives, or `*`.
+- `review.states` - Statuses in which only the reporter and `review.reviewers` change status or assignee; a subset of the effective `issue.states`, `[]` for none. Omit or clear the override to inherit. See [Review States](#review-states).
 - `default.strict_members` - Enforce member list for reporter/assignee fields
 - `custom_fields` - Custom field definitions, optionally with a type ([Version fields](#version-fields))
 - `custom.field_properties` - Field types for inherited fields
@@ -569,6 +591,7 @@ Automation (defaults inherited from global):
 - `issue.blocked_states` - Optional default statuses that wait for something other than a person. Unset, none.
 - `issue.work_states`, `issue.review_states`, `issue.merging_states` - Optional default [status roles](#status-roles). Unset, the role's behaviour is off.
 - `issue.wont_do_states` - Optional default [won't-do states](#wont-do-states). Unset, no status means won't do.
+- `review.states` - Optional default [review states](#review-states). Unset, `NeedsReview` and `Review`.
 - `issue.types` - Default task types for all projects
 - `issue.bug_types` - Optional default [bug types](#bug-types). Unset, the type `Bug`.
 - `issue.priorities` - Default priorities for all projects

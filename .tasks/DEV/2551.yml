@@ -1,11 +1,11 @@
 title: The reporter-only guard on reviews goes by the status names NeedsReview and Review, so a renamed review status has no guard
-status: HelpNeeded
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: mallox
+assignee: '@merge'
 created: 2027-01-01T11:54:16.481398+00:00
-modified: 2027-01-01T12:11:15.493944+00:00
+modified: 2027-01-02T02:10:56.376822+00:00
 effort: 2.19pt
 relationships:
   related:
@@ -13,6 +13,7 @@ relationships:
   - DEV-1480
   - DEV-1747
   - DEV-2548
+  - DEV-2571
 comments:
 - date: 2027-01-01T12:09:20.174606+00:00
   author: claude
@@ -42,9 +43,77 @@ comments:
       label: No, guard only NeedsReview by default; the release notes say to set the key
     recommended: keep
   job: job-20270101T120718.432Z-21
+- date: 2027-01-02T01:34:06.081639+00:00
+  author: mallox
+  text: 'Answer: keep (Yes, guard NeedsReview and Review by default)'
+  answer:
+    to: 2027-01-01T12:09:23.808181+00:00
+    choice:
+    - keep
+- date: 2027-01-02T01:59:25.400452+00:00
+  author: claude
+  text: |-
+    Built, not live yet: the new key `review.states` names the statuses that only the reporter and `review.reviewers` can move a ticket out of.
+
+    - **Your answer:** without the key, `NeedsReview` and `Review` stay guarded, so existing projects behave as before.
+    - **Renamed status:** `review.states: [Abnahme]` guards `Abnahme` over CLI, REST and MCP. The list replaces the built-in one, and `[]` guards nothing.
+    - **Rules:** a project list wins over the global one, letter case is ignored, and a status that isn't in `issue.states` is refused. `LOTAR_REVIEW_STATES` sets it too.
+    - **Init:** `agent-reviewed` now writes `review.states: [Review]`; `--copy-from` copies the key with the statuses.
+    - **Also changed:** `lotar config show` lists the key; help pages, `openapi.json` and `types.ts` describe it. The web UI's settings page has no field for it, as for the other agent status roles.
+    - **Tests:** new file `dev2551_review_states_test.rs`; its renamed-status test failed before the fix.
+
+    **Overlap with main (DEV-2571):** conflicts in `config/resolution.rs` and both `config_canonical_golden.txt` files.
+    - Keep both new fields, then regenerate the fixtures with `LOTAR_UPDATE_GOLDEN=1`.
+    - `merge_golden_tests.rs` merges without a conflict but ends up wrong: both sides raised the field count from 51 to 52, and together it is 53.
+
+    **Not verified here:** some tests fail in the sandbox. `profile_options_set_the_agents_own_config_options`, `a_new_thread_takes_the_profiles_thread_name_…` and `watcher_reports_config_edits_…` fail the same without this change. Two git timeout tests need `ps`, which is refused. Other agent-job tests (`dev503`, `dev584`, one verdict test) failed in an early run with an outdated binary and were not all repeated. The merge's full suite covers them.
+  report:
+    checks:
+    - command: npm run lint
+      result: not_run
+      reason: every part passed except zizmor, whose cache (~/.cache/uv) the sandbox blocks; no workflow file changed
+    - command: 'cargo nextest run (config, init, review guard, golden: 387 tests)'
+      result: passed
+    - command: vitest smoke api.review-policy
+      result: passed
+    - command: npm run test:changed
+      result: not_run
+      reason: 183 UI unit spec files passed; perf.budgets needs a browser, which the sandbox blocks
+    next: 'Review, then merge: resolve the overlap with main named above'
+  job: job-20270102T013504.147Z-4
+- date: 2027-01-02T02:08:31.324080+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    Reviewed `f29a33015` on `agent/DEV-2551` against `main` (`d6f94792d`) and every item in "Done when".
+
+    - **Implementation:** `ResolvedConfig::awaits_review` reads `review.states` (falling back to `REVIEW_STATES = ["NeedsReview", "Review"]` when unset, per owner answer 2027-01-02), uses `TaskStatus::eq_ignore_case` (Unicode `eq_letters`, consistent with `DEV-2580`), and removes `matches_review_state` from `crates/lotar-tasks/src/services/task_service.rs`.
+    - **Config, env, validation & init:** `review.states` is wired consistently across `fields.rs`, `candidate.rs`, `env_overrides.rs` (`LOTAR_REVIEW_STATES`), `normalization.rs`, `resolution.rs`, `validator.rs`, `render.rs`, `init/builder.rs`, and `agent-reviewed.yml`, with golden fixtures updated.
+    - **Contracts & docs:** `docs/openapi.json`, `view/api/types.ts`, `docs/help/config.md`, `config-reference.md`, `environment.md`, `status.md`, `task.md`, and `templates.md` match the behavior and defaults.
+    - **Checks rerun:** `node ~/Development/standards/scripts/worktree.ts create`, `npm run lint` (all stages including `zizmor`), `cargo build --bins` + targeted `cargo nextest run` suites, and `smoke/tests/api.review-policy.smoke.spec.ts` (9/9) all passed; working tree clean.
+    - **Merge note:** As the fix agent noted, `main` (`DEV-2571`) also added a config field, so merging will need to keep both fields in `config/resolution.rs`, regenerate the two `config_canonical_golden.txt` fixtures, and bump `merge_golden_tests.rs` field count to 53.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run (fields, golden, dev2551, task_noop_update, cli_init_behavior, config_validation, config_explain, dev2462)
+      result: passed
+    - command: vitest smoke api.review-policy
+      result: passed
+  job: job-20270102T020255.496Z-4
+- date: 2027-01-02T02:10:50.925547+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-2551` onto `main` conflicts in `crates/lotar-agent/tests/fixtures/config_canonical_golden.txt`, `crates/lotar-core/src/config/resolution.rs`, `crates/lotar-core/tests/fixtures/config_canonical_golden.txt`; lotar aborted the rebase, `agent/DEV-2551` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A451b1328941664e731e8226b87998453c28660403bce807680c156dff841812f
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A02343785d64ca630ce1ffbe72d176f072e9b658e7fd965ff19b7b53cfabac7d7
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae0e521d1c2244d9c39a56f21dba6af339415747a8a4568e7c46155e02de6931a
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac6adc0e5cd4c700b6ba607f102d6f467bd3c3b52ad79ddbcae41b60e6b8b9d2b
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A85be87cd9f663c823a7cbe85dbc298e9937afae7c3a5a2280b106ccf00771af5
 description: |-
   While a ticket waits for review, only its reporter or a name in `review.reviewers` may change its status or assignee. lotar decides "waits for review" from two fixed names: `matches_review_state` in `crates/lotar-tasks/src/services/task_service.rs` (line 3452), used by `enforce_review_owner_transition`.
 
@@ -59,27 +128,25 @@ description: |-
 
   `docs/help/status.md` ("Review resolution") says "a review state such as `NeedsReview`" and doesn't say which names count.
 
-  ## Proposal (not decided)
+  ## Design
 
-  - A key of its own, for example `review.states`. Don't reuse `issue.review_states`: it names the statuses an *agent* reviews in. This repo sets it to `Reviewing`, so the guard would stop agents from moving those tickets.
-  - Resolved like `issue.review_states`: project over global, checked against `issue.states`, `[]` turns the guard off.
-  - Unset: the built-in default is `NeedsReview`, next to the built-in default statuses, where the project has that status.
-  - Effect on existing projects: one with a status `Review` and no key loses the guard. That loosens a permission, so ask the owner (one question, with options) before building it.
+  Key `review.states` (owner 2027-01-02: "keep (Yes, guard NeedsReview and Review by default)"). It is a key of its own, because `issue.review_states` names the statuses an *agent* reviews in.
 
   ## Done when
 
-  - [ ] The owner has answered what happens to a project with a status `Review` and no key set.
-  - [ ] The guard reads its statuses from config only; `matches_review_state` and its two names are gone.
-  - [ ] A project that sets the key to `Abnahme` refuses a status or assignee change by anyone but the reporter and `review.reviewers`, over CLI, REST and MCP; `[]` refuses nothing.
-  - [ ] A project value wins over the global one; a status that isn't in `issue.states` is refused, as for `issue.review_states`.
-  - [ ] A project with the default statuses and no key behaves as today (`smoke/tests/api.review-policy.smoke.spec.ts` and `task_noop_update_test.rs` pass unchanged).
-  - [ ] `lotar init` templates and `--copy-from` keep the key, as they do the other status roles (DEV-1747).
-  - [ ] A test that fails before the fix covers the renamed status.
-  - [ ] `docs/openapi.json`, `view/api/types.ts`, `config.md`, `config-reference.md`, `environment.md` and `status.md` name the key and its default.
+  - [x] The owner has answered what happens to a project with a status `Review` and no key set: it stays guarded.
+  - [x] The guard reads its statuses from `review.states`; `matches_review_state` is gone. Unset, `NeedsReview` and `Review` are guarded. Letter case is ignored.
+  - [x] With `review.states: [Abnahme]`, a status or assignee change by anyone but the reporter and `review.reviewers` is refused over CLI, REST and MCP, and writes nothing. The reporter and a reviewer may make it. `Review` is then not guarded.
+  - [x] `[]` refuses nothing. A cleared project value inherits the global one.
+  - [x] A project value wins over the global one; a status that isn't in `issue.states` is refused, as for `issue.review_states`.
+  - [x] `LOTAR_REVIEW_STATES` sets the key as the variables of the other role lists do.
+  - [x] `smoke/tests/api.review-policy.smoke.spec.ts` and `task_noop_update_test.rs` pass unchanged.
+  - [x] `lotar init` templates and `--copy-from` keep the key, as they do the other status roles (DEV-1747).
+  - [x] A test that fails before the fix covers the renamed status.
+  - [x] `docs/openapi.json`, `view/api/types.ts`, `config.md`, `config-reference.md`, `environment.md` and `status.md` name the key and its default.
 tags:
 - critical-change
 - spare
-- triaged
 history:
 - at: 2027-01-01T11:54:17.607976+00:00
   actor: claude
@@ -159,4 +226,85 @@ history:
   - field: assignee
     old: '@triage'
     new: mallox
+- at: 2027-01-02T01:34:07.101800+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2027-01-02T01:35:08.613052+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2027-01-02T01:35:09.989803+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: critical-change, spare, triaged
+    new: critical-change, spare
+- at: 2027-01-02T01:35:13.261929+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae0e521d1c2244d9c39a56f21dba6af339415747a8a4568e7c46155e02de6931a
+- at: 2027-01-02T01:38:59.581805+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +8 -9 lines
+- at: 2027-01-02T01:59:15.128860+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +9 -9 lines
+- at: 2027-01-02T01:59:26.896903+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2571"]}'
+- at: 2027-01-02T02:00:54.040383+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2027-01-02T02:00:55.095444+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@review-critical'
+- at: 2027-01-02T02:03:21.223473+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac6adc0e5cd4c700b6ba607f102d6f467bd3c3b52ad79ddbcae41b60e6b8b9d2b
+- at: 2027-01-02T02:08:36.737540+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: critical-change, spare
+    new: critical-change, spare, review-passed
+- at: 2027-01-02T02:09:02.684752+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-critical'
+    new: '@merge'
+  - field: tags
+    old: critical-change, spare, review-passed
+    new: critical-change, spare
+- at: 2027-01-02T02:10:56.376822+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A85be87cd9f663c823a7cbe85dbc298e9937afae7c3a5a2280b106ccf00771af5
 fix_provider: claude

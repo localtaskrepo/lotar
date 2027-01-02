@@ -2326,7 +2326,7 @@ impl TaskService {
         patch_assignee: Option<&str>,
         config: &ResolvedConfig,
     ) -> LoTaRResult<()> {
-        if !matches_review_state(&existing.status) {
+        if !config.awaits_review(&existing.status) {
             return Ok(());
         }
 
@@ -3446,11 +3446,6 @@ fn entry_matches_task(current: &dyn Fn(&str) -> String, entry_id: &str, task_id:
         (Ok(entry), Ok(task)) => entry == task || current(entry_id) == current(task_id),
         _ => entry_id.trim() == task_id.trim(),
     }
-}
-
-fn matches_review_state(status: &TaskStatus) -> bool {
-    let value = status.as_str();
-    value.eq_ignore_ascii_case("NeedsReview") || value.eq_ignore_ascii_case("Review")
 }
 
 #[cfg(test)]

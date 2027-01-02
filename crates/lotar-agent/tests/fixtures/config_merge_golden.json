@@ -225,6 +225,9 @@
     "repos": {
       "repo1": "~/repo1"
     },
+    "review_states": [
+      "Review1"
+    ],
     "scan_enable_mentions": false,
     "scan_enable_ticket_words": false,
     "scan_signal_words": [
@@ -481,6 +484,9 @@
     "repos": {
       "repo1": "~/repo1"
     },
+    "review_states": [
+      "Review1"
+    ],
     "scan_enable_mentions": true,
     "scan_enable_ticket_words": true,
     "scan_signal_words": [
@@ -758,6 +764,9 @@
         "provider": "jira"
       }
     },
+    "review_states": [
+      "Review1"
+    ],
     "scan_enable_mentions": false,
     "scan_enable_ticket_words": false,
     "scan_signal_words": [
@@ -1048,6 +1057,9 @@
     "repos": {
       "repo1": "~/repo1"
     },
+    "review_states": [
+      "Review2"
+    ],
     "scan_enable_mentions": false,
     "scan_enable_ticket_words": false,
     "scan_signal_words": [
@@ -1334,6 +1346,9 @@
       }
     },
     "review_reviewers": [],
+    "review_states": [
+      "Review1"
+    ],
     "scan_enable_mentions": false,
     "scan_enable_ticket_words": false,
     "scan_signal_words": [
@@ -1579,6 +1594,9 @@
       }
     },
     "review_reviewers": [],
+    "review_states": [
+      "Review1"
+    ],
     "scan_enable_mentions": true,
     "scan_enable_ticket_words": true,
     "scan_signal_words": [
@@ -1848,6 +1866,9 @@
       }
     },
     "review_reviewers": [],
+    "review_states": [
+      "Review1"
+    ],
     "scan_enable_mentions": false,
     "scan_enable_ticket_words": false,
     "scan_signal_words": [
@@ -2140,6 +2161,9 @@
       }
     },
     "review_reviewers": [],
+    "review_states": [
+      "Review2"
+    ],
     "scan_enable_mentions": false,
     "scan_enable_ticket_words": false,
     "scan_signal_words": [
@@ -2429,6 +2453,9 @@
     "review_reviewers": [
       "reviewer3"
     ],
+    "review_states": [
+      "Review3"
+    ],
     "scan_enable_mentions": false,
     "scan_enable_ticket_words": false,
     "scan_signal_words": [
@@ -2703,6 +2730,9 @@
       }
     },
     "review_reviewers": [],
+    "review_states": [
+      "Review1"
+    ],
     "scan_enable_mentions": false,
     "scan_enable_ticket_words": false,
     "scan_signal_words": [
@@ -2930,6 +2960,9 @@
     },
     "review_reviewers": [
       "reviewer3"
+    ],
+    "review_states": [
+      "Review3"
     ],
     "scan_enable_mentions": false,
     "scan_enable_ticket_words": false,
@@ -3208,6 +3241,9 @@
     },
     "review_reviewers": [
       "reviewer3"
+    ],
+    "review_states": [
+      "Review3"
     ],
     "scan_enable_mentions": false,
     "scan_enable_ticket_words": false,

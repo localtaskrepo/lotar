@@ -1,0 +1,37 @@
+title: With lotar serve started in a linked worktree, reference add file from the main checkout looks in the worktree
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2027-01-02T02:16:51.938166+00:00
+modified: 2027-01-02T02:16:58.024034+00:00
+effort: 2.21pt
+relationships:
+  depends_on:
+  - DEV-2588
+  related:
+  - DEV-2588
+  - DEV-2216
+description: |-
+  Found in the review of DEV-2588, run with its build. In a repo that ignores `.tasks`, start `lotar serve` in a linked worktree: it serves the main checkout's tickets (DEV-2216). In the main checkout, `lotar task reference add file TEST-1 src/main_only.rs` (a file only that checkout has) then fails: `Reference target not found: .../wt/src/main_only.rs`. `lotar` `0.18.0-next.149`, which writes the files itself, accepts it.
+
+  Cause: `change` in `crates/lotar-lib/src/services/reference_writes.rs` sends `worktree` only when the command runs in a worktree. Without it, `repo_root` in the instance falls back to the instance's own worktree instead of the checkout that holds the tasks folder, though `docs/openapi.json` says "Without it, the checkout of the tasks folder".
+
+  Rare: it needs the instance itself to run in a worktree.
+
+  ## Done when
+  - [ ] With an instance started in a linked worktree, `task reference add file`, `add code` and `remove file` from the main checkout use the main checkout's files.
+  - [ ] A test covers it, and failed before the fix.
+tags:
+- health
+history:
+- at: 2027-01-02T02:16:55.049181+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2216"]}'
+- at: 2027-01-02T02:16:58.024034+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.21pt

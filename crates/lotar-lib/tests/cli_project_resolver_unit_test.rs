@@ -25,6 +25,7 @@ fn make_resolver_in(tasks_dir: std::path::PathBuf) -> ProjectResolver {
         issue_review_states: None,
         issue_wont_do_states: None,
         issue_bug_types: None,
+        review_states: None,
         issue_types: ConfigurableField { values: vec![TaskType::from("Feature"), TaskType::from("Bug")] },
         issue_priorities: ConfigurableField { values: vec![Priority::from("Low"), Priority::from("High")] },
         tags: StringConfigField::new_wildcard(),

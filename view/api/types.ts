@@ -1711,6 +1711,8 @@ export interface ResolvedConfigDTO {
     issue_wont_do_states?: string[] | null
     /** Types that count as bugs in Insights (DEV-1875); null/absent when unset: the type Bug. */
     issue_bug_types?: string[] | null
+    /** Statuses only the reporter and reviewers move a ticket out of (DEV-2551); null/absent when unset: NeedsReview and Review. */
+    review_states?: string[] | null
     /** Server-resolved terminal statuses; always present. */
     effective_done_states: string[]
     /** Whether the effective list came from an explicit setting or inference. */
@@ -1819,6 +1821,8 @@ export interface GlobalConfigRaw {
     issue_wont_do_states?: string[] | null
     /** Types that count as bugs in Insights (DEV-1875); null/absent = the type Bug. */
     issue_bug_types?: string[] | null
+    /** Statuses only the reporter and reviewers move a ticket out of (DEV-2551); null/absent = NeedsReview and Review. */
+    review_states?: string[] | null
     tags: string[]
     default_assignee?: string | null
     default_reporter?: string | null
@@ -1890,6 +1894,8 @@ export interface ProjectConfigRaw {
     issue_wont_do_states?: string[] | null
     /** Types that count as bugs in Insights (DEV-1875); null/absent = inherit the global setting. */
     issue_bug_types?: string[] | null
+    /** Statuses only the reporter and reviewers move a ticket out of (DEV-2551); null/absent = inherit the global setting. */
+    review_states?: string[] | null
     tags?: string[]
     default_assignee?: string | null
     default_reporter?: string | null

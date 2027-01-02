@@ -1,0 +1,306 @@
+title: Help says a sandbox and actor_verified stop a job from passing as a person; a plain REST request still does
+status: Merging
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2027-01-02T01:25:41.166251+00:00
+modified: 2027-01-02T02:11:47.534911+00:00
+effort: 2.21pt
+relationships:
+  related:
+  - DEV-2589
+comments:
+- date: 2027-01-02T01:33:02.043968+00:00
+  author: claude
+  text: |-
+    Both help pages now say what a sandbox and `actor_verified` stop and what they don't. Not live yet.
+
+    - **`docs/help/agent.md`**, "What it protects from, and what not": a sandbox that reaches `lotar serve` stops direct edits of `.tasks/` and reading lotar's keys. It doesn't stop a dropped identity or a request the job sends itself. With a matching `Origin` header and no `X-Lotar-Actor`, such a request counts as a person in the web UI.
+    - **`docs/help/automation.md`**, "How far to trust the name": the web UI is recognised by the browser's `Origin` header, which a program can send too. The note on `comment: { verified: true }` no longer says that a sandbox closes this.
+    - **Basis:** I read `Writer::of` and `from_own_page`, and took the behaviour from the test in DEV-2589. I didn't repeat that test.
+    - **DEV-2589** still waits for your answer, so the pages describe today's behaviour. If you pick the sign-in, its job has to update both pages.
+    - **Overlap with `main`:** none. No commit hash: lotar commits when this job ends.
+  report:
+    checks:
+    - command: npm run test:changed
+      result: passed
+    - command: 'nextest: help, docs and job identity tests (57)'
+      result: passed
+    - command: npm run lint up to lint:fmt, actionlint, lint:gates
+      result: passed
+    - command: zizmor (rest of lint:workflows)
+      result: not_run
+      reason: the sandbox refuses uv its folders; no workflow file changed
+    next: Review, then merge
+  job: job-20270102T012620.558Z-3
+- date: 2027-01-02T01:50:56.069667+00:00
+  author: claude
+  text: |-
+    Review: blocking
+
+    One claim in the new text is false: a `lotar` command that dropped its identity can still count as a person.
+
+    - **Where:** `docs/help/agent.md:703`: "What its `lotar` commands change counts as unverified."
+    - **Why wrong:** `at_terminal()` (`crates/lotar-agent/src/services/job_identity.rs:323`) only checks that `LOTAR_DEFAULT_REPORTER` and the agent-session variables are unset and that stdin and stderr are a terminal. An agent without a sandbox can clear the variables and start `lotar` under a pseudo-terminal.
+    - **Tried:** scratch workspace, rule `refuse` with `not: { actor: mallox, actor_verified: true }`, no job variables. `lotar status WS-1 Done` from a pipe was refused; the same command under Python `pty.fork()` went through.
+    - **Same gap:** `docs/help/automation.md:844` says `actor_verified` tells a person from an agent except one "that poses as the web UI". It can pose as a terminal too.
+    - **Fix:** in `agent.md`, say that without a sandbox such a command under a pseudo-terminal counts as a person at a terminal (passes `actor_verified: true`), and is otherwise unverified. In `automation.md`, name the terminal next to the web UI. In a sandbox that can't read the queue folder it can't get the person key, so by the code it is closed there (not tried).
+    - **Rest holds:** the `Origin` and `X-Lotar-Actor` text matches `Writer::of` and `from_own_page`. The two pages otherwise agree. No other findings, no tickets filed.
+  report:
+    checks:
+    - command: cargo nextest run --cargo-profile dev -E 'test(/help|docs|dev2516/)'
+      result: passed
+    - command: pty probe in a scratch workspace with /opt/homebrew/bin/lotar
+      result: passed
+      reason: confirms the finding
+  job: job-20270102T014501.282Z-25
+- date: 2027-01-02T02:02:52.315560+00:00
+  author: claude
+  text: |-
+    The review was right: an agent can also pose as a person at a terminal. Both pages now say so. Not live yet.
+
+    - **`docs/help/agent.md`**: a job that drops its identity is unverified, unless it also clears the variables that mark an agent's shell and runs `lotar` in a pseudo-terminal. LoTaR then takes it for a person at a terminal, as `at_terminal()` in `job_identity.rs` shows.
+    - **With a sandbox**: that terminal trick is closed, as the command can't read the key that proves your terminal. By the code (`person_key()`, `Writer::of`), not tried. Dropping the limits and sending its own requests stay open.
+    - **`docs/help/automation.md`**: names the terminal next to the web UI as something a program can pose as.
+    - **Also**: what such a change gets past (`actor_verified: true`, `comment: { verified: true }`) now stands once, for both cases.
+    - **Commit**: builds on `c86276b0f`. This sandbox can't sign, so the rework is uncommitted and lotar commits it when the job ends. 18 changed lines in all, so `small-diff` stays. No overlap with `main`.
+  report:
+    checks:
+    - command: npm run test:changed
+      result: passed
+    - command: 'nextest: help, docs and job identity tests (57)'
+      result: passed
+    - command: npm run lint, its parts run one by one, without zizmor
+      result: passed
+    - command: zizmor (rest of lint:workflows)
+      result: not_run
+      reason: the sandbox refuses uv its folders; no workflow file changed
+    - command: a pseudo-terminal command from inside a sandbox
+      result: not_run
+      reason: read in the code only
+    next: Review again, then merge
+  job: job-20270102T015859.816Z-1
+- date: 2027-01-02T02:06:03.894373+00:00
+  author: claude
+  text: |-
+    Review: blocking
+
+    One claim is still false: the sandbox the help describes doesn't stop a job from reading another running job's identity (read `ba3618249`).
+
+    - **Where:** `docs/help/agent.md:708`: a sandbox that can't write `.tasks/` or read the agent queue's folder "closes the first two". The second is reading another job's identity file, or your terminal's key.
+    - **Why wrong:** only the key is in the queue folder. A worktree job's identity file is `.git/worktrees/<name>/lotar-job-identity.json` (`worktree_file()`, `crates/lotar-agent/src/services/job_identity.rs:122`), and the described sandbox can read it.
+    - **What that allows:** send that token as `X-Lotar-Job-Identity` to `lotar serve`. `verify()` needs only the token, so the write counts as that job, verified, on its ticket. By the code, not run.
+    - **Fix:** say the sandbox closes direct edits and reading your terminal's key, and another job's identity only if it also can't read the other worktrees' `lotar-job-identity.json` (own one stays readable). Keep the sentence on jobs without a worktree, whose identity is in the queue folder. `automation.md` links here and needs no change for this.
+    - **Rest holds:** the `Origin`, `X-Lotar-Actor` and pseudo-terminal claims match `Writer::of`, `from_own_page`, `at_terminal()` and `person_key()`. The two pages agree.
+    - **Checks:** `npm run test:changed` passed (4 tests), `prettier --check` on both pages passed, link targets exist, merges cleanly with `main`. Full lint not rerun (docs only). No tickets filed.
+  job: job-20270102T020502.999Z-9
+- date: 2027-01-02T02:07:39.081023+00:00
+  author: claude
+  text: |-
+    The review was right again: the sandbox in the help doesn't hide another job's identity. `docs/help/agent.md` now says so. Not live yet.
+
+    - **Stopped by that sandbox**: direct edits of `.tasks/` and reading your terminal's key.
+    - **Not stopped**: reading the identity of another job that runs in a worktree. It is in `.git/worktrees/<name>/lotar-job-identity.json`, not in the queue's folder. With it a job can write as that other job, unless the sandbox also denies those files (all but the job's own).
+    - **Basis**: `worktree_file()`, `issue()` and `verify()` in `crates/lotar-agent/src/services/job_identity.rs`. I read that file's code for the other claims in the section too, and found nothing else wrong. Not tried in a sandbox.
+    - **`docs/help/automation.md`**: unchanged this round; it links to this section.
+    - **Commits**: the review read `ba3618249`, the branch's HEAD. This sandbox can't sign or amend, so lotar commits the rework on top when the job ends. The branch then has three commits for this ticket (`c86276b0f`, `ba3618249` and the new one), to squash at the merge.
+    - **Size**: 18 changed lines in all, so `small-diff` stays. No overlap with `main`.
+  report:
+    checks:
+    - command: npm run test:changed
+      result: passed
+    - command: 'nextest: help, docs and job identity tests (57)'
+      result: passed
+    - command: npm run lint, its parts run one by one, without zizmor
+      result: passed
+    - command: zizmor (rest of lint:workflows)
+      result: not_run
+      reason: the sandbox refuses uv its folders; no workflow file changed
+    - command: reading another job's identity from inside a sandbox
+      result: not_run
+      reason: read in the code only
+    next: Review again, then merge
+  job: job-20270102T020635.689Z-11
+- date: 2027-01-02T02:11:38.869227+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    Both help pages now say what a sandbox and `actor_verified` close and don't close, and they agree (read `67089680f`).
+
+    - **Last finding fixed**: `docs/help/agent.md:708` now names the other jobs' `lotar-job-identity.json`. It matches `worktree_file()`, `issue()` and `verify()` in `job_identity.rs`.
+    - **Rest holds**: the `Origin` and `X-Lotar-Actor` text matches `Writer::of` and `from_own_page`, and the test in DEV-2589. The terminal text matches `at_terminal()`.
+    - **DEV-2589**: the sign-in question is still open, so describing today's behaviour is right.
+    - **Checks**: `npm run test:changed` (4 tests), 84 nextest help, docs and identity tests, and `prettier --check` on both pages passed. Link anchors exist. `main` has no newer commits. Full lint not rerun (docs only). The sandbox cases were read in the code, not tried.
+    - **Merge**: three commits share one subject; squash them.
+    - No tickets filed.
+  job: job-20270102T020908.542Z-14
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A70bc7b56df46fe5162c03a3eeb0f25497f8fb04e853bc8b409a2e49164470e46
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aae6a38317b8b12cbe14a5d469b65b3c86e9e3e4aedf1ba48ddea06aebb27af96
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5b09e7a25d533f485641a27f1d7aad0ba96aa7ee6eda475c8f69822011671606
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A92be8aa83729e709b3bd77bfc7d5f0445bfa41cd95141b9fe273b2107576ba28
+description: |-
+  The help says a sandbox closes the ways around a job's limits, and that `actor_verified: true` tells a person's change from a program's. A test for DEV-2589 (2027-01-01, `0.18.0-next.149`) shows neither holds for a program that sends REST requests itself. People who set up rules or a sandbox from these pages trust them too far.
+
+  ## What the test showed
+  - A job's `curl` without `X-Lotar-Job-Identity` passes `agent.job_limits`.
+  - The same `curl` with an `Origin` header that matches the server's address counts as a person in the web UI: it passes `actor_verified: false` refusals and sets off `comment: { verified: true }` rules. The name comes from `X-Lotar-Actor`, or is the server's user without it. With `X-Lotar-Actor` the `Origin` no longer counts, so the write is unverified.
+  - `lotar` run without the job's variables also passes the limits.
+
+  Cause: `Writer::of` in `crates/lotar-lib/src/api_server.rs` and `from_own_page` in `crates/lotar-lib/src/web_server/security.rs`, whose comment already says a program can send the header too.
+
+  ## Fix
+  - `docs/help/agent.md`, "What it protects from, and what not": say that a sandbox which reaches `lotar serve` closes direct edits and reading lotar's keys, not requests of its own or a dropped identity. Name the `Origin` case.
+  - `docs/help/automation.md`, "How far to trust the name": say that "a person in the web UI" is recognised by the browser's `Origin` header, which a program can send.
+
+  If the owner picks the sign-in in DEV-2589, describe the behaviour of that time instead.
+
+  ## Done when
+  - [x] Both pages say what a sandbox and `actor_verified` do and don't close, and agree with each other.
+tags:
+- security
+- spare
+- small-diff
+- review-returned
+- review-returned-twice
+history:
+- at: 2027-01-02T01:25:42.847513+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.21pt
+- at: 2027-01-02T01:26:19.972068+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: security
+    new: security, spare
+- at: 2027-01-02T01:26:20.186721+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2027-01-02T01:26:37.690359+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2027-01-02T01:26:39.061574+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A70bc7b56df46fe5162c03a3eeb0f25497f8fb04e853bc8b409a2e49164470e46
+- at: 2027-01-02T01:33:01.790826+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+  - field: tags
+    old: security, spare
+    new: security, spare, small-diff
+- at: 2027-01-02T01:33:13.842762+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-light'
+- at: 2027-01-02T01:45:06.772280+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aae6a38317b8b12cbe14a5d469b65b3c86e9e3e4aedf1ba48ddea06aebb27af96
+- at: 2027-01-02T01:50:57.134509+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: security, spare, small-diff
+    new: security, spare, small-diff, review-blocked
+- at: 2027-01-02T01:51:03.974975+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-light'
+    new: '@fix'
+  - field: tags
+    old: security, spare, small-diff, review-blocked
+    new: security, spare, small-diff, review-returned
+- at: 2027-01-02T01:59:23.198765+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2027-01-02T02:03:15.370563+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-light'
+- at: 2027-01-02T02:05:16.903844+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5b09e7a25d533f485641a27f1d7aad0ba96aa7ee6eda475c8f69822011671606
+- at: 2027-01-02T02:06:04.322933+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: security, spare, small-diff, review-returned
+    new: security, spare, small-diff, review-returned, review-blocked
+- at: 2027-01-02T02:06:11.213586+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-light'
+    new: '@fix'
+  - field: tags
+    old: security, spare, small-diff, review-returned, review-blocked
+    new: security, spare, small-diff, review-returned, review-returned-twice
+- at: 2027-01-02T02:06:46.478322+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2027-01-02T02:08:34.182345+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-light'
+- at: 2027-01-02T02:09:29.825302+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A92be8aa83729e709b3bd77bfc7d5f0445bfa41cd95141b9fe273b2107576ba28
+- at: 2027-01-02T02:11:45.022912+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: security, spare, small-diff, review-returned, review-returned-twice
+    new: security, spare, small-diff, review-returned, review-returned-twice, review-passed
+- at: 2027-01-02T02:11:47.534911+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-light'
+    new: '@merge'
+  - field: tags
+    old: security, spare, small-diff, review-returned, review-returned-twice, review-passed
+    new: security, spare, small-diff, review-returned, review-returned-twice
+fix_provider: claude
