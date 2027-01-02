@@ -1,15 +1,15 @@
 title: lotar assignee <ID> <current> says 'already' and leaves a deferred assignee in place
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2027-01-02T05:21:59.502007+00:00
-modified: 2027-01-02T05:45:48.018168+00:00
+modified: 2027-01-02T06:10:49.723556+00:00
 relationships:
   related:
   - standards:STD-1805
   - DEV-1296
+  - DEV-1523
 comments:
 - date: 2027-01-02T05:40:44.581287+00:00
   author: claude
@@ -65,9 +65,45 @@ comments:
     - command: npm run test:changed
       result: passed
   job: job-20270102T054114.308Z-43
+- date: 2027-01-02T06:06:22.040624+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2593` is in `main`.
+
+    - Rebase onto `main` changed nothing (`21b0edf5129b`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 20 min on `21b0edf5129b`: https://github.com/localtaskrepo/lotar/actions/runs/53255982802
+    - Fast-forwarded `main` to `21b0edf5129b`
+    - Amended the pending `.tasks` changes into the merged commit: `d23312cdb71f`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: d23312cdb
+      what: DEV-2593 lotar assignee <ID> <current> says 'already' and leaves a deferred assignee in place
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53255982802'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53255982802'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53255982802'
+- date: 2027-01-02T06:10:45.584199+00:00
+  author: automation
+  text: DEV-2593 is on main (`@localtaskrepo/lotar` at `d23312cdb`, `step lotar` at `d23312cdb`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: d23312cdb71f49a83a1eaaf64cbdf3fa0ee714b7
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A04ceadac824cce354c7c21e5b8dde222b2d0c09d9dd5fd815ab1b829e34a2b45
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A84e4e9ef0900a0679a7c0f3423ae09a7ed0acda634a832e903b5c3a14e198b9f
+releases:
+- 34
 description: |-
   Found in a sandboxed Claude job (standards STD-1805, lotar `0.18.0-next.153`), in this order, while the job ran on STD-1805 (assignee `@fix`):
 
@@ -85,6 +121,8 @@ description: |-
 tags:
 - spare
 - critical-change
+custom_fields:
+  provider: claudeAgent
 history:
 - at: 2027-01-02T05:22:01.014018+00:00
   actor: claude
@@ -158,5 +196,49 @@ history:
     new: '@merge'
   - field: tags
     old: spare, critical-change, review-passed
+    new: spare, critical-change
+- at: 2027-01-02T06:06:23.810175+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare, critical-change
+    new: spare, critical-change, live-pending
+- at: 2027-01-02T06:10:45.088831+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2027-01-02T06:10:45.295563+00:00
+  actor: automation
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2027-01-02T06:10:45.871862+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2027-01-02T06:10:46.443037+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, critical-change, live-pending
+    new: spare, critical-change, live-closing
+- at: 2027-01-02T06:10:47.598105+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2027-01-02T06:10:49.490603+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2027-01-02T06:10:49.723556+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, critical-change, live-closing
     new: spare, critical-change
 fix_provider: claude

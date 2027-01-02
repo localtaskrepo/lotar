@@ -7871,6 +7871,36 @@ mod instance_tests {
         assert_eq!(effective(&other), (vec![("Mine".to_string(), true)], AutomationScope::Global));
     }
 
+    /// DEV-2594: a variable added to a command's environment must not stay in a worker that command starts.
+    #[test]
+    fn a_worker_drops_every_variable_about_a_ticket_or_job() {
+        let (_temp, _hub, app) = setup(None, None);
+        let config = crate::config::resolution::load_and_merge_configs(Some(&app)).unwrap();
+        let mut task = super::dev21_cross_root_dependency_tests::dependent_dto("AP-1", &[]);
+        task.assignee = Some("ann".to_string());
+        task.reporter = Some("ben".to_string());
+        let some = || Some("x".to_string());
+        let job = AutomationJobContext {
+            job_id: "job-1".to_string(),
+            runner: "claude".to_string(),
+            agent: some(),
+            worktree_path: some(),
+            worktree_branch: some(),
+            usage: None,
+            error: None,
+            pause: None,
+            provider: None,
+            assignee_at_start: None,
+        };
+        let env = build_lotar_env(&task, &config, &app, Some("updated"), Some(&job));
+        let folders = ["LOTAR_TASKS_DIR", "LOTAR_WORKSPACE_ROOT", crate::config::instance::INSTANCE_DIR_ENV];
+        let mut about: Vec<&str> = env.keys().map(String::as_str).filter(|name| !folders.contains(name)).collect();
+        about.sort_unstable();
+        let mut dropped = crate::job_env::RUN_VARS.to_vec();
+        dropped.sort_unstable();
+        assert_eq!(about, dropped);
+    }
+
     #[test]
     fn jobs_and_run_actions_learn_the_instance() {
         let (_temp, hub, app) = setup(None, None);

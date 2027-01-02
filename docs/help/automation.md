@@ -686,6 +686,8 @@ LoTaR injects the following environment variables for automation commands:
 - `LOTAR_AGENT_WORKTREE_PATH` (when fired from a job event and worktrees are enabled)
 - `LOTAR_AGENT_WORKTREE_BRANCH` (when fired from a job event and worktrees are enabled)
 
+A queue worker that a command's `lotar` call starts runs without these, except the folder's (`LOTAR_TASKS_DIR`, `LOTAR_WORKSPACE_ROOT`): its later jobs don't belong to that command's ticket or event. So do the hooks of a [merge job](agent.md#lotars-own-merge)'s `git push`.
+
 ### Template variables
 
 Template variables use `${{key}}` syntax in these action fields:

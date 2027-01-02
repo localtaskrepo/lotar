@@ -4414,6 +4414,11 @@ pub fn in_agent_session() -> bool {
 }
 
 fn spawn_worker(tasks_dir: &Path) -> LoTaRResult<()> {
+    spawn_reaped(&mut worker_command(tasks_dir)?).map_err(LoTaRError::IoError)?;
+    Ok(())
+}
+
+fn worker_command(tasks_dir: &Path) -> LoTaRResult<Command> {
     // The path lotar was started as, so an upgraded install starts the new
     // build (DEV-361).
     let exe = crate::utils::binary_watch::watched_path().ok_or_else(|| LoTaRError::ValidationError("cannot locate the lotar executable".to_string()))?;
@@ -4429,6 +4434,8 @@ fn spawn_worker(tasks_dir: &Path) -> LoTaRResult<()> {
     for key in AGENT_SESSION_VARS.iter().chain(&[crate::services::trusted_services::KEY_FILE_VAR]) {
         cmd.env_remove(key);
     }
+    // Nor is it part of the rule's command or job that starts it (DEV-2594).
+    crate::job_env::clear_run_vars(&mut cmd);
     // Not the starting command's folder: a job's worktree is removed while
     // the worker lives on, and every job it starts then fails (DEV-732).
     cmd.current_dir(tasks_dir.parent().unwrap_or(&tasks_dir));
@@ -4449,8 +4456,7 @@ fn spawn_worker(tasks_dir: &Path) -> LoTaRResult<()> {
         cmd.stderr(Stdio::null());
     }
 
-    spawn_reaped(&mut cmd).map_err(LoTaRError::IoError)?;
-    Ok(())
+    Ok(cmd)
 }
 
 /// Starts `cmd` and waits for it on a thread, so a long-lived `lotar serve`
@@ -4665,6 +4671,19 @@ mod tests {
             "/opt/homebrew/bin:/opt/homebrew/bin:/usr/bin:/a/.cargo/bin"
         );
         assert_eq!(merge_paths("", "/usr/bin"), "/usr/bin");
+    }
+
+    /// DEV-2594: a rule's `run` command can start the worker, whose later
+    /// jobs are not that rule's.
+    #[test]
+    fn a_worker_starts_without_the_variables_of_the_command_that_starts_it() {
+        let dir = tempdir().unwrap();
+        let _vars = [("LOTAR_AUTOMATION_EVENT", "updated"), ("LOTAR_TICKET_ID", "TP-1"), ("LOTAR_AGENT_JOB_ID", "job-1"), ("LOTAR_TICKET_STATUS", "Done")]
+            .map(|(name, value)| EnvGuard::set(name, value));
+        let cmd = worker_command(&dir.path().join(".tasks")).unwrap();
+        for name in crate::job_env::RUN_VARS {
+            assert!(cmd.get_envs().any(|(key, value)| key == name && value.is_none()), "the worker inherits {name}");
+        }
     }
 
     #[cfg(unix)]

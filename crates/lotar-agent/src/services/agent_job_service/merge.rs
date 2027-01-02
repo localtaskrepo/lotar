@@ -1111,9 +1111,8 @@ impl Merge<'_> {
         // The temporary branch goes, pass or fail, also when cancelled: the
         // delete doesn't stop for the cancel, only after a short limit (DEV-1098).
         let _once = crate::utils::spawn::stopped().then(crate::utils::spawn::NoStartPatience::new);
-        let mut delete = git_command(worktree);
-        delete.args(["push", "--quiet", &remote, "--delete", &branch]).env("GIT_TERMINAL_PROMPT", "0");
-        match run_process(None, delete.into_command(), Some(CI_DELETE_LIMIT), None) {
+        let delete = push_command(worktree, &["push", "--quiet", &remote, "--delete", &branch]);
+        match run_process(None, delete, Some(CI_DELETE_LIMIT), None) {
             Ok(Ok((true, _))) => {}
             // The process that exited had deleted it already.
             Ok(Ok((false, output))) if target.again && output.contains("remote ref does not exist") => {}
@@ -1406,9 +1405,7 @@ impl Merge<'_> {
 
     /// `git push ...` in `dir`, without prompts.
     fn push_ref(&self, dir: &Path, args: &[&str]) -> Result<Result<(bool, String), String>, Stop> {
-        let mut push = git_command(dir);
-        push.args(args).env("GIT_TERMINAL_PROMPT", "0");
-        run_process(Some(self.job_id), push.into_command(), Some(crate::utils::git::GIT_LONG_TIMEOUT), None)
+        run_process(Some(self.job_id), push_command(dir, args), Some(crate::utils::git::GIT_LONG_TIMEOUT), None)
     }
 
     /// Wait `duration`, unless the job is cancelled meanwhile.
@@ -2148,6 +2145,16 @@ impl FailedPush {
     }
 }
 
+/// `git push ...` in `dir`, without prompts. Its hooks don't act for the
+/// rule or job whose command started this process (DEV-2594).
+fn push_command(dir: &Path, args: &[&str]) -> Command {
+    let mut push = git_command(dir);
+    push.args(args).env("GIT_TERMINAL_PROMPT", "0");
+    let mut push = push.into_command();
+    crate::job_env::clear_run_vars(&mut push);
+    push
+}
+
 /// One try to push: `None` when it got through.
 fn push_once(job_id: Option<&str>, root: &Path, limits: Limits, waits: &dyn Fn(u32) -> bool) -> Result<Option<FailedPush>, Stop> {
     let (path, copy) = job_id.and_then(|job_id| output_file(job_id, OutputOf::Push)).unzip();
@@ -2168,9 +2175,7 @@ fn try_push(
     use crate::services::process_runner::Ended;
     use crate::services::text::duration_text;
     let not_run = |err: String| Some((format!("could not run ({err})"), String::new()));
-    let mut push = git_command(root);
-    push.args(["push", "--quiet"]).env("GIT_TERMINAL_PROMPT", "0");
-    let running = match start_step(push.into_command(), copy) {
+    let running = match start_step(push_command(root, &["push", "--quiet"]), copy) {
         Ok(running) => running,
         Err(err) => return Ok(not_run(err.to_string())),
     };
@@ -2788,6 +2793,21 @@ mod tests {
     #[cfg(unix)]
     fn push_within(dir: &Path, stall: Duration) -> Result<Option<String>, Stop> {
         push_head(None, &dir.join("root"), stall_after(stall), &|_| false, &|_| {})
+    }
+
+    /// DEV-2594: the lotar calls of a repository's pre-push checks are not
+    /// those of the rule whose command started the merge.
+    #[test]
+    #[cfg(unix)]
+    fn a_pushs_hook_does_not_see_the_rule_that_started_lotar() {
+        for (name, value) in [("LOTAR_AUTOMATION_EVENT", "updated"), ("LOTAR_TICKET_ID", "TP-1"), ("LOTAR_AGENT_JOB_ID", "job-1")] {
+            // SAFETY: nextest runs each test in a process of its own.
+            unsafe { std::env::set_var(name, value) };
+        }
+        let dir = unpushed_checkout("env | grep -E '^LOTAR_(AUTOMATION_EVENT|TICKET_ID|AGENT_JOB_ID)=' > ../seen; true");
+        push_within(dir.path(), Duration::from_secs(30)).expect("the push gets through");
+        assert_eq!(pushed(dir.path()), (true, 1));
+        assert_eq!(std::fs::read_to_string(dir.path().join("seen")).expect("the hook ran"), "");
     }
 
     /// DEV-2228: a hook that keeps working past the stall time isn't

@@ -11,6 +11,33 @@ use std::path::Path;
 /// job's agent only its T3 Code thread (DEV-1356).
 pub const JOB_VARS: [&str; 4] = ["LOTAR_AGENT_JOB_ID", "LOTAR_TICKET_ID", "LOTAR_AUTOMATION_EVENT", "T3CODE_THREAD_ID"];
 
+/// What a rule's `run` command and a job's agent get about their ticket,
+/// event and job, besides the folders. What outlives them (the queue worker)
+/// or is work of its own (a merge's push) runs without (DEV-2594).
+pub(crate) const RUN_VARS: [&str; 14] = [
+    "LOTAR_AUTOMATION_EVENT",
+    "LOTAR_TICKET_ID",
+    "LOTAR_TICKET_PROJECT",
+    "LOTAR_TICKET_STATUS",
+    "LOTAR_TICKET_PRIORITY",
+    "LOTAR_TICKET_TYPE",
+    "LOTAR_TICKET_TITLE",
+    "LOTAR_TICKET_ASSIGNEE",
+    "LOTAR_TICKET_REPORTER",
+    "LOTAR_AGENT_JOB_ID",
+    "LOTAR_AGENT_RUNNER",
+    "LOTAR_AGENT_PROFILE",
+    "LOTAR_AGENT_WORKTREE_PATH",
+    "LOTAR_AGENT_WORKTREE_BRANCH",
+];
+
+/// Start `cmd` without [`RUN_VARS`].
+pub(crate) fn clear_run_vars(cmd: &mut std::process::Command) {
+    for name in RUN_VARS {
+        cmd.env_remove(name);
+    }
+}
+
 thread_local! {
     static CALLER_JOB: RefCell<Option<HashMap<String, String>>> = const { RefCell::new(None) };
 }

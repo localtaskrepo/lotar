@@ -1,0 +1,149 @@
+title: A queue worker started by a rule's run command keeps LOTAR_AUTOMATION_EVENT, so the merges it runs fail their push
+status: Merging
+priority: High
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2027-01-02T06:56:34.861410+00:00
+modified: 2027-01-02T07:12:11.699988+00:00
+effort: 2.21pt
+comments:
+- date: 2027-01-02T07:07:29.953544+00:00
+  author: claude
+  text: |-
+    Not live yet: a queue worker no longer keeps the variables of the rule or job that started it, and a merge's `git push` runs without them.
+
+    - **Worker:** `worker_command` in `agent_queue_service.rs` drops all 14 variables about a ticket, event or job (`RUN_VARS` in `job_env.rs`), not only the three named here. The folder variables stay.
+    - **Merge:** its checks already ran without any `LOTAR_*` variable; `git push` did not. All three pushes in `merge.rs` now use `push_command`, which drops them, also when a rule runs a merge without the queue.
+    - **Tests:** the worker and push-hook tests failed first (the hook saw `LOTAR_AUTOMATION_EVENT=updated`) and pass now. A third test fails when someone adds such a variable and forgets the worker.
+    - **Help:** `docs/help/automation.md`, "Command environment", says so.
+    - **After the install:** the old worker starts the new one with the old code, so that one worker may still carry the variables. Merges are right at once, as the push drops them itself; the next worker is clean.
+    - **Failed unit tests:** 4 check-lock queue tests in `agent_queue_service` fail the same without my change. The other 5 (`load_pause`, `agent_runner`, `worker_priority`) stop on refused `ps`, `/tmp` or `setpriority`; I did not run those without it.
+    - **Overlap with main:** none. Changes are uncommitted; lotar commits them when the job ends.
+  report:
+    checks:
+    - command: npx oxlint, eslint, prettier, clippy, cargo fmt, vue-tsc, actionlint, lint:gates
+      result: passed
+    - command: zizmor (end of npm run lint)
+      result: not_run
+      reason: the sandbox refuses uv's folders; no workflow changed
+    - command: cargo nextest run -p lotar-lib (84 worker, job identity and instance tests)
+      result: passed
+    - command: cargo nextest run -p lotar-agent (286 queue, merge, automation and identity tests)
+      result: failed
+      reason: 277 passed, 9 failed in the sandbox, none on this change as far as seen
+    - command: npm run test:changed
+      result: failed
+      reason: 51 passed, 25 failed; no browser starts in the sandbox
+    next: Review, then the merge runs the full suites outside the sandbox
+  job: job-20270102T065830.949Z-22
+- date: 2027-01-02T07:11:52.377953+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - **Reviewed:** `fb3017604` on `agent/DEV-2594` (ahead of `main` `d23312cdb`), `DEV-2594`, recent `main` history on the 5 touched files, and `merge.rs` / `agent_queue_service.rs` / `automation_service.rs` / `job_env.rs` / `docs/help/automation.md` (`#lotars-own-merge` anchor verified in `docs/help/agent.md`).
+    - **Done when & claims:** `worker_command` drops all 14 `RUN_VARS` (verified against `build_lotar_env` by `a_worker_drops_every_variable_about_a_ticket_or_job`); merge checks already strip all `LOTAR_*` in `shell_command`; all three `git push` calls in `merge.rs` (`push_ref`, `try_push`, temporary CI branch delete) now use `push_command` and strip `RUN_VARS`, verified end-to-end with a pre-push hook in `a_pushs_hook_does_not_see_the_rule_that_started_lotar`.
+    - **Checks rerun:** `node ~/Development/standards/scripts/worktree.ts create`, `cargo clippy` (`--all-targets --all-features` and `--lib --no-default-features`), `npm run lint:fmt`, `prettier --check docs/help/automation.md`, `cargo machete`, and targeted `cargo nextest` suites (5 new/`job_env`, all `merge::tests`, and all 146 `agent_queue_service::tests` + `automation_service::instance_tests`) all passed with no failures.
+    - **Findings:** none. No files changed, no follow-up tickets filed.
+  report:
+    checks:
+    - command: cargo nextest run --cargo-profile dev -p lotar-agent (new tests + job_env, 5 tests)
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -p lotar-agent (merge::tests)
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -p lotar-agent (agent_queue_service::tests + automation_service::instance_tests, 146 tests)
+      result: passed
+    - command: cargo clippy -p lotar-agent --all-targets --all-features + --no-default-features
+      result: passed
+    - command: npm run lint:fmt + prettier --check docs/help/automation.md + cargo machete
+      result: passed
+  job: job-20270102T070758.990Z-33
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abddf855487a1e57b0206ba4a9c06fd0268358eb786f226e92236d381d1258fee
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A677d1b594979f36b462a419081b2413e168b75097c5d8583d769579daf792067
+description: |-
+  Found 2027-01-02 on STD-1818 (standards): lotar's own merge had `git push` refused twice by the pre-push tests, which pass in a normal shell.
+
+  - The running worker (pid 59735, started 00:25:38) has `LOTAR_AUTOMATION_EVENT=updated` and `LOTAR_TICKET_ID=STD-1818` in its environment (`ps eww`): a rule's `run` command started it.
+  - `spawn_worker` (`crates/lotar-agent/src/services/agent_queue_service.rs`) removes `AGENT_SESSION_VARS` and the service key variable, not the variables of a rule's run command.
+  - The git hooks of a merge's push inherit them. `trusted_services::own_file` and `job_identity::job_file` then treat every lotar call in there as a rule's own work, so standards' test "live answers are reserved on pending tickets ..." fails. `job_env` already blanks the event for agents (DEV-531).
+  - It depends on what started the worker, so it comes and goes.
+
+  ## Done when
+  - [x] A failing test first: a worker spawned with `LOTAR_AUTOMATION_EVENT`, `LOTAR_TICKET_ID` and `LOTAR_AGENT_JOB_ID` set starts without them.
+  - [x] The commands a merge runs (checks, git push) don't see them.
+tags:
+- spare
+history:
+- at: 2027-01-02T06:56:36.199022+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.21pt
+- at: 2027-01-02T06:58:27.508652+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2027-01-02T06:58:28.057801+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2027-01-02T06:59:03.530667+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2027-01-02T06:59:11.812464+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abddf855487a1e57b0206ba4a9c06fd0268358eb786f226e92236d381d1258fee
+- at: 2027-01-02T07:07:29.359945+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +2 -2 lines
+- at: 2027-01-02T07:07:51.314382+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2027-01-02T07:07:51.829427+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@review-critical'
+- at: 2027-01-02T07:08:13.184302+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A677d1b594979f36b462a419081b2413e168b75097c5d8583d769579daf792067
+- at: 2027-01-02T07:11:53.293525+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2027-01-02T07:12:11.699988+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-critical'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
+fix_provider: claude
