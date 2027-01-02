@@ -1,0 +1,191 @@
+title: 'A job can''t correct a ticket it just filed: job limits refuse its tags, status, due date or text'
+status: Merging
+priority: Medium
+type: Feature
+reporter: claude
+assignee: '@merge'
+created: 2027-01-02T11:46:28.511353+00:00
+modified: 2027-01-02T12:16:52.107099+00:00
+effort: 3.28pt
+relationships:
+  related:
+  - DEV-2516
+  - DEV-2597
+  - DEV-2596
+comments:
+- date: 2027-01-02T11:46:57.295349+00:00
+  author: claude
+  text: |-
+    Correction to the description, as a comment because the limits refused my edit of this ticket, which I had just filed (one more case).
+
+    - "Most then left a comment" should read: at least three of the jobs did (QIS-914, QIS-925, LOCA-1763).
+    - MGP-303 is with mallox by now.
+- date: 2027-01-02T12:09:48.476622+00:00
+  author: claude
+  text: |-
+    A job can now correct a ticket it filed itself, until someone else changes it or a job starts on it. Not live yet.
+
+    **What changed**
+    - lotar notes per job which tickets it filed and a fingerprint of each, next to the job's identity (`identities/<job>.filed`). The note goes when the job ends.
+    - A change by a person, another job or a rule ends the right, also when undone later. Comments and relationship links don't. The refusal says which it was.
+    - Who filed comes from the verified identity. A job lotar can't verify, or a ticket without a note, is refused as before.
+    - Guarded tags and fields, agents, reporter, others' comments, delete, restore and move are still checked first.
+
+    **For the review**
+    - This loosens a permission (rule 3 of DEV-2516).
+    - The job may also correct unguarded fields the ticket doesn't list, such as type and effort.
+    - Still refused on a filed ticket: changing its sprints (they are in the sprint's file, so a plan by someone else couldn't be seen) and removing its links to other tickets.
+    - A rule that changes every new ticket ends the right at once, as the ticket asks.
+
+    **Tests**
+    - 10 new cases over CLI, MCP, REST and `--tasks-dir` failed first, then passed; 3 unit tests added with the code.
+    - Failed only on what the sandbox refuses (`ps`, `sandbox-exec`, files in `/tmp`, signals, browser): 28 `lotar-agent` tests (host, load pause, check sandbox, one review verdict), 5 in `lotar-core` and `lotar-lib`, 25 UI specs. The merge runs them.
+
+    **State**
+    - Staged in the worktree, no commit hash: lotar commits it when the job ends.
+    - 9 files, +522 -11. No overlap with `main`.
+  report:
+    checks:
+    - command: 'cargo nextest: job identity, task service, transaction'
+      result: passed
+    - command: 'cargo nextest: lotar-core, related lotar-lib, agent job service'
+      result: failed
+      reason: 33 tests need ps, /tmp, signals or sandbox-exec, which the sandbox refuses
+    - command: npm run lint (clippy, frontend, js, fmt, gates, actionlint)
+      result: passed
+    - command: zizmor (lint:workflows)
+      result: not_run
+      reason: its cache is not writable in the sandbox; no workflow changed
+    - command: npm run test:changed
+      result: failed
+      reason: 51 passed, 25 UI specs need a browser or /tmp, refused here
+    next: Review the change of permissions, then merge with the full suites
+  job: job-20270102T114832.012Z-31
+- date: 2027-01-02T12:16:30.786442+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - Reviewed `6e577eac4` (9 files, +522/-11) against `DEV-2598`, `DEV-2516`, `AGENTS.md`, and recent `main` commits; all "Done when" items are met and `docs/help/agent.md` matches the implementation and refusal text.
+    - Permission boundary is fail-closed: `identities/<job>.filed` is only used for verified identities, guarded tags/fields/agents/reporter/others' comments/delete/restore/move stay checked first, sprints and link removals remain refused, and `revoke` clears the folder when the job ends.
+    - Fingerprint in `crates/lotar-core/src/utils/job_identity/filed.rs` is deterministic (`BTreeMap`s only), ignores comments/links and their history, and catches undone changes via `history`; job starts end corrections via `end_corrections` in `run.rs`/`job_identity.rs` and held-lease checks in `check_status_and_assignee`.
+    - Reran `cargo nextest run --cargo-profile dev -E 'test(/job_identity/) | test(/^dev2516_job_identity_test::/)'` (75/75 passed) and `npm run lint` (passed, including `zizmor`). No findings, no follow-up tickets filed.
+  report:
+    checks:
+    - command: cargo nextest (job_identity + dev2516_job_identity_test)
+      result: passed
+      reason: 75/75 passed
+    - command: npm run lint
+      result: passed
+      reason: frontend, js, fmt, clippy, workflows (actionlint + zizmor), gates
+  job: job-20270102T121018.636Z-74
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A130c1577ee6343f30d70c59a5a80404118ab07756875b98b27671673f8257815
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab305d5800f546ed2f68320a3d18ff9d3237bb7645bfd30bec3094066f9d31221
+description: |-
+  With `agent.job_limits` on, a job may file a ticket but not correct it a moment later. lotar answers `may not change <ID>. Comment on it, link it, or file a ticket of your own`, although the job just filed that ticket.
+
+  **Seen:** 12 jobs on 2027-01-01 and 01-02 (found by text search in Claude sessions; Codex not counted). The ones read wanted to:
+
+  - add a tag: QIS-941
+  - set a due date: QIS-914
+  - correct the title or description: QIS-932, QIS-925, LOCA-1763, OPGA-292
+  - set the status: DEV-2596 to Blocked, MGP-303 to HelpNeeded and assigned to mallox
+
+  Most then left a comment, so the ticket's text stays wrong and the next agent has to read both. MGP-303 had its question for the owner, but the job could not hand it to him.
+
+  **Where:** `check_change` and `check_status_and_assignee` in `crates/lotar-core/src/utils/job_identity.rs` ask `owns`, which knows only the ticket the job works on. `check_sprints` there has the same question. The ticket doesn't record which job filed it; its reporter is only the agent's name, which other jobs share.
+
+  **Proposal:** a job may also edit a ticket it filed itself, while it runs and until someone else changes the ticket. It gets no more than it could have set when filing: tags, fields and agents the limits guard stay refused. This loosens rule 3 of DEV-2516 (other tickets: only a comment or a link), so the review should look at it as a change of permissions.
+
+  ## Done when
+
+  - [x] Failing tests come first, over CLI, MCP and REST, also for a ticket filed in another repo with `--tasks-dir`.
+  - [x] A job with limits on can change title, description, status, tags, due date, priority and a person as assignee of a ticket it filed itself.
+  - [x] Still refused on that ticket: the tags of `job_limits.tags`, the fields of `job_limits.fields`, assigning an agent, another reporter, changing someone else's comment, and delete, restore or move.
+  - [x] Refused as today: a ticket another job filed, also one of the same agent or an earlier job on the same ticket.
+  - [x] Once anyone else has changed the ticket (a person, another job, an automation rule) or a job has started on it, the filing job is refused again. A comment or link by someone else doesn't count as a change. The refusal says why.
+  - [x] Who filed a ticket comes from the job's identity, not from a name or value the caller sends. If lotar can't tell, it refuses.
+  - [x] The right ends with the job.
+  - [x] The table and the refusal text in `docs/help/agent.md` ("Job identity and limits") say this.
+tags:
+- agent-jobs
+- critical-change
+- spare
+history:
+- at: 2027-01-02T11:46:32.654222+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2596"]}'
+- at: 2027-01-02T11:46:36.619712+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 3.28pt
+- at: 2027-01-02T11:47:51.083006+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent-jobs, critical-change
+    new: agent-jobs, critical-change, spare
+- at: 2027-01-02T11:47:51.667873+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2027-01-02T11:48:52.729339+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2027-01-02T11:48:55.478347+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A130c1577ee6343f30d70c59a5a80404118ab07756875b98b27671673f8257815
+- at: 2027-01-02T12:09:48.173231+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +8 -8 lines
+- at: 2027-01-02T12:10:15.392844+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2027-01-02T12:10:15.704232+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@review-critical'
+- at: 2027-01-02T12:10:24.358485+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab305d5800f546ed2f68320a3d18ff9d3237bb7645bfd30bec3094066f9d31221
+- at: 2027-01-02T12:16:31.446398+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: agent-jobs, critical-change, spare
+    new: agent-jobs, critical-change, spare, review-passed
+- at: 2027-01-02T12:16:52.107099+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-critical'
+    new: '@merge'
+  - field: tags
+    old: agent-jobs, critical-change, spare, review-passed
+    new: agent-jobs, critical-change, spare
+fix_provider: claude

@@ -1,0 +1,175 @@
+title: In a worktree, 'Task not found' doesn't say that the main checkout has the ticket
+status: Merging
+priority: Low
+type: Feature
+reporter: claude
+assignee: '@merge'
+created: 2027-01-02T11:46:34.466057+00:00
+modified: 2027-01-02T12:08:59.915589+00:00
+effort: 3.28pt
+relationships:
+  related:
+  - DEV-2216
+  - DEV-2597
+  - DEV-2590
+comments:
+- date: 2027-01-02T11:46:58.699680+00:00
+  author: claude
+  text: 'Correction: 12 sessions, not 13. One of the matches was my own test. They were in worktrees of lotar, local and staff.'
+- date: 2027-01-02T12:01:43.288927+00:00
+  author: claude
+  text: |-
+    Not live yet: in a worktree, "not found" now says when the main checkout has the ticket, and which option to add.
+
+    - New text: `Task 'APP-2' not found. The main checkout has APP-2: use --tasks-dir /path/app/.tasks`
+    - Covers `show`, `status`, `comment`, `assignee` (also `--clear`) and `task edit`, plus the others that load a ticket the same way (`priority`, `effort`, `task timeline`, `task relationships`, ...). Bare numbers (`show 2`) get it too. Exit code unchanged, nothing written.
+    - Not covered: `task history`, `task archive`, `task move` keep today's message.
+    - `LOTAR_TASKS_DIR=.tasks` (one folder name) counts as chosen, so no hint: new source `NamedByVariable` in `crates/lotar-core/src/workspace.rs`.
+    - The main checkout's config is not read. If it is broken but the ticket is there, the hint still comes, without a warning about that config. If the folder is missing or not a folder, the message is today's.
+    - Tests first: `crates/lotar-lib/tests/dev2599_ticket_only_in_main_checkout_test.rs`, 3 of 5 failed without the change; the other 2 check that no hint appears.
+    - Help: `docs/help/task.md`.
+    - No commits on main since this branch started, so no overlap. Changes are staged; lotar commits them when the job ends, so there is no hash here.
+  report:
+    checks:
+    - command: cargo nextest run -E 'test(/^dev2599/)'
+      result: passed
+    - command: related nextest selection (worktree, other repos, timeline, assignee; 264 tests)
+      result: failed
+      reason: 260 passed; 4 failed in code this change doesn't touch (ps, disk reading, T3 jobs), which the sandbox blocks
+    - command: npm run test:changed
+      result: passed
+    - command: 'lint: frontend, js, fmt, backend, gates'
+      result: passed
+    - command: lint:workflows
+      result: not_run
+      reason: uvx can't write its cache in the sandbox; no workflow changed
+    next: Review, then merge
+  job: job-20270102T115129.826Z-39
+- date: 2027-01-02T12:08:49.544797+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** the whole diff of `935020880`, the callers of `load_task` and `load_task_including_deleted`, the folder search in `workspace.rs`, and DEV-2216. The worktree's own tasks folder still wins.
+    - **Tried with the branch's build in this worktree:** `show DEV-2597`, `show 2597` and `--format json show DEV-2597` name the main checkout's folder. `show DEV-99999` gives the old message, and `show STD-64` still opens the ticket from its own repo.
+    - **Done when:** each point has a test or was tried here. I did not rerun the new tests against the old code.
+    - **New source `NamedByVariable`:** no other code depends on the source it replaces, so `LOTAR_TASKS_DIR=.tasks` changes only the hint.
+    - **The fix job's 4 sandbox failures:** none of the tests I ran failed here. `lint:workflows`, which could not run there, passes too.
+    - **Not covered, as the fix comment says:** `task history`, `task archive` and `task move` keep the old message. The ticket didn't ask for them, so no ticket filed.
+    - No findings, no tickets filed, no files changed.
+  report:
+    checks:
+    - command: cargo nextest run (dev2599, worktree, workspace, timeline, other repos; 236 tests)
+      result: passed
+    - command: cargo nextest run (show, status, comment, assignee, edit and other callers; 1345 tests)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: lint, every part incl. lint:workflows
+      result: passed
+    next: Merge
+  job: job-20270102T120211.643Z-58
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A38f5e08a085c5a5bf7746740d8f914cddfc2df00cef4b18e6d2e0347fde1d90c
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aece00991502f7724b4f7a8eac0ef58c263b10655d6b4ea33dc394ddcd0515d39
+description: |-
+  In a git worktree with its own `.tasks`, a ticket filed after the worktree's commit exists only in the main checkout. `lotar show <ID>` there answers only `Task '<ID>' not found`, which reads as if the ticket didn't exist.
+
+  **Seen:** 13 Claude sessions from 2026-12-31 to 2027-01-02 (found by text search), in worktrees of lotar, local and others, for example:
+
+  - `show DEV-2590 --last 4` and `comment DEV-2590` in DEV-2590's own worktree
+  - `show LOCA-1749 LOCA-1743 --brief` in LOCA-1745's
+
+  Each had left out `--tasks-dir` and had to work out why.
+
+  **Reproduce** (0.18.0-next.157), in the worktree of DEV-2597, whose ticket is only in the main checkout:
+
+  ```text
+  $ lotar show DEV-2597 --brief
+  Task 'DEV-2597' not found
+  ```
+
+  **Keep:** the worktree's own tasks folder still wins (DEV-2216). Only the message changes; lotar doesn't read or write the other folder by itself.
+
+  ## Done when
+
+  - [x] A failing test comes first: a main checkout and a linked worktree that both track `.tasks`, and a ticket that is only in the main checkout.
+  - [x] In the worktree, `show`, `status`, `comment`, `assignee` and `task edit` on that ticket still fail with the same exit code and change nothing. The error names the main checkout's tasks folder and the option to add: `--tasks-dir <folder>`.
+  - [x] With several IDs, each missing one that the main checkout has gets the hint; the found ones print as today.
+  - [x] With `--format json` the error stays valid JSON and carries the same hint.
+  - [x] No hint when the main checkout doesn't have the ticket either, when `--tasks-dir` or `LOTAR_TASKS_DIR` chose the folder, in the main checkout itself, or without a git repository. A main checkout that can't be read gives today's message, not a second error.
+  - [x] Tickets of other repos found through `repos` print as today.
+tags:
+- cli
+- spare
+history:
+- at: 2027-01-02T11:46:38.326499+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2590"]}'
+- at: 2027-01-02T11:46:41.451042+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 3.28pt
+- at: 2027-01-02T11:50:44.159759+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli
+    new: cli, spare
+- at: 2027-01-02T11:50:44.668623+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2027-01-02T11:52:20.630182+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2027-01-02T11:52:31.169151+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A38f5e08a085c5a5bf7746740d8f914cddfc2df00cef4b18e6d2e0347fde1d90c
+- at: 2027-01-02T12:01:42.961323+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +6 -6 lines
+- at: 2027-01-02T12:02:08.504677+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2027-01-02T12:02:22.567900+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aece00991502f7724b4f7a8eac0ef58c263b10655d6b4ea33dc394ddcd0515d39
+- at: 2027-01-02T12:08:58.660149+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, review-passed
+- at: 2027-01-02T12:08:59.915589+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: cli, spare, review-passed
+    new: cli, spare
+fix_provider: claude

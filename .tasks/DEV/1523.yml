@@ -1,11 +1,12 @@
 title: Release v0.18.0
-status: Blocked
+status: HelpNeeded
 priority: Medium
 type: Chore
 reporter: claude
+assignee: mallox
 created: 2026-12-21T08:33:06.308156+00:00
-modified: 2027-01-02T07:36:00.035366+00:00
-due_date: 2027-01-02T10:30:00+00:00
+modified: 2027-01-02T11:34:25.532287+00:00
+due_date: 2027-01-05T11:30:00+00:00
 relationships:
   blocks:
   - DEV-1617
@@ -782,6 +783,7 @@ relationships:
   - DEV-2592
   - DEV-2593
   - DEV-2594
+  - DEV-2595
 comments:
 - date: 2026-12-29T16:14:51.058142+00:00
   author: claude
@@ -936,11 +938,94 @@ comments:
     - **Idle CPU:** `ps -o etime=,time= -p <PID>` at the start and end of a quiet hour, with what shows that no requests came in. Goal: under 5% of a core, so under 180 CPU-seconds.
     - **No quiet hour during the soak:** say so on DEV-1423, and don't count busy time as idle.
     - Take both before `brew unpin lotar-next`: the next build restarts the server.
+- date: 2027-01-02T11:05:51.404216+00:00
+  author: claude
+  text: 'Stalled since 2027-01-02T10:01Z with no lotar job: the live check restarted @fix, its due date 2027-01-02 has passed (lotar rule "Due date passed: start the waiting ticket"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2027-01-02T11:09:29.187465+00:00
+  author: claude
+  text: |-
+    Waiting for harnessmux 0.7.0 didn't work: `main` moved past it, so harnessmux `v0.8.0` is tagged and its Release run is going.
+
+    - `main` now pins harnessmux `9d66897` (DEV-2498, DEV-2595) and uses `Error::NoFreeProcess`, which 0.7.0 doesn't have
+    - Tag `v0.8.0` (signed) is on `e75743d`: `9d66897` plus the version bump, pushed to harnessmux `main`
+    - Minor, not patch: the library's error type has a new case callers must handle
+    - Checked before the tag: fmt, clippy, 514 tests, doc tests, `cargo deny`, changelog, `cargo publish --dry-run`: all passed
+    - Run: https://github.com/localtaskrepo/harnessmux/actions/runs/53288912888
+  job: job-20270102T110555.773Z-1
+- date: 2027-01-02T11:32:26.053493+00:00
+  author: claude
+  text: |-
+    harnessmux 0.8.0 is released and works in lotar, but the 3-day hold on new crates starts again. Not live yet.
+
+    - **Released:** `v0.8.0` is on crates.io since 2027-01-02 11:23 UTC; every job of the [Release run](https://github.com/localtaskrepo/harnessmux/actions/runs/53288912888) passed
+    - **Same code:** the commit lotar's next builds already run (`9d66897`), plus version and changelog
+    - **Held:** age is the only thing the supply-chain check holds it for. It confirmed our own repo as the publisher. The hold ends 2027-01-05 11:23 UTC
+    - **Why ask again:** comment 8 chose waiting because nothing was to reach you before Jan 2. Waiting then failed: during the 3 days `main` took newer harnessmux fixes, so 0.7.0 no longer fits. That can happen at every stable release
+    - **Effect:** allowed now, v0.18.0 can ship about Jan 3 or 4. Waiting makes it about Jan 6 or 7, and only if `main`'s harnessmux stays at `9d66897` until then
+    - **Also needed before the tag:** DEV-2504 (`lotar-agent-t3` on crates.io), which will ask you separately
+    - **Fixed on the way:** a check lock test failed on a folder that a killed test run had left in `/tmp`; the tests now clear it first
+    - **Branch:** `agent/DEV-1523` doesn't build with `--locked` until `Cargo.lock` follows; don't merge it yet
+  report:
+    commits:
+    - hash: d14758daf
+      what: check lock tests start with an empty line folder
+    - hash: 3c7996669
+      what: WIP, Cargo.toml and deny.toml on harnessmux 0.8.0; Cargo.lock still to follow
+    checks:
+    - command: npm run lint parts (frontend, js, fmt, workflows, gates, clippy), with the 0.8.0 Cargo.lock
+      result: passed
+    - command: cargo deny check
+      result: passed
+    - command: cargo nextest run -p lotar-agent -p lotar-agent-t3, with the 0.8.0 Cargo.lock
+      result: passed
+      reason: 1066 tests; the first run failed 1 test, fixed in d14758daf
+    - command: check lock and merge queue tests after that fix
+      result: passed
+      reason: 13 tests
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches these files; run before d14758daf, which changes only Rust tests
+    - command: npm test and npm run smoke
+      result: not_run
+      reason: the merge runs them
+    next: 'Once allowed, or from 2027-01-05 11:30 UTC: check main still pins harnessmux 9d66897, cargo update -p harnessmux --precise 0.8.0, amend 3c7996669 as ''DEV-1523 Release v0.18.0'', tag continues; after the merge pin lotar-next and start the 24 hours'
+  job: job-20270102T110555.773Z-1
+- date: 2027-01-02T11:32:27.938742+00:00
+  author: claude
+  text: |-
+    Let lotar take our own harnessmux 0.8.0 now, although new crates are held for 3 days? Waiting for 0.7.0 failed: lotar's main moved past it meanwhile. Yes means v0.18.0 about Jan 3 or 4, waiting about Jan 6 or 7.
+
+    Options:
+    - always: Yes, and never hold our own crates for age again (recommended)
+    - once: Yes, only this time
+    - wait: No, commit it on Jan 5 and leave main's harnessmux alone until then
+  question:
+    options:
+    - key: always
+      label: Yes, and never hold our own crates for age again
+    - key: once
+      label: Yes, only this time
+    - key: wait
+      label: No, commit it on Jan 5 and leave main's harnessmux alone until then
+    recommended: always
+  job: job-20270102T110555.773Z-1
+- date: 2027-01-02T11:34:17.551178+00:00
+  author: triage
+  text: |-
+    the question in comment 15 is yours; nothing else here needs you on this ticket now.
+
+    - **Why not answered for you:** your rule holds every crate under 3 days old, and only an urgent security fix skips it (`docs/decisions/2026-12-01-patch-verification.md`, `2026-12-10-supply-chain-gate.md` in standards). Nothing here is urgent, and an exception is yours to make
+    - **Last time:** I answered `wait` (comment 8) because of the quiet period. That ended today, and the wait didn't work
+    - **`always` changes a rule:** the commit check in every repo would stop holding our own new crates for age. Its other checks stay. That needs a change in standards, filed and done by an agent
+    - **`once`:** only this harnessmux 0.8.0 commit skips the hold; the rule stays
+  job: job-20270102T113317.243Z-6
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A706dd128e0ada589a4fb70118861c696c2f1d9335c01cb3da3e84359a9a95ae2
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A22d9b2bff83cd83ad0735739fe94ebc3ca364b48b91ba0f514a75b50bc8e9ef6
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1d5a9e7354e840456cf4da07dece27c06fd5e396a94caa984d8f4ac664fee0a6
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5b0a9e195886c99565e6fc31af74c632d4aaefbcac3e689c8c704d9706a84553
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A956c10f8385932284b211c57209d7c0003112534b4c0d7b30c9ba70db3740dfb
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A88f7f3264eeed1818d6d1555d8df347abed93a938e27827270a964f6580c03a1
 releases:
 - 34
 description: |-
@@ -955,14 +1040,14 @@ description: |-
   Tickets that need this installed version are Blocked and depend on this ticket (`lotar task relationships add DEV-N <this> --kind depends-on`); closing it hands them back for their check.
 
   ## Done when
-  - [x] harnessmux 0.7.0 is on crates.io, its Release run green
-  - [ ] main takes harnessmux 0.7.0 from crates.io, without the git patch
+  - [x] harnessmux 0.8.0 is on crates.io, its Release run green
+  - [ ] main takes harnessmux 0.8.0 from crates.io, without the git patch
   - [ ] A next build with that commit served this Mac 24 hours without a break or a new finding
   - [ ] `v0.18.0` is tagged on that build's commit, the Release run is green, Homebrew serves 0.18.0
   - [ ] Each shipped ticket is live-checked
   - [ ] main is at 0.19.0, the waiting tickets moved on, the next release ticket and record exist
 tags:
-- waits
+- triaged
 custom_fields:
   provider: claudeAgent
 history:
@@ -5019,4 +5104,80 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2594"]}'
+- at: 2027-01-02T10:01:00.314260+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2595"]}'
+- at: 2027-01-02T11:05:49.797831+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: assignee
+    new: '@fix'
+  - field: tags
+    old: waits
+    new: ''
+- at: 2027-01-02T11:05:50.039581+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: '@release'
+- at: 2027-01-02T11:06:10.656170+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A956c10f8385932284b211c57209d7c0003112534b4c0d7b30c9ba70db3740dfb
+- at: 2027-01-02T11:32:35.051433+00:00
+  actor: claude
+  changes:
+  - field: due_date
+    old: 2027-01-02T10:30:00+00:00
+    new: 2027-01-05T11:30:00+00:00
+  - field: description
+    new: +2 -2 lines
+- at: 2027-01-02T11:32:50.529451+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@release'
+    new: mallox
+- at: 2027-01-02T11:32:53.031660+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: triage-start
+- at: 2027-01-02T11:32:57.316750+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@triage'
+  - field: tags
+    old: triage-start
+    new: ''
+- at: 2027-01-02T11:33:37.189722+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: triaged
+- at: 2027-01-02T11:33:39.753835+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A88f7f3264eeed1818d6d1555d8df347abed93a938e27827270a964f6580c03a1
+- at: 2027-01-02T11:34:25.532287+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@triage'
+    new: mallox
 fix_provider: claude

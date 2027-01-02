@@ -13,6 +13,8 @@ pub struct TasksDirectoryResolver {
 pub enum TasksDirectorySource {
     CommandLineFlag,
     FoundInParent(PathBuf), // The parent directory where it was found
+    /// `LOTAR_TASKS_DIR` is one folder name, found here or in a parent.
+    NamedByVariable,
     /// The command runs in a linked git worktree without a tasks folder of
     /// its own, so this is its main checkout's (DEV-2216).
     MainCheckout,
@@ -106,9 +108,9 @@ impl TasksDirectoryResolver {
             // One folder name (`.tasks`, `./.tasks`) is searched in the parents
             // first; a longer path names one place only.
             if let Some(name) = single_folder_name(&path_buf)
-                && let Some((found_path, parent_dir)) = Self::find_tasks_folder_in_parents(name)?
+                && let Some((found_path, _)) = Self::find_tasks_folder_in_parents(name)?
             {
-                return Ok(TasksDirectoryResolver { path: found_path, source: TasksDirectorySource::FoundInParent(parent_dir) });
+                return Ok(TasksDirectoryResolver { path: found_path, source: TasksDirectorySource::NamedByVariable });
             }
 
             // No such directory in the parents: the path as it is given
@@ -263,6 +265,18 @@ impl TasksDirectoryResolver {
 
         let current_dir = env::current_dir().map_err(|e| format!("Failed to get current directory: {}", e))?;
         Ok(current_dir.join(&self.path))
+    }
+
+    /// The main checkout's folder in the place of this one, when this one was
+    /// found in a linked worktree and not chosen by an option or variable
+    /// (DEV-2599). It may not exist.
+    pub fn main_checkout_counterpart(&self) -> Option<PathBuf> {
+        let TasksDirectorySource::FoundInParent(holder) = &self.source else {
+            return None;
+        };
+        let (top, main_top) = linked_worktree(holder)?;
+        let holder = holder.canonicalize().ok()?;
+        Some(main_top.join(holder.strip_prefix(top).ok()?).join(self.path.file_name()?))
     }
 
     /// Search up the directory tree for a tasks folder

@@ -4,12 +4,13 @@ priority: Low
 type: Chore
 reporter: claude
 created: 2027-01-02T09:17:44.972495+00:00
-modified: 2027-01-02T09:17:49.383298+00:00
+modified: 2027-01-02T11:46:32.653897+00:00
 due_date: 2027-01-09
 effort: 1.67pt
 relationships:
   related:
   - DEV-2595
+  - DEV-2598
 description: |-
   DEV-2595 moves lotar's harnessmux pin to `9d66897f4` (HARN-423): a T3 job reports a summary that T3 Code accepted for an earlier run of the turn. Its job could only test this against harnessmux's fake T3 Code server, not on a real job.
 
@@ -31,3 +32,8 @@ history:
   changes:
   - field: effort
     new: 1.67pt
+- at: 2027-01-02T11:46:32.653897+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2598"]}'

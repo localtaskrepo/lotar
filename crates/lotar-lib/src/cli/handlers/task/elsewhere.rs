@@ -1,9 +1,12 @@
 //! Tickets of another registered repo, named by their ID (DEV-1542): the
 //! commands that only read open them there, all others name the folder to use.
 
+use crate::cli::project::ProjectResolver;
 use crate::errors::LoTaRResult;
 use crate::output::{OutputFormat, OutputRenderer};
 use crate::services::external_tasks;
+use crate::storage::TaskId;
+use crate::storage::identity::{NumberScope, is_bare_number, resolve_number};
 use crate::workspace::{TasksDirectoryResolver, TasksDirectorySource};
 use std::path::{Component, Path, PathBuf};
 
@@ -89,6 +92,33 @@ pub fn refusal(raw: &str, local_root: &Path) -> Option<String> {
     Some(format!("Task '{raw}' not found here: its project is in several registered repos ({}); name one, such as {first}:{raw}", repos.join(", ")))
 }
 
+/// `error` of a failed lookup of `raw`, with the main checkout's tasks folder
+/// when the command runs in a worktree and only that folder has the ticket
+/// (DEV-2599). Reads no config there, whose problems would be a second error.
+pub fn or_in_main_checkout(error: String, raw: &str, project: Option<&str>, resolver: &TasksDirectoryResolver) -> String {
+    let Some(main) = resolver.main_checkout_counterpart().filter(|path| path.is_dir()) else {
+        return error;
+    };
+    let Ok(local) = ProjectResolver::new(resolver) else {
+        return error;
+    };
+    let searched = project.map_or_else(|| local.preview_default_project(), |name| local.resolve_project_name_to_prefix(name));
+    let scope = if project.is_some() { NumberScope::Only(&searched) } else { NumberScope::Prefer(&searched) };
+    match (stored_id(raw, scope, &resolver.path), stored_id(raw, scope, &main)) {
+        (None, Some(id)) => {
+            format!("{error}. The main checkout has {id}: use --tasks-dir {}", crate::cli::handlers::trust::quote_word(&main.to_string_lossy()))
+        }
+        _ => error,
+    }
+}
+
+/// The ID today of the ticket that `raw` names in the tasks folder `root`.
+fn stored_id(raw: &str, scope: NumberScope, root: &Path) -> Option<String> {
+    let id = if is_bare_number(raw) { resolve_number(root, raw, scope).ok()? } else { crate::storage::moves::current_id(root, raw) };
+    let found = TaskId::parse(&id).ok()?.locate(root);
+    (!found.is_empty()).then_some(id)
+}
+
 /// The arguments that name tickets, by their clap ID: the ticket a command is
 /// about before the ones it is linked to or placed by.
 const TICKET_ARGS: [&str; 19] = [
@@ -123,7 +153,7 @@ pub fn holder_of_named_ticket(command: &clap::ArgMatches, root: &Path) -> Option
         .flat_map(|arg| levels.iter().filter_map(|level| level.try_get_raw(arg).ok().flatten()).flatten())
         .filter_map(|value| value.to_str())
         .flat_map(crate::utils::tags::split_tag_list)
-        .find(|value| external_tasks::parse(value).is_some() || crate::storage::TaskId::parse(value).is_ok())?;
+        .find(|value| external_tasks::parse(value).is_some() || TaskId::parse(value).is_ok())?;
     if external_tasks::is_local_id(root, id) {
         return Some(format!("{id} belongs to {0}; use --tasks-dir {0}", crate::cli::handlers::trust::quote_word(&root.to_string_lossy())));
     }

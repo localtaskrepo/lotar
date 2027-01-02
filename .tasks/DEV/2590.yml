@@ -4,12 +4,13 @@ priority: Medium
 type: Bug
 reporter: claude
 created: 2027-01-02T01:25:41.166251+00:00
-modified: 2027-01-02T02:56:23.609173+00:00
+modified: 2027-01-02T11:46:38.325822+00:00
 effort: 2.21pt
 relationships:
   related:
   - DEV-2589
   - DEV-2536
+  - DEV-2599
 comments:
 - date: 2027-01-02T01:33:02.043968+00:00
   author: claude
@@ -375,4 +376,9 @@ history:
   - field: tags
     old: security, spare, small-diff, live-closing
     new: security, spare, small-diff
+- at: 2027-01-02T11:46:38.325822+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2599"]}'
 fix_provider: claude

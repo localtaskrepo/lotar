@@ -1,7 +1,7 @@
 //! `lotar task timeline <id>` (DEV-518): what happened on a task, oldest first.
 
 use crate::api_types::{AgentJob, TaskTimeline, TaskTimelineEntry};
-use crate::cli::handlers::task::elsewhere::ReadTarget;
+use crate::cli::handlers::task::elsewhere::{ReadTarget, or_in_main_checkout};
 use crate::cli::project::ProjectResolver;
 use crate::errors::LoTaRResult;
 use crate::output::{OutputFormat, OutputRenderer};
@@ -22,13 +22,13 @@ pub fn handle_timeline(
     let target = ReadTarget::find(id, resolver)?;
     let (id, resolver) = (target.id.as_str(), &target.resolver);
     let project = project.map(|p| crate::utils::project::resolve_project_input(p, resolver.path.as_path()));
+    let missing = |error: String| or_in_main_checkout(target.explain(error), &target.id, project.as_deref(), resolver);
     let id = if is_bare_number(id) {
-        ProjectResolver::new(resolver)?.get_full_task_id(id, project.as_deref()).map_err(|e| target.explain(e.to_string()))?
+        ProjectResolver::new(resolver)?.get_full_task_id(id, project.as_deref()).map_err(|e| missing(e.to_string()))?
     } else {
         id.to_string()
     };
-    let (timeline, left_out) =
-        TaskTimelineService::build_newest(&resolver.path, &id, project.as_deref(), threads, last).map_err(|e| target.explain(e.to_string()))?;
+    let (timeline, left_out) = TaskTimelineService::build_newest(&resolver.path, &id, project.as_deref(), threads, last).map_err(|e| missing(e.to_string()))?;
     target.announce(renderer);
     match renderer.format {
         OutputFormat::Json => renderer.emit_json(&timeline),

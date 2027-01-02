@@ -381,6 +381,12 @@ tickets and other settings come from the worktree's tasks folder, or, when git
 ignores that folder and the worktree has none, from the
 [main checkout's](./precedence.md#tasks-directory-resolution), also for commands
 that change a ticket.
+When the worktree has its own tasks folder and only the main checkout has the
+ticket (it was filed after the worktree's commit), `show`, `status`, `comment`,
+`assignee`, `task edit` and the other commands that open one ticket say `not found`
+and name the main checkout's folder: `The main checkout has <ID>: use --tasks-dir
+<folder>`. They read and change nothing there by themselves, and say nothing of it
+when `--tasks-dir` or `LOTAR_TASKS_DIR` chose the folder.
 Commands that change a ticket (`status`, `assignee`, `comment`, `task edit`, ...)
 refuse one of another repo and write nothing; the error names the repo and the
 `--tasks-dir <folder>` to use.

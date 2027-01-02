@@ -4,7 +4,7 @@ priority: Low
 type: Chore
 reporter: claude
 created: 2027-01-01T12:09:11.562857+00:00
-modified: 2027-01-01T12:33:45.858746+00:00
+modified: 2027-01-02T11:47:00.902076+00:00
 due_date: 2027-01-08
 relationships:
   depends_on:
@@ -12,6 +12,7 @@ relationships:
   related:
   - DEV-2544
   - DEV-2550
+  - DEV-2597
 description: |-
   DEV-2549 added `lotar show <ID> --description` and named it in the built-in job instructions and the lotar-workflow skill. Before it, 35 calls in 30 sessions within two days cut the description, `Done when` or checkboxes out of `lotar show` (DEV-2544, counted by pattern).
 
@@ -27,3 +28,8 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2550"]}'
+- at: 2027-01-02T11:47:00.902076+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2597"]}'

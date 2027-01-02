@@ -4,7 +4,7 @@ priority: High
 type: Feature
 reporter: claude
 created: 2026-12-31T22:53:07.814566+00:00
-modified: 2027-01-01T01:11:56.364456+00:00
+modified: 2027-01-02T11:46:30.646034+00:00
 effort: 3.28pt
 relationships:
   blocks:
@@ -20,6 +20,7 @@ relationships:
   - DEV-2522
   - DEV-2515
   - DEV-1523
+  - DEV-2598
 comments:
 - date: 2026-12-31T23:57:21.172051+00:00
   author: claude
@@ -467,4 +468,9 @@ history:
   - field: tags
     old: agent-jobs, security, spare, critical-change, live-closing
     new: agent-jobs, security, spare, critical-change
+- at: 2027-01-02T11:46:30.646034+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2598"]}'
 fix_provider: claude

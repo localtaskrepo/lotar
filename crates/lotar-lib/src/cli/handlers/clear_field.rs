@@ -3,7 +3,7 @@
 //! requiring `edit` or hand-edited YAML.
 
 use crate::cli::handlers::task::context::TaskCommandContext;
-use crate::cli::handlers::task::elsewhere::refusal;
+use crate::cli::handlers::task::elsewhere::{or_in_main_checkout, refusal};
 use crate::cli::handlers::task::render::{ExplainPlacement, PropertyExplain};
 use crate::errors::LoTaRResult;
 use crate::output::{OutputFormat, OutputRenderer};
@@ -50,7 +50,7 @@ pub fn clear_task_field(
     renderer: &OutputRenderer,
 ) -> LoTaRResult<()> {
     let mut ctx = TaskCommandContext::new(resolver, project, Some(id))?;
-    let elsewhere = |error: String| refusal(id, &resolver.path).unwrap_or(error);
+    let elsewhere = |error: String| refusal(id, &resolver.path).unwrap_or_else(|| or_in_main_checkout(error, id, project, resolver));
     let full_id = ctx.resolve_full_task_id(id, project).map_err(|e| elsewhere(e.to_string()))?;
     let task = TaskService::get(&ctx.storage, &full_id, None).map_err(|e| elsewhere(e.to_string()))?;
     let current = match field {
