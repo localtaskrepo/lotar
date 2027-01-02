@@ -252,6 +252,47 @@ mod tests {
         assert_eq!((many[0].title.as_str(), many[0].body.as_str()), ("4 tickets are waiting for you", "DEMO-1, DEMO-2, DEMO-3, DEMO-4"));
     }
 
+    /// The fields `queue_stall::check` emits; the ticket is the first that waits, not what the message is about.
+    fn stall() -> Vec<Notice> {
+        let data = serde_json::json!({ "ticket_id": "DEMO-9", "queued": 4, "running": 1 });
+        Notice::event(&ApiEvent { kind: "agent_queue_stalled".into(), data })
+    }
+
+    #[test]
+    fn a_queue_stall_says_how_many_jobs_wait_and_run_and_opens_the_agents_page() {
+        assert!(messages(&stall(), &PushOptions::default()).is_empty());
+        let options = PushOptions { queue_stalled: PushLevel::Sound, ..PushOptions::default() };
+        assert_eq!(
+            messages(&stall(), &options),
+            [Message { title: "The agent queue stalled".into(), body: "4 queued, 1 running.".into(), url: "/agents".into(), ..Message::default() }]
+        );
+    }
+
+    #[test]
+    fn more_than_three_notifications_of_different_kinds_come_as_one() {
+        let event = |kind: &str, data| ApiEvent { kind: kind.into(), data };
+        let mut notices = stall();
+        notices.extend(Notice::failure(&event("sync_failed", serde_json::json!({ "remote": "origin", "dry_run": false, "error": "Offline" }))));
+        notices.extend(Notice::event(&event("agent_job_failed", serde_json::json!({ "ticket_id": "DEMO-2" }))));
+        notices.push(waiting("DEMO-1"));
+        let silent = PushLevel::Silent;
+        let mut options = PushOptions { job_failed: silent, queue_stalled: silent, failure: silent, ..PushOptions::default() };
+        // As loud as the loudest of them, the waiting ticket.
+        assert_eq!(
+            messages(&notices, &options),
+            [Message {
+                title: "4 notifications from LoTaR".into(),
+                body: "DEMO-1, DEMO-2, The agent queue stalled, Sync of origin failed".into(),
+                url: "/".into(),
+                ..Message::default()
+            }]
+        );
+        // What a device has off doesn't count.
+        options.waiting = PushLevel::Off;
+        let titles: Vec<_> = messages(&notices, &options).into_iter().map(|message| message.title).collect();
+        assert_eq!(titles, ["DEMO-2: agent job failed", "The agent queue stalled", "Sync of origin failed"]);
+    }
+
     #[test]
     fn what_rules_say_names_the_message_and_is_all_in_it() {
         let rule = |title: &str, body: &str| Notice::new(Topic::Automation, "DEMO-1", title.into(), body);

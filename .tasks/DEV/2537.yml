@@ -1,11 +1,10 @@
 title: List agent_queue_stalled among the SSE event kinds
-status: Merging
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2027-01-01T08:12:19.105427+00:00
-modified: 2027-01-02T02:59:09.580622+00:00
+modified: 2027-01-02T03:01:56.530259+00:00
 effort: 1.67pt
 relationships:
   depends_on:
@@ -80,6 +79,9 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53236794924, on `4c1977ed42e7` before a clean rebase'
+- date: 2027-01-02T03:01:41.947153+00:00
+  author: automation
+  text: DEV-2537 is on main (`@localtaskrepo/lotar` at `54d3e28e3`) and live for the applicable delivery steps.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A13bbf2dc182e7f5d3e8fc34cadc0a8236fcba1ab6445faf079ec7c134595a37b
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A06e704580162f8b2e8b97c40f1af5731ee4757969fd92d3df4a255b4b7cef3d3
@@ -94,7 +96,6 @@ tags:
 - docs
 - spare
 - small-diff
-- live-pending
 history:
 - at: 2027-01-01T08:12:23.547382+00:00
   actor: claude
@@ -184,4 +185,27 @@ history:
   - field: tags
     old: docs, spare, small-diff
     new: docs, spare, small-diff, live-pending
+- at: 2027-01-02T03:01:43.483648+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: docs, spare, small-diff, live-pending
+    new: docs, spare, small-diff, live-closing
+- at: 2027-01-02T03:01:45.455017+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2027-01-02T03:01:56.052024+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2027-01-02T03:01:56.530259+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: docs, spare, small-diff, live-closing
+    new: docs, spare, small-diff
 fix_provider: claude

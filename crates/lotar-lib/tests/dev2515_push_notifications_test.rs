@@ -521,6 +521,97 @@ fn a_device_chooses_what_it_is_told_and_keeps_the_choice() {
     assert!(serve.stop().success());
 }
 
+/// DEV-2538: the end of a job another process runs, which the server reads from the job's log.
+#[test]
+fn a_jobs_end_is_announced_to_followers_and_its_failure_to_all_who_want_it() {
+    let fixture = Fixture::new();
+    for (number, title) in [(1, "Followed"), (2, "Not followed"), (3, "Not followed either")] {
+        fixture.write(number, title, "Todo", "ben");
+    }
+    let logs = fixture.repo.join(".tasks/@agent-logs");
+    std::fs::create_dir_all(&logs).unwrap();
+    let mut serve = fixture.serve();
+    let device = fixture.service.device("phone");
+    subscribe(&serve, &device);
+    choose(&serve, &device, &[("job_failed", json!("sound"))]);
+    post(&serve, "follow", &json!({ "id": "DEMO-1", "following": true }), 200);
+
+    let end_job = |job: &str, ticket: &str, status: &str| {
+        let at = "2026-11-21T10:00:00Z";
+        let lines = [
+            json!({ "type": "header", "job_id": job, "ticket_id": ticket, "runner": "claude", "created_at": at }),
+            json!({ "type": "status", "status": status, "at": at }),
+            json!({ "type": "event", "kind": format!("agent_job_{status}"), "at": at, "message": "", "sequence": 1 }),
+        ];
+        std::fs::write(logs.join(format!("{job}.jsonl")), lines.map(|line| format!("{line}\n")).concat()).unwrap();
+    };
+    let message = |title: &str, body: &str, url: &str| json!({ "title": title, "body": body, "url": url });
+    let mut finished = message("DEMO-1: agent job finished", "Followed", "/task/DEMO-1");
+    finished["silent"] = json!(true);
+
+    // Nothing for DEMO-3: its message would come first, or before the next one.
+    end_job("job-1", "DEMO-3", "completed");
+    end_job("job-2", "DEMO-1", "completed");
+    assert_eq!(fixture.service.next().message, finished);
+
+    end_job("job-3", "DEMO-2", "failed");
+    assert_eq!(fixture.service.next().message, message("DEMO-2: agent job failed", "Not followed", "/task/DEMO-2"));
+    // One message, though it is of two kinds.
+    end_job("job-4", "DEMO-1", "failed");
+    assert_eq!(fixture.service.next().message, message("DEMO-1: agent job failed", "Followed", "/task/DEMO-1"));
+
+    // Without failed jobs, a follower still hears of them, as of any change.
+    choose(&serve, &device, &[]);
+    end_job("job-5", "DEMO-2", "failed");
+    end_job("job-6", "DEMO-1", "failed");
+    let mut failed = message("DEMO-1: agent job failed", "Followed", "/task/DEMO-1");
+    failed["silent"] = json!(true);
+    assert_eq!(fixture.service.next().message, failed);
+    assert!(serve.stop().success());
+}
+
+/// DEV-2538: a sync that could not run, started in another process.
+#[cfg(unix)]
+#[test]
+fn a_sync_that_fails_in_another_process_is_announced_unless_it_is_a_dry_run() {
+    let fixture = Fixture::new();
+    let home = fixture.repo.parent().unwrap();
+    let remotes = "  origin: { provider: github, repo: acme/demo, auth_profile: fixture, mapping: { title: title } }\n";
+    let preview = remotes.replace("origin", "preview");
+    std::fs::write(fixture.repo.join(".tasks/config.yml"), format!("{CONFIG}default.project: DEMO\nremotes:\n{remotes}{preview}")).unwrap();
+    let api = super::dev300_cli_sync_followups_test::failing_server();
+    let profile = format!("auth_profiles:\n  fixture: {{ provider: github, method: token, token_env: dev2538-fake-token, api_url: '{api}' }}\n");
+    std::fs::write(home.join(".lotar"), profile).unwrap();
+    std::fs::set_permissions(home.join(".lotar"), std::os::unix::fs::PermissionsExt::from_mode(0o600)).unwrap();
+    let mut serve = fixture.serve();
+    let device = fixture.service.device("phone");
+    subscribe(&serve, &device);
+    choose(&serve, &device, &[("failure", json!("sound"))]);
+
+    let pull = |args: &[&str]| {
+        let mut cmd = crate::common::lotar_cmd().unwrap();
+        cmd.current_dir(&fixture.repo)
+            .env("LOTAR_PUSH_STATE_DIR", &fixture.state)
+            .env("LOTAR_TEST_FAST_IO", "1")
+            .env("HOME", home)
+            .env("LOTAR_IGNORE_HOME_CONFIG", "0");
+        let out = cmd.arg("pull").args(args).output().unwrap();
+        let text = String::from_utf8_lossy(&out.stderr).into_owned();
+        assert!(!out.status.success() && text.contains("500"), "{args:?}: {text}");
+    };
+    // Not announced: its message would come before the next one.
+    pull(&["preview", "--dry-run"]);
+    pull(&["origin"]);
+    let message = fixture.service.next().message;
+    assert_eq!((&message["title"], &message["url"]), (&json!("Sync of origin failed"), &json!("/")));
+    assert!(message["body"].as_str().unwrap().contains("500"), "{message}");
+
+    // It came once: the next message is about something else.
+    fixture.write(1, "Next", "NeedsAnswer", "ada");
+    assert_eq!(fixture.service.next().message["url"], "/task/DEMO-1");
+    assert!(serve.stop().success());
+}
+
 #[test]
 fn a_rule_that_fails_in_another_process_is_announced() {
     let fixture = Fixture::new();
