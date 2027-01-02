@@ -410,15 +410,17 @@ fn a_filter_that_cannot_be_used_is_a_configuration_error() {
     let set = |path: &str, base: &str, filter: &str| {
         std::fs::write(tasks.join(path), format!("{base}notifications:\n  waiting_filter: '{filter}'\n")).unwrap();
     };
-    for bad in ["tagg:triaged", "tag:", "status:Nowhere"] {
+    for bad in ["tagg:triaged", "tag:", "status:Nowhere", "tag:a OR tag:b", "tag:a AND priority:Medium"] {
         set("config.yml", CONFIG, bad);
         for args in [&["config", "validate", "--global"][..], &["verify"][..]] {
             let (success, text) = run(args);
             assert!(!success, "{bad} {args:?}: {text}");
             assert_eq!(text.matches(&format!("'{bad}' can't be used")).count(), 1, "{args:?}: {text}");
+            let advised = text.contains("between filters is search text. Filters are combined already") && text.contains("tag:a,b.");
+            assert_eq!(advised, bad.contains(' '), "{bad} {args:?}: {text}");
         }
     }
-    for good in ["tag:triaged", "has:waiting", "-tag:later priority:Medium"] {
+    for good in ["tag:triaged", "has:waiting", "-tag:later priority:Medium", "tag:a,b", "tag:a or tag:b", "tag:a \"OR\" tag:b", "login OR oauth"] {
         set("config.yml", CONFIG, good);
         for args in [&["config", "validate", "--global"][..], &["verify"][..]] {
             let (success, text) = run(args);

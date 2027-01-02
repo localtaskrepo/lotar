@@ -671,6 +671,29 @@ pub fn empty_filters(input: &str) -> Vec<EmptyFilter> {
     found
 }
 
+/// The first upper-case `OR` or `AND` directly between two filters in `input`
+/// (DEV-2585). It is search text, no operator. Quoted, in a regular expression
+/// or next to a search word, it is text on purpose and left out.
+pub fn operator_between_filters(input: &str) -> Option<&'static str> {
+    const MARK: &str = "\u{e000}";
+    // `q=` replaces the words.
+    if parse(input).filters.contains_key("q") {
+        return None;
+    }
+    let tokens: Vec<String> = split_top_level(input, char::is_whitespace).into_iter().filter(|token| !token.is_empty()).collect();
+    let is_filter = |token: &str| !parse(token).filters.is_empty();
+    // Not where it is part of a `/regex with spaces/`.
+    let is_word = |index: usize| {
+        let mut marked = tokens.clone();
+        marked[index] = MARK.to_string();
+        SearchQuery::parse(&parse(&marked.join(" ")).text).unscoped_words().any(|word| word == MARK)
+    };
+    tokens.windows(3).enumerate().find_map(|(before, near)| {
+        let operator = ["OR", "AND"].into_iter().find(|operator| near[1] == *operator)?;
+        (is_filter(&near[0]) && is_filter(&near[2]) && is_word(before + 1)).then_some(operator)
+    })
+}
+
 /// The keys of `key=value` filters in `input`, each once, that are no filter,
 /// no built-in field and none of the declared `custom_fields` (DEV-1957).
 /// Where any custom field is allowed, they match only tickets that have one.
@@ -814,6 +837,41 @@ mod tests {
             ["", "tag:ui -tag:a,", "-\"tag:\"", "'tag:'", "title: -title: note: -note:", "/hub -tag: zebra/", "title:/hub tag: zebra/", "-tag:/x/", "-tag="]
         {
             assert_eq!(empty_filters(input), [], "{input}");
+        }
+    }
+
+    #[test]
+    fn an_operator_between_filters_is_found() {
+        for (input, expected) in [
+            ("tag:a OR tag:b", "OR"),
+            ("tag:a  AND  priority:medium", "AND"),
+            ("hub tag:a OR -tag:b", "OR"),
+            ("tag:a tag:b OR area=x login", "OR"),
+            ("login OR oauth tag:a AND status:\"In Progress\"", "AND"),
+            ("/x y/ tag:a OR tag:b", "OR"),
+        ] {
+            assert_eq!(operator_between_filters(input), Some(expected), "{input}");
+        }
+        for input in [
+            "",
+            "OR",
+            "tag:a OR",
+            "OR tag:b",
+            "tag:a,b",
+            "tag:a or tag:b",
+            "tag:a and tag:b",
+            "tag:a \"OR\" tag:b",
+            "tag:a 'AND' tag:b",
+            "\"tag:a OR tag:b\"",
+            "/tag:a OR tag:b/",
+            "/x tag:a OR tag:b y/",
+            "login OR oauth",
+            "login OR tag:b",
+            "tag:a AND login",
+            "tag:a OR OR tag:b",
+            "tag:a OR tag:b q=hub",
+        ] {
+            assert_eq!(operator_between_filters(input), None, "{input}");
         }
     }
 

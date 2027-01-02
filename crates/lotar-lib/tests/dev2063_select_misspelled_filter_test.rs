@@ -179,6 +179,7 @@ fn a_selection_that_finds_nothing_keeps_its_message_and_adds_the_hint() {
             // Nothing found, so nothing is changed: a hint, no refusal.
             ("tag:none -asignee:bob", Some(HINT)),
             ("tag:", Some(EMPTY_HINT)),
+            ("assignee:bob OR assignee:nobody", Some("\"OR\" between filters was searched as text.")),
             ("assignee:nobody", None),
         ] {
             let args = [command, &["--select", query]].concat();

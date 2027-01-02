@@ -91,6 +91,45 @@ fn a_filter_without_a_value_is_named() {
     assert!(!json.contains("has no value"), "{json}");
 }
 
+/// DEV-2585: `OR` and `AND` are no operators.
+#[test]
+fn an_operator_between_filters_is_named_when_nothing_is_found() {
+    let ws = workspace();
+    let hint = |operator: &str| {
+        format!(
+            "\"{operator}\" between filters was searched as text. Filters are combined already: a ticket must match them all. Write several values of one filter in one: tag:a,b."
+        )
+    };
+    for (args, operator) in [
+        (&["assignee:bob OR status:todo"][..], "OR"),
+        (&["assignee:bob", "AND", "status:todo"], "AND"),
+        (&["assignee:bob OR status:todo", "--all-repos"], "OR"),
+    ] {
+        let (text, _) = list(&ws, args);
+        assert!(text.contains("No tasks found matching the search criteria."), "{args:?}: {text}");
+        assert!(text.contains(&hint(operator)) && text.matches("between filters").count() == 1, "{args:?}: {text}");
+    }
+    for query in [
+        "assignee:bob or status:todo",
+        "assignee:bob and status:todo",
+        "assignee:bob \"OR\" status:todo",
+        "/assignee:bob OR assignee:alice/",
+        "giraffe OR zebra",
+        "assignee:bob,alice priority:high",
+    ] {
+        let (text, _) = list(&ws, &[query]);
+        assert!(text.contains("No tasks found matching the search criteria."), "{query}: {text}");
+        assert!(!text.contains("between filters"), "{query}: {text}");
+    }
+    let json = silent_in(ws.path()).text_ok(&["--format", "json", "list", "assignee:bob OR status:todo"]);
+    assert!(!json.contains("between filters"), "{json}");
+    // It stays search text, so a ticket with that text is found, without a hint.
+    let ticket = ws.path().join(".tasks/CP/1.yml");
+    std::fs::write(&ticket, std::fs::read_to_string(&ticket).unwrap().replace("Hub page", "Hub or page")).unwrap();
+    let (text, _) = list(&ws, &["assignee:bob OR status:todo"]);
+    assert!(text.contains("CP-1") && !text.contains("CP-2") && !text.contains("between filters"), "{text}");
+}
+
 #[test]
 fn this_hint_replaces_the_one_for_several_words() {
     let ws = workspace();

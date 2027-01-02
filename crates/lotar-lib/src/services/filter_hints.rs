@@ -2,7 +2,8 @@
 //! query, or one without a value, so it doesn't look like a real "nothing
 //! found" (DEV-1644, DEV-1957, DEV-2057, DEV-2404), and its refusal where the
 //! query picks tickets to change (DEV-2063, DEV-2068). Also what they say when
-//! most results match only in a comment (DEV-2291).
+//! most results match only in a comment (DEV-2291), or when nothing matches a
+//! query with `OR` or `AND` between filters (DEV-2585).
 
 use crate::api_types::TaskDTO;
 use crate::cli::handlers::stats::common::scope_configs;
@@ -13,7 +14,7 @@ use crate::services::task_query::{SortKey, SortSpec};
 use crate::storage::DeletionFilter;
 use crate::storage::layout::ArchiveFilter;
 use crate::storage::manager::Storage;
-use crate::utils::search_syntax::{UnknownKey, empty_filters, undeclared_fields, unknown_keys};
+use crate::utils::search_syntax::{UnknownKey, empty_filters, operator_between_filters, undeclared_fields, unknown_keys};
 use crate::utils::text_search::{SearchQuery, Searchable};
 use crate::workspace::TasksDirectoryResolver;
 use jiff::Timestamp;
@@ -103,7 +104,8 @@ pub fn selected_tasks(
 /// The hints for the query `text`: about every unknown filter after an empty
 /// result, else about the excluded ones that look misspelled, which leave
 /// nothing out. The same for filters without a value, for which the text alone
-/// is enough. `configs` are those the query was resolved with,
+/// is enough. After an empty result also about an `OR` or `AND` between
+/// filters. `configs` are those the query was resolved with,
 /// `project_configs` loads the ones of every listed project, `find` answers a
 /// query over their tickets.
 pub fn filter_hints(
@@ -121,6 +123,9 @@ pub fn filter_hints(
         .collect();
     let empty = empty_filters(text).into_iter().filter(|filter| nothing_found || filter.excluded);
     hints.extend(empty.map(|filter| format!("\"{}:\" has no value, so it can't filter. Write the value right after the colon.", filter.key)));
+    if let Some(operator) = operator_between_filters(text).filter(|_| nothing_found) {
+        hints.push(format!("\"{operator}\" between filters was searched as text. {OPERATOR_ADVICE}"));
+    }
     match absent_fields(text, nothing_found, project_configs, find) {
         Ok(absent) => hints.extend(absent.iter().map(|unknown| format!("No ticket here has a field \"{}\". {}", unknown.key, filter_advice(unknown)))),
         Err(err) => on_error(&err),
@@ -171,6 +176,9 @@ pub fn comment_matches_hint<'a>(
         format!("{only_comments} of {total} match only in a comment. Leave those out with title: or desc:, or put the best matches first with {by_relevance}.")
     })
 }
+
+/// What to write instead of an `OR` or `AND` between filters.
+pub(super) const OPERATOR_ADVICE: &str = "Filters are combined already: a ticket must match them all. Write several values of one filter in one: tag:a,b.";
 
 pub(super) fn declared_fields<'a>(configs: &[&'a ResolvedConfig]) -> Vec<&'a str> {
     configs.iter().flat_map(|config| &config.custom_fields.values).map(String::as_str).filter(|name| *name != "*").collect()

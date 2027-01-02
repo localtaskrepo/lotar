@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2027-01-02T00:12:14.343394+00:00
-modified: 2027-01-02T00:41:08.193455+00:00
+modified: 2027-01-02T01:05:23.465157+00:00
 effort: 2.21pt
 relationships:
   blocks:
@@ -81,9 +81,30 @@ comments:
       reason: the fix agent ran it; no UI file changed
     next: Merge
   job: job-20270102T003722.698Z-44
+- date: 2027-01-02T01:05:22.293737+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: rebasing `agent/DEV-2585` onto `main` conflicts in `crates/lotar-lib/src/services/waiting_filter.rs`, `docs/help/config.md`; lotar aborted the rebase, `agent/DEV-2585` is unchanged.
+
+    - Rebase onto `main` changed nothing (`9241f0843e3a`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 25 min on `9241f0843e3a`: https://github.com/localtaskrepo/lotar/actions/runs/53224420456
+    - `main` moved on during the checks: rebasing again
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53224420456'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53224420456'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53224420456'
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A39ce5b4be789970c4bae6eab53c5d1a0ab6f9cc0195f206c30afda2ed11079ee
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A70842643454bc4c00e42b50e821af12f95f1a6605a02039acef19771a9058615
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1956b5747b17b4ade0296009808cf3c2d903b19dad6228d7a735e83eedcbf0c3
 description: |-
   In the search language, `OR` and `AND` between filters are search text, so `tag:a OR tag:b` finds tickets tagged `a` or `b` that also contain the word "or". `docs/help/list.md` says there is no OR across filters, but nothing tells someone who types it.
 
@@ -190,4 +211,9 @@ history:
   - field: tags
     old: spare, review-passed
     new: spare
+- at: 2027-01-02T01:05:23.465157+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1956b5747b17b4ade0296009808cf3c2d903b19dad6228d7a735e83eedcbf0c3
 fix_provider: claude

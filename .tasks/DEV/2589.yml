@@ -1,0 +1,48 @@
+title: Job limits don't hold for a REST request without an identity, also from a sandboxed job
+status: InProgress
+priority: Medium
+type: Research
+reporter: claude
+assignee: '@research'
+created: 2027-01-02T01:23:06.344496+00:00
+modified: 2027-01-02T01:23:28.764495+00:00
+effort: 2pt
+relationships:
+  related:
+  - standards:STD-1805
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8dd5b1cc601ac0dc539844753c12521bf9e22ce05c086e6191ca5231edeba2a3
+description: |-
+  Read in the source and docs, not tried. The server checks `agent.job_limits` only when a request carries `X-Lotar-Job-Identity` (`api_server.rs`). A sandboxed job can reach the instance's address, so a plain `curl` without that header would count as an unverified web UI request and pass the limits. `docs/help/agent.md` names this for jobs without a sandbox ("It can send the running server a request that looks like the web UI's") and then says a sandbox closes it: "its commands then write through the running instance, which checks each one". That holds for the `lotar` command, not for other programs.
+
+  So making `.tasks` read-only in the sandbox (standards STD-1805) stops direct edits, but not this. `actor_verified: true` on rules still tells such a change from a person's.
+
+  Proposal to weigh: with limits on, the server refuses or restricts a write that shows neither a job's identity, nor the terminal's or a trusted service's key, nor a web UI session.
+
+  ## Done when
+  - [ ] A test shows whether such a request passes the limits.
+  - [ ] If it does: a fix, or a recorded decision to accept it, with `docs/help/agent.md` saying what a sandbox does and doesn't close.
+tags:
+- security
+history:
+- at: 2027-01-02T01:23:07.227654+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@research'
+- at: 2027-01-02T01:23:07.563198+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2pt
+- at: 2027-01-02T01:23:23.552382+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2027-01-02T01:23:28.764495+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8dd5b1cc601ac0dc539844753c12521bf9e22ce05c086e6191ca5231edeba2a3

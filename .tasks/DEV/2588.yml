@@ -1,0 +1,44 @@
+title: task reference add, remove and upload write the ticket files directly, not through the running instance
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2027-01-02T01:23:05.212398+00:00
+modified: 2027-01-02T01:23:50.492457+00:00
+effort: 2.21pt
+relationships:
+  related:
+  - standards:STD-1805
+description: |-
+  Found in a sandboxed Claude job (standards STD-1805, lotar `0.18.0-next.149`). `lotar --verbose task edit` says "Writing through the running instance"; `lotar --verbose task reference add link` and `remove link` don't, and write the file themselves. In the source, `cli/handlers/task/reference.rs` and the MCP reference tools (`mcp/server/handlers/tasks.rs`) call `ReferenceService` and the attachment store directly. The REST routes exist (`/api/tasks/references/...`, `/api/tasks/attachments/upload`). `docs/help/serve.md` doesn't list these commands on either side.
+
+  Why it matters: standards wants to make `.tasks` read-only for sandboxed jobs. Then a job can't attach a link, file or screenshot to its ticket.
+
+  ## Done when
+  - [ ] With a running instance, `lotar task reference add` and `remove` for `link`, `file`, `code` and `attachment`, and `upload`, go through it, as do the MCP reference tools; without an instance they write the files as now.
+  - [ ] A test runs them with a `.tasks` folder the command can't write, and an instance that can.
+  - [ ] `agent.job_limits` gives the same answer as before for the job's own ticket and for another one.
+  - [ ] `docs/help/serve.md` lists them under what goes through the instance.
+tags:
+- health
+- spare
+custom_fields:
+  finding: instance-writes:references
+history:
+- at: 2027-01-02T01:23:06.757506+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.21pt
+- at: 2027-01-02T01:23:50.300110+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2027-01-02T01:23:50.492457+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
