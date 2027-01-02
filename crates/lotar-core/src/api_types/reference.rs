@@ -172,8 +172,8 @@ pub struct LinkReferenceRemoveResponse {
 pub struct CodeReferenceAddRequest {
     pub id: String,
     pub code: String,
-    /// The linked worktree whose files are meant, as an absolute path; the
-    /// checkout of the tasks folder without one.
+    /// The checkout of the repository whose files are meant, as an absolute
+    /// path; the one the instance works on without it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub worktree: Option<String>,
 }
@@ -204,8 +204,8 @@ pub struct FileReferenceAddRequest {
     /// Repository-relative file path (never a managed attachments-store
     /// blob; store content is referenced through attachment endpoints).
     pub path: String,
-    /// The linked worktree whose files are meant, as an absolute path; the
-    /// checkout of the tasks folder without one.
+    /// The checkout of the repository whose files are meant, as an absolute
+    /// path; the one the instance works on without it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub worktree: Option<String>,
 }
@@ -221,8 +221,8 @@ pub struct FileReferenceAddResponse {
 pub struct FileReferenceRemoveRequest {
     pub id: String,
     pub path: String,
-    /// The linked worktree whose files are meant, as an absolute path; the
-    /// checkout of the tasks folder without one.
+    /// The checkout of the repository whose files are meant, as an absolute
+    /// path; the one the instance works on without it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub worktree: Option<String>,
 }

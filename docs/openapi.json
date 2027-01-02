@@ -6985,7 +6985,7 @@
           },
           "worktree": {
             "type": "string",
-            "description": "Absolute path of the linked git worktree whose files are meant, one git lists for this repository; any other folder is refused with 400. Without it, the checkout of the tasks folder."
+            "description": "Absolute path of the checkout whose files are meant: that of the tasks folder or a linked git worktree of its repository; any other folder is refused with 400. Without it, the checkout the instance works on: that of the tasks folder, or the linked worktree the instance was started in."
           }
         },
         "required": [
@@ -7053,7 +7053,7 @@
           },
           "worktree": {
             "type": "string",
-            "description": "Absolute path of the linked git worktree whose files are meant, one git lists for this repository; any other folder is refused with 400. Without it, the checkout of the tasks folder."
+            "description": "Absolute path of the checkout whose files are meant: that of the tasks folder or a linked git worktree of its repository; any other folder is refused with 400. Without it, the checkout the instance works on: that of the tasks folder, or the linked worktree the instance was started in."
           }
         },
         "required": [
@@ -7088,7 +7088,7 @@
           },
           "worktree": {
             "type": "string",
-            "description": "Absolute path of the linked git worktree whose files are meant, one git lists for this repository; any other folder is refused with 400. Without it, the checkout of the tasks folder."
+            "description": "Absolute path of the checkout whose files are meant: that of the tasks folder or a linked git worktree of its repository; any other folder is refused with 400. Without it, the checkout the instance works on: that of the tasks folder, or the linked worktree the instance was started in."
           }
         },
         "required": [

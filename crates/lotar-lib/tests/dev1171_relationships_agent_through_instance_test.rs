@@ -7,7 +7,7 @@ use crate::common;
 use common::TestFixtures;
 use common::cli::queue_lotar;
 use std::io::{BufRead, BufReader};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::mpsc;
 use std::time::Duration;
@@ -54,9 +54,15 @@ impl Drop for Server {
 }
 
 pub(super) fn serve(ws: &Workspace) -> Server {
+    serve_in(ws, &ws.root)
+}
+
+/// [`serve`] started in `dir`.
+pub(super) fn serve_in(ws: &Workspace, dir: &Path) -> Server {
+    let mut command = lotar(ws);
     // Another identity than the CLI's, so the kept author is the sender's.
-    let mut child =
-        lotar(ws).env("LOTAR_DEFAULT_REPORTER", "server").args(["serve", "--port", "0"]).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().unwrap();
+    command.current_dir(dir).env("LOTAR_DEFAULT_REPORTER", "server").args(["serve", "--port", "0"]);
+    let mut child = command.stdout(Stdio::piped()).stderr(Stdio::null()).spawn().unwrap();
     let stdout = child.stdout.take().unwrap();
     let (tx, rx) = mpsc::channel();
     std::thread::spawn(move || {

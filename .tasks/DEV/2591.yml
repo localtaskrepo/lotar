@@ -1,11 +1,10 @@
 title: docs/developers/sse.md lacks usage_changed and waiting_for_you and is behind the help page
-status: Merging
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2027-01-02T02:11:19.751997+00:00
-modified: 2027-01-02T03:07:08.059681+00:00
+modified: 2027-01-02T03:30:55.818824+00:00
 effort: 1.67pt
 relationships:
   depends_on:
@@ -48,6 +47,33 @@ comments:
     - `docs/developers/agent-automation-tracker.md`
     - `docs/developers/sse.md`
   job: job-20270102T030700.572Z-2
+- date: 2027-01-02T03:28:57.851960+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2591` is in `main`.
+
+    - Rebased `agent/DEV-2591` onto `main` (`1a29f621b538`): `73e37c73d9cf`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 22 min on `73e37c73d9cf`: https://github.com/localtaskrepo/lotar/actions/runs/53239938692
+    - Fast-forwarded `main` to `73e37c73d9cf`
+    - Amended the pending `.tasks` changes into the merged commit: `385d3f1564d1`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 385d3f156
+      what: DEV-2591 docs/developers/sse.md lacks usage_changed and waiting_for_you and is behind the help page
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53239938692'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53239938692'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53239938692'
+- date: 2027-01-02T03:30:48.934293+00:00
+  author: automation
+  text: DEV-2591 is on main (`@localtaskrepo/lotar` at `385d3f156`) and live for the applicable delivery steps.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaf74868f89b9f036a3734b63004d63a3ba69a9c4c251392fda6c4eb7f697bb5f
 description: |-
@@ -125,5 +151,34 @@ history:
     new: '@merge'
   - field: tags
     old: docs, spare, docs-only, review-passed
+    new: docs, spare
+- at: 2027-01-02T03:28:59.192038+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: docs, spare
+    new: docs, spare, live-pending
+- at: 2027-01-02T03:30:49.523842+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: docs, spare, live-pending
+    new: docs, spare, live-closing
+- at: 2027-01-02T03:30:50.715744+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2027-01-02T03:30:55.575847+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2027-01-02T03:30:55.818824+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: docs, spare, live-closing
     new: docs, spare
 fix_provider: claude

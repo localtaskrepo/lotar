@@ -4,7 +4,7 @@
 #![cfg(unix)]
 
 use crate::common::env_mutex::EnvVarGuard;
-use crate::dev1171_relationships_agent_through_instance_test::{Server, Workspace, lotar, serve, workspace};
+use crate::dev1171_relationships_agent_through_instance_test::{Server, Workspace, lotar, serve, serve_in, workspace};
 use lotar::api_server::{ApiServer, HttpRequest};
 use lotar::services::agent_queue_service::{canonical_tasks_dir, queue_hash};
 use serde_json::{Value, json};
@@ -335,6 +335,33 @@ fn references_from_a_linked_worktree_name_its_own_files() {
         let (ok, _, stderr) = reference(&ws, &["add", "file", "TEST-1", "src/new.rs"]);
         assert!(!ok && stderr.contains("Reference target not found"), "the main checkout has no such file: {stderr}");
     }
+}
+
+/// The instance runs in a linked worktree, the command in the main checkout:
+/// the main checkout's files are meant (DEV-2592).
+#[test]
+fn references_from_the_main_checkout_name_its_files_with_the_instance_in_a_worktree() {
+    let ws = repository();
+    let worktree = linked_worktree(&ws);
+    std::fs::write(ws.root.join("src/main_only.rs"), "main\nonly\n").unwrap();
+    let _server = serve_in(&ws, &worktree);
+    let absolute = ws.root.join("src/main_only.rs").display().to_string();
+    for (kind, typed, saved) in [
+        ("file", "src/main_only.rs", "src/main_only.rs"),
+        ("file", absolute.as_str(), "src/main_only.rs"),
+        ("code", "src/main_only.rs#2", "src/main_only.rs#2"),
+    ] {
+        let (ok, _, stderr) = reference(&ws, &["add", kind, "TEST-1", typed]);
+        assert!(ok && stderr.contains(NOTE), "{typed}: {stderr}");
+        assert_eq!(references(&ws, 1), json!([{kind: saved}]), "{typed}");
+        let (ok, answer, stderr) = reference(&ws, &["remove", kind, "TEST-1", typed]);
+        assert!(ok && answer["changed"] == true, "{typed}: {stderr}");
+        assert_eq!(references(&ws, 1), json!([]), "{typed}");
+    }
+    let (ok, _, stderr) = reference(&ws, &["add", "code", "TEST-1", "src/a.rs#3"]);
+    assert!(!ok && stderr.contains("Reference line 3 exceeds file length 2"), "{stderr}");
+    let (ok, _, stderr) = reference(&ws, &["add", "file", "TEST-1", "src/new.rs"]);
+    assert!(!ok && stderr.contains("Reference target not found"), "the main checkout has no such file: {stderr}");
 }
 
 /// A request can't make the instance look at a folder git doesn't list as a

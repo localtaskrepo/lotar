@@ -32,8 +32,8 @@ pub struct ReferenceChange {
 
 /// Add or remove one reference of `id` in the files. The caller runs the
 /// post-commit hooks; no lock is held any more when this returns. `worktree`
-/// is the linked worktree whose code a file or code reference names, for a
-/// command that ran in one.
+/// is the checkout whose code a file or code reference names, for a command
+/// that ran in another one than the instance may have.
 pub fn mutate(storage: &mut Storage, id: &str, kind: ReferenceKind, value: &str, add: bool, worktree: Option<&str>) -> LoTaRResult<ReferenceMutationOutcome> {
     match (kind, add) {
         (ReferenceKind::Link, true) => ReferenceService::attach_link_reference(storage, id, value),
@@ -49,17 +49,26 @@ pub fn mutate(storage: &mut Storage, id: &str, kind: ReferenceKind, value: &str,
     }
 }
 
-/// The checkout whose files a reference names. A `worktree` a request names
-/// must be one git lists for the repository of the tasks folder, so no caller
-/// can point the instance at another folder.
+/// The checkout whose files a reference names: without `worktree` the one
+/// this process works on. A `worktree` a request names must be the checkout of
+/// the tasks folder or one git lists for its repository, so no caller can
+/// point the instance at another folder.
 fn repo_root(storage: &Storage, worktree: Option<&str>) -> LoTaRResult<PathBuf> {
     let root = crate::workspace::code_repo_root(&storage.root_path).ok_or("Unable to locate git repository")?;
     let Some(worktree) = worktree else { return Ok(root) };
+    // Git's list leaves out the main checkout of a submodule.
+    let holds_tasks = crate::utils::git::find_repo_root(&storage.root_path).and_then(|top| top.canonicalize().ok());
     Path::new(worktree)
         .canonicalize()
         .ok()
-        .filter(|dir| crate::utils::git::checkout_tops(&root).contains(dir))
+        .filter(|dir| holds_tasks.as_ref() == Some(dir) || crate::utils::git::checkout_tops(&root).contains(dir))
         .ok_or_else(|| LoTaRError::ValidationError(format!("'{worktree}' is not a worktree of this repository")))
+}
+
+/// Whether the repository of `checkout` has a checkout besides it.
+fn has_other_checkouts(checkout: &Path) -> bool {
+    let own = checkout.canonicalize().ok();
+    crate::utils::git::checkout_tops(checkout).iter().any(|top| Some(top) != own.as_ref())
 }
 
 /// Attach or detach a file of the store the task's project configures, under
@@ -97,12 +106,13 @@ pub fn change(storage: &mut Storage, id: &str, kind: ReferenceKind, value: &str,
         }
     };
     let root = storage.root_path.clone();
-    // The instance runs elsewhere: it can't tell which worktree's code is meant.
+    // The instance may run in another checkout of the repository than this
+    // command: it can't tell whose code is meant (DEV-2592).
     if (kind == ReferenceKind::File || (kind == ReferenceKind::Code && add))
-        && crate::workspace::worktree_code_dir(&root).is_some()
-        && let Some(worktree) = crate::workspace::code_repo_root(&root)
+        && let Some(checkout) = crate::workspace::code_repo_root(&root)
+        && has_other_checkouts(&checkout)
     {
-        body["worktree"] = json!(worktree);
+        body["worktree"] = json!(checkout);
     }
     if let Some(answer) = send(&root, project_of(&root, id).as_deref(), note, &format!("/api/tasks/references/{path}"), &body) {
         return data(answer?);
