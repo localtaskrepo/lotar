@@ -4,7 +4,7 @@ priority: Medium
 type: Bug
 reporter: claude
 created: 2027-01-01T11:54:16.481398+00:00
-modified: 2027-01-02T02:36:31.232883+00:00
+modified: 2027-01-02T02:39:08.566503+00:00
 effort: 2.19pt
 relationships:
   related:
@@ -15,6 +15,7 @@ relationships:
   - DEV-2571
   - DEV-2587
   - DEV-1523
+  - DEV-2536
 comments:
 - date: 2027-01-01T12:09:20.174606+00:00
   author: claude
@@ -397,4 +398,9 @@ history:
   - field: tags
     old: critical-change, spare, live-closing
     new: critical-change, spare
+- at: 2027-01-02T02:39:08.566503+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2536"]}'
 fix_provider: claude

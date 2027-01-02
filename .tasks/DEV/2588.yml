@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2027-01-02T01:23:05.212398+00:00
-modified: 2027-01-02T02:17:11.990534+00:00
+modified: 2027-01-02T02:39:08.567640+00:00
 effort: 2.21pt
 relationships:
   blocks:
@@ -14,6 +14,7 @@ relationships:
   - standards:STD-1805
   - DEV-2216
   - DEV-2592
+  - DEV-2536
 comments:
 - date: 2027-01-02T01:40:15.815709+00:00
   author: claude
@@ -272,4 +273,9 @@ history:
   - field: tags
     old: health, spare, review-returned, review-passed
     new: health, spare, review-returned
+- at: 2027-01-02T02:39:08.567640+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2536"]}'
 fix_provider: claude

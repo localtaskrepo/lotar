@@ -5,11 +5,12 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2027-01-02T01:25:41.166251+00:00
-modified: 2027-01-02T02:11:47.534911+00:00
+modified: 2027-01-02T02:39:08.568191+00:00
 effort: 2.21pt
 relationships:
   related:
   - DEV-2589
+  - DEV-2536
 comments:
 - date: 2027-01-02T01:33:02.043968+00:00
   author: claude
@@ -303,4 +304,9 @@ history:
   - field: tags
     old: security, spare, small-diff, review-returned, review-returned-twice, review-passed
     new: security, spare, small-diff, review-returned, review-returned-twice
+- at: 2027-01-02T02:39:08.568191+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2536"]}'
 fix_provider: claude
