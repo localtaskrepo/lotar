@@ -4,6 +4,7 @@ priority: Low
 type: Chore
 reporter: claude
 created: 2027-01-02T15:29:16.598828+00:00
+modified: 2027-01-02T15:52:14.698227+00:00
 due_date: 2027-01-10
 relationships:
   depends_on:
@@ -11,6 +12,7 @@ relationships:
   related:
   - DEV-2487
   - DEV-2552
+  - DEV-2617
 description: |-
   DEV-2609 made `lotar task edit` print the checkbox count, the open boxes and the tags after an edit, so agents needn't print the ticket again. Whether they stop can only be seen in later sessions.
 
@@ -27,3 +29,9 @@ description: |-
   - [ ] Clearly lower: close this. If not, the comment says why agents still print the ticket, with a follow-up ticket for the fix if lotar can change it.
 tags:
 - waits
+history:
+- at: 2027-01-02T15:52:14.698227+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2617"]}'

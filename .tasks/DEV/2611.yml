@@ -1,17 +1,19 @@
 title: Job log shows too small an output size for a T3 tool call harnessmux didn't read to its end
-status: Todo
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2027-01-02T15:12:49.062347+00:00
-modified: 2027-01-02T15:31:12.538238+00:00
+modified: 2027-01-02T15:45:31.171092+00:00
 effort: 2.21pt
 relationships:
   depends_on:
   - harnessmux:HARN-445
   related:
   - harnessmux:HARN-445
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A02d0447a5ccb64e9bb756e41cf28ce0a63ca18b48a6b16a1f5b2d68071aa91f5
 description: |-
   Found in the review of HARN-445 (harnessmux), by reading the code; no test reproduces it yet.
 
@@ -45,3 +47,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2027-01-02T15:45:27.182230+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2027-01-02T15:45:31.171092+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A02d0447a5ccb64e9bb756e41cf28ce0a63ca18b48a6b16a1f5b2d68071aa91f5

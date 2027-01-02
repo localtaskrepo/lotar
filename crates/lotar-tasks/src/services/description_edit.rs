@@ -120,6 +120,13 @@ pub fn count_checkboxes(description: &str) -> (usize, usize) {
     (boxes.iter().filter(|checkbox| checkbox.ticked).count(), boxes.len())
 }
 
+/// The checkboxes not ticked yet: the number `--check` takes and the item's
+/// text on one line.
+pub fn open_checkboxes(description: &str) -> Vec<(usize, String)> {
+    let numbered = checkboxes(description).into_iter().zip(1..);
+    numbered.filter(|(checkbox, _)| !checkbox.ticked).map(|(checkbox, number)| (number, checkbox.text)).collect()
+}
+
 /// The checkboxes in the order they are written. The Markdown parser finds
 /// them, so one shown in a code block or an HTML comment is none.
 fn checkboxes(description: &str) -> Vec<Checkbox> {
@@ -180,6 +187,12 @@ mod tests {
     fn counts_the_ticked_checkboxes() {
         assert_eq!(count_checkboxes(TEXT), (2, 5));
         assert_eq!(count_checkboxes("No boxes, only [x] text."), (0, 0));
+    }
+
+    #[test]
+    fn lists_the_open_checkboxes_with_their_numbers() {
+        let open = [(1, "the `list` command works on wrapped lines"), (3, "nested **bold** item"), (5, "numbered")];
+        assert_eq!(open_checkboxes(TEXT), open.map(|(number, text)| (number, text.to_string())));
     }
 
     fn error(edit: &DescriptionEdit, description: &str) -> String {

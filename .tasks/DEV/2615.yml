@@ -1,0 +1,33 @@
+title: 'Check DEV-2603: do fewer agents open the help of task relationships before they link a ticket?'
+status: Blocked
+priority: Low
+type: Chore
+reporter: claude
+created: 2027-01-02T15:43:03.430002+00:00
+modified: 2027-01-02T15:43:15.847391+00:00
+due_date: 2027-01-10
+relationships:
+  depends_on:
+  - DEV-2603
+  related:
+  - DEV-1757
+description: |-
+  DEV-2603 added two hints to the job prompt (`docs/help/agent-instructions.md`): a `task relationships add ... --kind depends-on   # this ticket waits for <OTHER-ID>` line, and `if it waits: --depends-on <ID>` on the `add` line. This checks whether jobs now open the relationships help less.
+
+  Before (this Mac's Claude and Codex sessions, 2026-12-30 00:00 UTC to 2027-01-02, without sessions that searched transcripts): 152 sessions ran `task relationships add`; 49 of them opened the help of `task relationships` or its `add` first. 61 opened it in all.
+
+  ## Done when
+
+  - [ ] The installed `lotar` has DEV-2603 (`lotar --version`, and the prompt of a recent job shows the line) and has been in use for a week; if not, move the due date to a week after the install.
+  - [ ] The same count over about three days since the install: sessions that ran `task relationships add`, and how many of them opened its help first, compared with 49 of 152 as a share.
+  - [ ] The result is commented here. If the share did not drop clearly, a follow-up ticket names what agents looked for in the help.
+tags:
+- waits
+custom_fields:
+  provider: claudeAgent
+history:
+- at: 2027-01-02T15:43:15.847391+00:00
+  actor: claude
+  changes:
+  - field: field:provider
+    new: claudeAgent

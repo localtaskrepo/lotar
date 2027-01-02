@@ -4,7 +4,7 @@ priority: Low
 type: Feature
 reporter: claude
 created: 2027-01-02T14:11:02.950893+00:00
-modified: 2027-01-02T15:34:12.732192+00:00
+modified: 2027-01-02T15:45:45.493033+00:00
 effort: 3.28pt
 relationships:
   blocks:
@@ -19,6 +19,7 @@ relationships:
   - DEV-2608
   - DEV-1523
   - DEV-2609
+  - DEV-2613
 comments:
 - date: 2027-01-02T14:23:51.585289+00:00
   author: claude
@@ -270,4 +271,9 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2609"]}'
+- at: 2027-01-02T15:45:45.493033+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2613"]}'
 fix_provider: claude

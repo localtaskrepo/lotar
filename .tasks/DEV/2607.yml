@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2027-01-02T14:53:16.574720+00:00
-modified: 2027-01-02T15:18:02.482798+00:00
+modified: 2027-01-02T15:48:42.581401+00:00
 effort: 2.21pt
 relationships:
   related:
@@ -83,6 +83,33 @@ comments:
       reason: (all steps incl. clippy, rustfmt, oxlint, eslint, zizmor, gates)
     next: Merge branch agent/DEV-2607; ticket keeps tag continues for the After install check once installed
   job: job-20270102T150738.711Z-77
+- date: 2027-01-02T15:45:53.030871+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2607` is in `main`.
+
+    - Rebased `agent/DEV-2607` onto `main` (`4430e274feeb`): `3b0349acd598`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 22 min on `3b0349acd598`: https://github.com/localtaskrepo/lotar/actions/runs/53316096398
+    - Fast-forwarded `main` to `3b0349acd598`
+    - Amended the pending `.tasks` changes into the merged commit: `85e86a7aaced`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 85e86a7aa
+      what: 'DEV-2607 A job still can''t correct a ticket it just filed: the rule that sets its effort counts as someone else''s change'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53316096398'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53316096398'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53316096398'
+- date: 2027-01-02T15:48:42.581401+00:00
+  author: automation
+  text: Merged. Waiting for the first lotar next build that holds `85e86a7aa` (schedule `lotar-next-upgrade`, hourly).
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af53b231bb0aba92d8144105a059db61e58411f278072ae735cc8bfa4c368546d
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acc986c82a84f57131fa5e8a0550b33dbb76369ba5d1b5befe0ca868dc227c579
@@ -111,6 +138,7 @@ tags:
 - spare
 - critical-change
 - continues
+- live-pending
 history:
 - at: 2027-01-02T14:53:17.566126+00:00
   actor: claude
@@ -200,4 +228,10 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2610"]}'
+- at: 2027-01-02T15:45:57.962925+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agent-jobs, spare, critical-change, continues
+    new: agent-jobs, spare, critical-change, continues, live-pending
 fix_provider: claude

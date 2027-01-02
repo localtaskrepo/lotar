@@ -1,18 +1,25 @@
+use crate::api_types::TaskDTO;
 use crate::api_types::describe_job_outcome;
 use crate::cli::TaskEditArgs;
 use crate::cli::handlers::CommandHandler;
 use crate::cli::handlers::selection::select_ids;
 use crate::cli::handlers::task::context::TaskCommandContext;
 use crate::cli::handlers::task::mutation::{LoadedTask, ensure_membership, load_task, plan_auto_populate_members, render_edit_preview};
+use crate::cli::handlers::task::show::{brief_line, field_value, ticked_checkboxes};
 use crate::cli::validation::CliValidator;
 use crate::errors::LoTaRResult;
-use crate::services::description_edit::DescriptionEdit;
+use crate::services::description_edit::{DescriptionEdit, open_checkboxes};
 use crate::services::task_edit::TaskEdit;
 use crate::services::task_list::TaskQueryInput;
 use crate::services::task_service::{TaskService, TaskUpdateReceipt};
 use crate::types::custom_value_string;
 use crate::utils::identity::resolve_me_alias_for_project;
 use crate::workspace::TasksDirectoryResolver;
+
+/// Open checkboxes listed after `--check` or `--uncheck`, and the characters
+/// shown of each.
+const OPEN_BOXES_SHOWN: usize = 10;
+const OPEN_BOX_CHARS: usize = 100;
 
 /// Handler for editing tasks
 pub struct EditHandler;
@@ -30,10 +37,19 @@ impl CommandHandler for EditHandler {
         description_edit(&args).validate()?;
         let Some(select) = args.select.as_deref() else {
             let id = args.id.clone().ok_or("Name the task to edit: a task ID, or --select '<query>'")?;
-            let Some((full_id, receipt)) = edit_one(&args, &id, project, resolver, renderer)? else {
+            let mut ctx = TaskCommandContext::new(resolver, project, Some(&id))?;
+            let Some((full_id, receipt)) = edit_one(&args, &id, project, &mut ctx, renderer)? else {
                 return Ok(());
             };
+            // Read again: automation rules may have changed the ticket since.
+            let state = match renderer.format {
+                crate::output::OutputFormat::Json => String::new(),
+                _ => edited_state(&args, &TaskService::get(&ctx.storage, &full_id, None).unwrap_or_else(|_| receipt.dto.clone())),
+            };
             render_edited(renderer, &full_id, receipt);
+            if !state.is_empty() {
+                renderer.emit_raw_stdout(state.trim_end());
+            }
             return Ok(());
         };
 
@@ -64,7 +80,8 @@ impl CommandHandler for EditHandler {
         let mut failed: Vec<(String, String)> = Vec::new();
         let mut dropped_jobs = Vec::new();
         for id in &ids {
-            match edit_one(&args, id, project, resolver, renderer) {
+            let edited = TaskCommandContext::new(resolver, project, Some(id)).and_then(|mut ctx| edit_one(&args, id, project, &mut ctx, renderer));
+            match edited {
                 Ok(Some((full_id, receipt))) => {
                     dropped_jobs.extend(receipt.dropped_job.map(|dropped| (full_id.clone(), dropped)));
                     if receipt.changed {
@@ -164,6 +181,32 @@ fn render_edited(renderer: &crate::output::OutputRenderer, full_id: &str, receip
     }
 }
 
+/// What `task` has now of the checkboxes and tags the edit named, so nobody
+/// has to print it again (DEV-2609).
+fn edited_state(args: &TaskEditArgs, task: &TaskDTO) -> String {
+    let mut out = String::new();
+    let ticks = !args.check.is_empty() || !args.uncheck.is_empty();
+    if (ticks || args.append.is_some() || args.description.is_some())
+        && let Some((done, total)) = ticked_checkboxes(task)
+    {
+        out.push_str(&format!("Checkboxes: {done} of {total}\n"));
+        if ticks {
+            let open = open_checkboxes(task.description.as_deref().unwrap_or_default());
+            for (number, text) in open.iter().take(OPEN_BOXES_SHOWN) {
+                out.push_str(&format!("  Open: {number}. {}\n", brief_line(text, OPEN_BOX_CHARS)));
+            }
+            if open.len() > OPEN_BOXES_SHOWN {
+                out.push_str(&format!("  and {} more open\n", open.len() - OPEN_BOXES_SHOWN));
+            }
+        }
+    }
+    if !args.tags.is_empty() || !args.untag.is_empty() {
+        out.push_str(format!("Tags: {}", field_value(task, "tags")).trim_end());
+        out.push('\n');
+    }
+    out
+}
+
 fn description_edit(args: &TaskEditArgs) -> DescriptionEdit {
     DescriptionEdit { append: args.append.clone(), check: args.check.clone(), uncheck: args.uncheck.clone() }
 }
@@ -174,13 +217,12 @@ fn edit_one(
     args: &TaskEditArgs,
     id: &str,
     project: Option<&str>,
-    resolver: &TasksDirectoryResolver,
+    ctx: &mut TaskCommandContext,
     renderer: &crate::output::OutputRenderer,
 ) -> LoTaRResult<Option<(String, TaskUpdateReceipt)>> {
     let TaskEditArgs { title, task_type, priority, reporter, assignee, effort, due, description, tags, untag, fields, dry_run, .. } = args;
     let dry_run = *dry_run;
-    let mut ctx = TaskCommandContext::new(resolver, project, Some(id))?;
-    let LoadedTask { full_id, project_prefix, mut task } = load_task(&mut ctx, id, project)?;
+    let LoadedTask { full_id, project_prefix, mut task } = load_task(ctx, id, project)?;
 
     let new_names_join = crate::config::members::new_names_join(&ctx.config, &ctx.tasks_dir.path, Some(&project_prefix));
     let stored = task.clone();
@@ -284,8 +326,8 @@ fn edit_one(
     #[expect(clippy::drop_non_drop, reason = "marks where the validator's borrow ends before the configuration is used again")]
     drop(validator);
 
-    plan_auto_populate_members(&mut ctx, &task, &project_prefix);
-    ensure_membership(&ctx, &task, &project_prefix)?;
+    plan_auto_populate_members(ctx, &task, &project_prefix);
+    ensure_membership(ctx, &task, &project_prefix)?;
 
     if dry_run {
         let with_description = description.is_some() || !edit.description.is_empty();

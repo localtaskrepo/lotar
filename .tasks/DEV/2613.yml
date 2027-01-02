@@ -1,12 +1,51 @@
 title: 'Spare pass (2026-12-29, round 18): lotar improvements from agent friction'
-status: Todo
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2027-01-02T15:24:33.819460+00:00
-modified: 2027-01-02T15:24:37.802219+00:00
+modified: 2027-01-02T15:46:48.427143+00:00
 effort: 1.65pt
+relationships:
+  related:
+  - DEV-2616
+  - DEV-1757
+  - DEV-2486
+  - DEV-2526
+  - DEV-2532
+  - DEV-2601
+  - DEV-2606
+comments:
+- date: 2027-01-02T15:45:39.529113+00:00
+  author: claude
+  text: |-
+    One ticket filed; no code changed, nothing to commit.
+
+    - **[DEV-2616](https://lotar.pyxzl.net/task/DEV-2616):** `lotar add` prints the whole description back, which the agent has just written. Since 2026-12-31, 87 of 129 sessions that filed a ticket with `--format json` cut output in that call. The text answer also leaves out tags and links.
+
+    **Looked at, not filed**
+    - **Ticket writes refused by the sandbox's proxy (about 20 sessions):** fixed by DEV-2526.
+    - **`lotar show --fields status,assignee` read as ticket IDs (about 13):** fixed by DEV-2532.
+    - **Jobs failing with "Resource temporarily unavailable" (20 in three days):** DEV-2486 covers it.
+    - **Help of `add`, `comment`, `list` and `task edit`:** still opened most. DEV-1757, DEV-2601 and DEV-2606 cover it.
+    - **`created:` as a search filter doesn't exist:** about 8 sessions in eight days, mostly in this repo. Too rare so far, and the message says it is no filter.
+    - **`lotar task status <ID>` without a status is an error, `lotar status <ID>` prints it:** 3 sessions in eight days, too rare.
+
+    **Read:** the scorecard, the lines naming lotar in both evidence files (long lines cut), `lotar` calls in Claude and Codex sessions of the last eight days, and job logs of the last three days. Counts come from text patterns, so approximate.
+    **Not read:** the rest of both evidence files, Antigravity sessions, outside sources.
+
+    Filed: DEV-2616
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/scorecard.ts
+      result: passed
+    - command: npm run lint, npm run test:changed
+      result: not_run
+      reason: no code changed
+    next: None here; DEV-2616 waits as an unassigned Todo
+  job: job-20270102T154112.152Z-107
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae0997ba4f0e30e65ebb90380cf6bcc77d881022e3c74c8c00409f60afec626dd
 description: |-
   Spare-work pass (lotar-friction) for `~/Development/@localtaskrepo/lotar` (STD-1255).
 
@@ -43,3 +82,33 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2027-01-02T15:42:12.703894+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2027-01-02T15:42:22.659101+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae0997ba4f0e30e65ebb90380cf6bcc77d881022e3c74c8c00409f60afec626dd
+- at: 2027-01-02T15:45:29.145090+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2616"]}'
+- at: 2027-01-02T15:45:45.493725+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1757","DEV-2486","DEV-2526","DEV-2532","DEV-2601","DEV-2606"]}'
+- at: 2027-01-02T15:46:48.427143+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

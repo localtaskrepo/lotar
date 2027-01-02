@@ -1,0 +1,90 @@
+title: lotar add prints the whole description back, so two in three agents cut its answer; the text answer leaves out tags and links
+status: InProgress
+priority: Low
+type: Feature
+reporter: claude
+assignee: '@fix'
+created: 2027-01-02T15:45:25.854510+00:00
+modified: 2027-01-02T15:50:04.964418+00:00
+effort: 3.28pt
+relationships:
+  related:
+  - DEV-2613
+  - DEV-2612
+  - DEV-2609
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A08949bda3cbcc968959c7ce65afb26d2a1fce44e2e6ea6b44b9a60908e3a30c6
+description: |-
+  `lotar add` prints the whole description back, in text and with `--format json`. The agent has just written that text, so it pays for it twice. Most agents therefore cut the answer with `head -c` or `cut -c`. The job prompt itself shows `--format json`, the longer of the two.
+
+  The text answer also leaves out the tags and links of the new ticket, which an agent can't take for granted: rules and defaults may set them.
+
+  Counted in the Claude sessions on this Mac up to 2027-01-02 15:45 UTC. The counts come from text patterns (a pipe anywhere in the same shell call counts as cut), so they are approximate. The few Codex sessions are in the same data.
+
+  - Since 2026-12-31, 129 sessions filed a ticket with `--format json`; 87 of them cut output in that call.
+  - 59 of those answers could be read whole: 1,954 characters in the median, 1,114 of them the description.
+  - Typical: `lotar add "..." --related STAF-340 --format json -D - < t.md | head -c 600`.
+
+  Where:
+
+  - `render_add_success` in `crates/lotar-lib/src/cli/handlers/mod.rs` prints `  Description: ...` and builds the JSON answer.
+  - The prompt line is in `docs/help/agent-instructions.md` (`add "<title>" ... --format json -D - < <file>`).
+  - The help example is in `crates/lotar-lib/src/cli/mod.rs` (`lotar add "Fix login crash" --format json -D - < description.md`).
+
+  **Proposal:** the text answer leaves out the description and names tags and links; the prompt uses the text answer. The JSON answer stays as it is, because scripts read it.
+
+  ```text
+  ✅ Created task: DEV-7
+    Link: https://lotar.example/task/DEV-7
+    Title: Fix login crash
+    Status: Todo
+    Priority: Low
+    Type: Bug
+    Reporter: claude
+    Tags: health
+    Related: DEV-3
+  ```
+
+  Related: DEV-2612 and DEV-2609 add a `Tags:` line to `lotar comment` and `task edit`. Reuse their helper if it has landed.
+
+  ## Done when
+
+  - [ ] A failing test comes first: the text output of `lotar add` with a description of several lines contains that description.
+  - [ ] The text output has no description, neither for a plain new ticket nor for one filed with `--finding`. The other lines stay as they are, the finding line included.
+  - [ ] The text output has a `Tags:` line when the saved ticket has tags, and one line per kind of link it has (related, depends on, parent and so on), named as `lotar show` names them. Without tags or links there is no such line.
+  - [ ] The values are those of the saved ticket, so tags from defaults show too. Changes that rules make after the command ended can't be in it; the help says so.
+  - [ ] Unchanged: `--format json` (also its description), `--dry-run`, error messages and exit codes.
+  - [ ] The `lotar add` line in the job prompt and the example in `lotar add -h` no longer use `--format json`. The option stays documented.
+  - [ ] The help page of `lotar add` shows the new answer.
+  - [ ] A follow-up check ticket, due a week after the change is installed, counts again against 87 of 129.
+tags:
+- cli
+- spare
+history:
+- at: 2027-01-02T15:45:32.948096+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 3.28pt
+- at: 2027-01-02T15:49:03.895967+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli
+    new: cli, spare
+- at: 2027-01-02T15:49:04.879043+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2027-01-02T15:50:01.066134+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2027-01-02T15:50:04.964418+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A08949bda3cbcc968959c7ce65afb26d2a1fce44e2e6ea6b44b9a60908e3a30c6

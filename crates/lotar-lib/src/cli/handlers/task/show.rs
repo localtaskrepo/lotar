@@ -243,7 +243,7 @@ impl Found {
         let from = newest_from(&task.comments, last.unwrap_or(0));
         if brief {
             for comment in &mut task.comments[..from] {
-                comment.text = brief_line(&comment.text);
+                comment.text = brief_line(&comment.text, BRIEF_COMMENT_CHARS);
                 comment.report = None;
                 comment.review = None;
             }
@@ -457,10 +457,10 @@ fn report(mut errors: Vec<LoTaRError>, renderer: &OutputRenderer) -> LoTaRResult
     last.map_or(Ok(()), Err)
 }
 
-/// A comment's first line, cut at [`BRIEF_COMMENT_CHARS`] with `…`.
-fn brief_line(text: &str) -> String {
+/// The first line of `text`, cut at `max` characters with `…`.
+pub(super) fn brief_line(text: &str, max: usize) -> String {
     let line = text.lines().next().unwrap_or_default().trim_end();
-    let cut: String = line.chars().take(BRIEF_COMMENT_CHARS).collect();
+    let cut: String = line.chars().take(max).collect();
     let more = cut.len() < line.len() || text.trim_end().lines().nth(1).is_some();
     if more { format!("{cut}…") } else { cut }
 }
@@ -507,12 +507,12 @@ fn comment_text(index: usize, comment: &TaskComment, open: bool, short_for: Opti
 
 /// How many checkboxes of the description are ticked and how many it has;
 /// `None` without any.
-fn ticked_checkboxes(task: &TaskDTO) -> Option<(usize, usize)> {
+pub(super) fn ticked_checkboxes(task: &TaskDTO) -> Option<(usize, usize)> {
     task.description.as_deref().map(count_checkboxes).filter(|(_, total)| *total > 0)
 }
 
 /// The value of a built-in field as text, empty when it has none.
-fn field_value(task: &TaskDTO, key: &str) -> String {
+pub(super) fn field_value(task: &TaskDTO, key: &str) -> String {
     let numbers = |ids: &[u32]| ids.iter().map(|id| format!("#{id}")).collect::<Vec<_>>().join(", ");
     let text = |value: &Option<String>| value.clone().unwrap_or_default();
     match key {
@@ -724,7 +724,7 @@ fn render_task_text(task: &TaskDTO, tasks_root: &std::path::Path, view: View) ->
             if index < whole_from {
                 let author = comment.author.as_deref().map(|author| format!("{author}: ")).unwrap_or_default();
                 let marker = crate::cli::handlers::comment::comment_marker(comment, open.contains(&index));
-                out.push_str(&format!("  #{}  {}  {marker}{author}{}\n", index + 1, comment.date, brief_line(&comment.text)));
+                out.push_str(&format!("  #{}  {}  {marker}{author}{}\n", index + 1, comment.date, brief_line(&comment.text, BRIEF_COMMENT_CHARS)));
             } else {
                 out.push_str(&comment_text(index, comment, open.contains(&index), short_for));
             }

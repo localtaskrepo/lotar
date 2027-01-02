@@ -136,6 +136,19 @@ lotar task edit [TASK_ID] [--select QUERY] [--title|-T] [--type|-t] [--priority|
   lotar edit DEV-12 --check 1 --check "docs describe it" --append "Checked on macOS only."
   ```
 
+  The text output then says what the ticket has now, so there is no need to print it again:
+
+  ```text
+  ✅ Task 'DEV-12' updated successfully
+  Checkboxes: 2 of 3
+    Open: 3. The help page names the option
+  ```
+
+  - After `--check`, `--uncheck`, `--append` or `--description` it has the count of ticked boxes, as `lotar show --fields checkboxes` does; a description without checkboxes has no such line.
+  - After `--check` or `--uncheck` it also lists the open boxes with the number `--check` takes, each cut to one short line: the first 10, then how many more are open.
+  - After `--tag` or `--untag` it has a `Tags:` line with all tags of the ticket.
+  - The lines also follow `Nothing changed in '<ID>'`, and include what automation rules and other edits changed meanwhile. `--select` and `--dry-run` don't print them; `--format json` has the whole ticket in `task`.
+
   When a value matches no box or more than one, or one box is both checked and unchecked, the command changes nothing and lists the boxes with their numbers. A box already in the wanted state is fine. With `--append`, the boxes are looked up before the text is added.
 - `--append`, `--check` and `--uncheck` change the description as it is stored when the edit is written, so two edits at the same time both stay. They can't be combined with `--description`. With `--select` they apply to every matching task; one where a box can't be told is reported as failed and the others are updated.
 - Validates and normalizes edits in the task's project context, including `@me` handling, before updating through the shared task service.

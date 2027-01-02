@@ -1,0 +1,25 @@
+title: Check that agents stop printing a ticket again after lotar comment
+status: Blocked
+priority: Low
+type: Chore
+reporter: claude
+created: 2027-01-02T15:51:00.630152+00:00
+due_date: 2027-01-10
+relationships:
+  depends_on:
+  - DEV-2612
+  related:
+  - DEV-2614
+description: |-
+  DEV-2612 made `lotar comment` print the ticket's `Status:`, `Assignee:` and `Tags:` after an added comment, so agents needn't print the ticket again. Whether they stop can only be seen in later sessions.
+
+  Before, in the Claude sessions on this Mac that were active in the 24 hours before 2027-01-02 15:20 UTC (text patterns, so approximate; Codex not counted): of 204 sessions that wrote a comment, 125 ran `lotar show` on the same ticket as the next of these lotar commands in the same shell call, 8 more in a later call.
+
+  The due date assumes the change is installed by 2027-01-03. Installed later: move it to a week after the install.
+
+  ## Done when
+
+  - [ ] The same count, over 24 hours of sessions that started after the change was installed, is in a comment next to 125 of 204.
+  - [ ] Clearly lower: close this. If not, the comment says why agents still print the ticket (a filter for checkboxes or open questions is not this change's), with a follow-up ticket for the fix if lotar can change it.
+tags:
+- waits

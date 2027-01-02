@@ -1,24 +1,86 @@
 title: 'Job prompt doesn''t show how to link a ticket to one it waits for: a third of the agents open the relationships help first'
-status: InProgress
+status: Merging
 priority: Low
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2027-01-02T14:16:57.727232+00:00
-modified: 2027-01-02T15:36:30.969435+00:00
+modified: 2027-01-02T15:51:09.705848+00:00
 effort: 3.28pt
 relationships:
   depends_on:
   - DEV-2601
   blocks:
   - DEV-2606
+  - DEV-2615
   related:
   - DEV-2602
   - DEV-1757
   - DEV-2607
   - DEV-2610
+comments:
+- date: 2027-01-02T15:43:27.143784+00:00
+  author: claude
+  text: |-
+    The job prompt now shows how to link a ticket to one it waits for. Not live yet.
+
+    - **Existing ticket:** new line `task relationships add <this ticket> <OTHER-ID> --kind depends-on   # this ticket waits for <OTHER-ID>` in `docs/help/agent-instructions.md`.
+    - **New ticket:** the `add` line's note says `if it waits: --depends-on <ID>`. It is in the note, not in the command, so agents don't copy it onto tickets that wait for nothing.
+    - **Tried on scratch tickets:** `lotar show` lists `Depends on: SCR-2` on both waiting tickets and `Blocks: SCR-1, SCR-3` on the other. A new test runs both forms from the prompt text.
+    - **Length:** 153 characters more (3,098 to 3,251). I raised the limit in the test `built_in_instructions_stay_short` from 3,100 to 3,260.
+    - **Overlap with main:** none. No commit hash: lotar commits when this job ends.
+
+    **Predicts:** the share of sessions that open the `task relationships` help before they link drops from 49 of 152.
+    **Must not change:** the other commands in the prompt, and which tickets start or wait.
+    **Check on:** 2027-01-10, DEV-2615 (it waits for this ticket).
+  report:
+    checks:
+    - command: 'cargo nextest run --workspace (16 tests: instructions_, dev1750, job_instructions)'
+      result: passed
+    - command: node --test scripts/tests/stage-crates.test.mjs
+      result: passed
+    - command: 'npm run lint: frontend, js, prettier, clippy, rustfmt, actionlint, lint:gates'
+      result: passed
+    - command: zizmor (part of npm run lint)
+      result: not_run
+      reason: the sandbox refuses uv's folders; no workflow changed
+    - command: npm run test:changed, 51 tests without a browser
+      result: passed
+    - command: npm run test:changed, 25 smoke tests
+      result: not_run
+      reason: the sandbox refuses the browser start (24) and a folder in /tmp (1)
+    next: Review, then merge; the merge runs the smoke suite outside the sandbox
+  job: job-20270102T153611.250Z-101
+- date: 2027-01-02T15:50:46.720263+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    No findings, no tickets filed. I reviewed `0cb4a831c` (4 files); it merges into `main` without conflicts.
+
+    - **Done when:** all six points are met. The growth is 153 characters (3,098 to 3,251) against "about 150".
+    - **Direction:** I ran both forms on scratch tickets with the installed `lotar`. Both waiting tickets show `Depends on: SCR-2`, and the other shows `Blocks: SCR-1, SCR-3`, as the prompt says.
+    - **Tests:** the new test takes both commands from the prompt text itself, so it fails if the text and the CLI drift apart.
+    - **Must not change:** holds. The other commands in the prompt are the same; on the `add` line only the note after `#` changed.
+    - **Follow-up:** `DEV-2615` is there, due 2027-01-10, waits for this ticket and has the 49 of 152 baseline.
+    - **Gaps closed:** `zizmor` and the 25 smoke tests the fix agent's sandbox blocked ran here and passed.
+  report:
+    checks:
+    - command: 'cargo nextest run --workspace (16 tests: instructions_, dev1750, job_instructions)'
+      result: passed
+    - command: cargo nextest run -p lotar-lib (4 dev18_show tests, which also read the prompt)
+      result: passed
+    - command: node --test scripts/tests/stage-crates.test.mjs
+      result: passed
+    - command: npm run lint (all parts, zizmor included)
+      result: passed
+    - command: npm run test:changed (76 smoke tests)
+      result: passed
+    next: Merge
+  job: job-20270102T154530.080Z-111
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A61c44ff85ee56a88ce3d99bd8c6782caf23b36163ba646407150b330c32670ad
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aab2a9ebc2a787710f4b7346e53954f6ea2931eadbb59cc0ae4f082c110fb939c
 description: |-
   The job prompt (`docs/help/agent-instructions.md`) names `task relationships` only as something to read. It doesn't show how to link a ticket to one it waits for, so jobs open the option help first.
 
@@ -32,12 +94,12 @@ description: |-
 
   ## Done when
 
-  - [ ] The command block in `docs/help/agent-instructions.md` shows `task relationships add ${{ticket.id}} <OTHER-ID> --kind depends-on` and says in a few words which of the two tickets waits.
-  - [ ] The `add` line also names `--depends-on <ID>`.
-  - [ ] Both forms are run against scratch tickets as written, and `lotar show` lists the link in the direction the prompt says.
-  - [ ] The prompt grows by no more than about 150 characters, as every job reads it.
-  - [ ] The test of the built-in prompt (`crates/lotar-agent/src/services/agent_job_service/tests/mod.rs`) checks the new text.
-  - [ ] A follow-up check ticket, due a week after the change is installed, counts the help reads of `task relationships` again against 49 of 152.
+  - [x] The command block in `docs/help/agent-instructions.md` shows `task relationships add ${{ticket.id}} <OTHER-ID> --kind depends-on` and says in a few words which of the two tickets waits.
+  - [x] The `add` line also names `--depends-on <ID>`.
+  - [x] Both forms are run against scratch tickets as written, and `lotar show` lists the link in the direction the prompt says.
+  - [x] The prompt grows by no more than about 150 characters, as every job reads it.
+  - [x] The test of the built-in prompt (`crates/lotar-agent/src/services/agent_job_service/tests/mod.rs`) checks the new text.
+  - [x] A follow-up check ticket, due a week after the change is installed, counts the help reads of `task relationships` again against 49 of 152.
 tags:
 - agent-jobs
 - spare
@@ -89,3 +151,46 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A61c44ff85ee56a88ce3d99bd8c6782caf23b36163ba646407150b330c32670ad
+- at: 2027-01-02T15:43:12.719816+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-2615"]}'
+- at: 2027-01-02T15:43:26.382594+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +6 -6 lines
+- at: 2027-01-02T15:44:23.718984+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2027-01-02T15:45:48.368569+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aab2a9ebc2a787710f4b7346e53954f6ea2931eadbb59cc0ae4f082c110fb939c
+- at: 2027-01-02T15:50:56.821278+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agent-jobs, spare
+    new: agent-jobs, spare, review-passed
+- at: 2027-01-02T15:51:09.705848+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: agent-jobs, spare, review-passed
+    new: agent-jobs, spare
+fix_provider: claude

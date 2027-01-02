@@ -1,16 +1,51 @@
 title: lotar comment doesn't say the ticket's status, assignee and tags, so six in ten agents print the ticket again right after it
-status: Todo
+status: Reviewing
 priority: Low
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2027-01-02T15:17:11.448515+00:00
-modified: 2027-01-02T15:24:30.066670+00:00
+modified: 2027-01-02T15:52:55.482759+00:00
 effort: 3.28pt
 relationships:
+  blocks:
+  - DEV-2617
   related:
   - DEV-2609
   - DEV-2610
+  - DEV-2616
+comments:
+- date: 2027-01-02T15:52:34.856612+00:00
+  author: claude
+  text: |-
+    `lotar comment` now says the ticket's status, assignee and tags after an added comment (not live yet)
+
+    - **Text:** three lines after `Comment added to …`, the same as `lotar show <ID> --fields=status,assignee,tags`. Also after a question (with or without background), an answer and a review.
+    - **JSON:** the values are in a new key `task`. The ticket asked for a top-level `status`, but that key already says `success` and had to stay, so I changed that "Done when" line.
+    - **Unchanged:** lists, edit, delete, restore, `--dry-run` and a repeated question.
+    - **Code:** `comment.rs`, new helper `state_lines` in `task/show.rs`, help in `docs/help/comment.md`. An older test (`dev2338`) listed the exact JSON keys; it now includes `task`.
+    - **Overlap:** DEV-2609 (`d84b288b0`, merging) also changes `task/show.rs`; a trial merge with it and with `main` has no conflict. Both use `field_value`.
+    - **Tests:** the new test failed before the change and passes now. 349 of 352 targeted tests passed; the sandbox stopped the other 3, which start agent jobs or write harnessmux state.
+    - **Follow-up:** DEV-2617 counts again on 2027-01-10.
+    - **Commit:** lotar makes it when this job ends, so there is no hash here.
+  report:
+    checks:
+    - command: targeted cargo nextest (dev2612, comment, help and related)
+      result: passed
+    - command: 3 agent-job tests (a_t3_reviews_own_comment_counts…, a_jobs_comment_carries…, a_second_running_thread…)
+      result: not_run
+      reason: sandbox refuses harnessmux files
+    - command: 'npm run lint parts: frontend, js, fmt, backend, gates, actionlint'
+      result: passed
+    - command: zizmor (lint:workflows)
+      result: not_run
+      reason: sandbox refuses the uv cache; no workflow changed
+    - command: npm run test:changed
+      result: passed
+    next: review
+  job: job-20270102T154012.444Z-106
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ace38c5fbf7d6fa6c7f3e225cf63c4396a93530e3a284b74e7a3495d7fa956ceb
 description: |-
   `lotar comment <ID> ...` answers only `Comment added to <ID> (2 total)`. It doesn't say who has the ticket, in which status, or with which tags. Agents need that before they end a job, so most print the ticket again right after the comment and filter it.
 
@@ -35,14 +70,14 @@ description: |-
 
   ## Done when
 
-  - [ ] A failing test comes first: the text output of `lotar comment` has no status.
-  - [ ] After an added comment the text output has the lines `Status:`, `Assignee:` and `Tags:`, as `lotar show <ID> --fields=status,assignee,tags` prints them, also for a ticket without assignee or tags.
-  - [ ] The same lines follow a question (`--question`, with and without background text), an answer and a review comment.
-  - [ ] The values are those of the saved ticket the command got back, so an answer that changes fields shows the new ones. Changes that rules make after the command ended can't be in it; the help says so.
-  - [ ] Unchanged: listing comments, editing, deleting and restoring one, `--dry-run`, a question identical to an open one, error messages and exit codes.
-  - [ ] `--format json` gets the same three values as `status`, `assignee` and `tags`; its present keys stay as they are.
-  - [ ] The help page that describes `lotar comment` shows the lines.
-  - [ ] A follow-up check ticket, due a week after the change is installed, counts again against 125 of 204.
+  - [x] A failing test comes first: the text output of `lotar comment` has no status.
+  - [x] After an added comment the text output has the lines `Status:`, `Assignee:` and `Tags:`, as `lotar show <ID> --fields=status,assignee,tags` prints them, also for a ticket without assignee or tags.
+  - [x] The same lines follow a question (`--question`, with and without background text), an answer and a review comment.
+  - [x] The values are those of the saved ticket the command got back, so an answer that changes fields shows the new ones. Changes that rules make after the command ended can't be in it; the help says so.
+  - [x] Unchanged: listing comments, editing, deleting and restoring one, `--dry-run`, a question identical to an open one, error messages and exit codes.
+  - [x] `--format json` gets the same three values in a new key `task` (`{"status", "assignee", "tags"}`): the top-level `status` is the result of the command (`success`) already, and the present keys stay as they are.
+  - [x] The help page that describes `lotar comment` shows the lines.
+  - [x] A follow-up check ticket, due a week after the change is installed, counts again against 125 of 204.
 tags:
 - cli
 - spare
@@ -63,3 +98,44 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2027-01-02T15:41:34.674692+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2027-01-02T15:41:49.543954+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ace38c5fbf7d6fa6c7f3e225cf63c4396a93530e3a284b74e7a3495d7fa956ceb
+- at: 2027-01-02T15:45:29.144928+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2616"]}'
+- at: 2027-01-02T15:52:14.697689+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-2617"]}'
+- at: 2027-01-02T15:52:32.574332+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2027-01-02T15:52:34.380038+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +8 -8 lines
+- at: 2027-01-02T15:52:55.482759+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude
