@@ -1,5 +1,5 @@
 use crate::config::types::ResolvedConfig;
-use crate::types::{Priority, TaskStatus, TaskType};
+use crate::types::{Priority, TaskStatus, TaskType, eq_letters};
 use crate::utils::job_identity::guards_field;
 
 struct BranchContext {
@@ -78,11 +78,7 @@ fn alias_lookup<T: Clone>(map: &std::collections::BTreeMap<String, T>, candidate
     if let Some(v) = map.get(trimmed) {
         return Some(v.clone());
     }
-    let needle = trimmed.to_ascii_lowercase();
-    map.iter()
-        .find(|(key, _)| key.trim().eq_ignore_ascii_case(trimmed))
-        .map(|(_, value)| value.clone())
-        .or_else(|| map.iter().find(|(key, _)| key.trim().to_ascii_lowercase() == needle).map(|(_, value)| value.clone()))
+    map.iter().find(|(key, _)| eq_letters(key.trim(), trimmed)).map(|(_, value)| value.clone())
 }
 
 fn alias_prefix_match<T: Clone>(map: &std::collections::BTreeMap<String, T>, branch_lower: &str) -> Option<T> {
@@ -94,7 +90,7 @@ fn alias_prefix_match<T: Clone>(map: &std::collections::BTreeMap<String, T>, bra
         if trimmed.is_empty() {
             continue;
         }
-        let lower = trimmed.to_ascii_lowercase();
+        let lower = trimmed.to_lowercase();
         for sep in ['-', '_', '/'] {
             let mut pattern = lower.clone();
             pattern.push(sep);

@@ -134,7 +134,7 @@ fn named_fields(names: &[String], tickets: &[Found]) -> LoTaRResult<Vec<Field>> 
         let built_in = FIELDS.iter().find(|(key, label)| key.eq_ignore_ascii_case(name) || label.eq_ignore_ascii_case(name));
         let field = match built_in {
             Some((key, label)) => Field::BuiltIn { key, label },
-            None => match custom.iter().find(|known| *known == name).or_else(|| custom.iter().find(|known| known.eq_ignore_ascii_case(name))) {
+            None => match custom.iter().find(|known| *known == name).or_else(|| custom.iter().find(|known| crate::types::eq_letters(known, name))) {
                 Some(known) => Field::Custom((*known).to_string()),
                 None => {
                     if !unknown.contains(&name.as_str()) {
@@ -543,7 +543,7 @@ fn custom_field_name<'a>(task: &'a TaskDTO, name: &'a str) -> &'a str {
     if task.custom_fields.contains_key(name) {
         return name;
     }
-    task.custom_fields.keys().find(|key| key.eq_ignore_ascii_case(name)).map_or(name, String::as_str)
+    task.custom_fields.keys().find(|key| crate::types::eq_letters(key, name)).map_or(name, String::as_str)
 }
 
 /// One line per custom field that is set.

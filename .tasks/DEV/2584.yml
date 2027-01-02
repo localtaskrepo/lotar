@@ -1,0 +1,200 @@
+title: config set notifications.waiting_filter says success for a filter that can't be used, though config validate calls it an error
+status: Merging
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2027-01-02T00:12:07.743743+00:00
+modified: 2027-01-02T00:38:56.577044+00:00
+effort: 2.21pt
+relationships:
+  related:
+  - DEV-2583
+  - DEV-2571
+  - DEV-2585
+comments:
+- date: 2027-01-02T00:27:49.454617+00:00
+  author: claude
+  text: |-
+    Not live yet: `config set notifications.waiting_filter <bad>` still saves the filter, and now warns with the text `config validate` shows.
+
+    - **CLI:** the warning goes to stderr with `--project` and `--global`, on `--dry-run`, and when the same bad value is set again. Exit code stays 0.
+    - **REST and MCP:** the warning is in `warnings` of `POST /api/config/set` and under "Warnings:" in MCP `config_set`.
+    - **No warning** for a good filter, clearing it with `''`, another field, or a global filter that works in at least one project that uses it.
+    - **Where:** `set_warning` in `crates/lotar-lib/src/services/waiting_filter.rs` shares its check with `validate`; called from `config_service.rs` and the CLI's `config/set.rs`.
+    - **One difference from `validate`:** it checks the value you typed, also when a `LOTAR_*` variable or your home config overrides it at the moment.
+    - **Tests:** `dev2584_waiting_filter_set_warning_test.rs`, 4 tests; all failed before the fix and pass now. `docs/help/config.md` says that `config set` warns.
+    - **Overlap with main:** none, merges cleanly. No commit hash: the sandbox can't sign, so the work is staged and lotar commits it when this job ends.
+  report:
+    checks:
+    - command: 'cargo nextest run --cargo-profile dev (dev2584, config, MCP, docs, verify tests: 407)'
+      result: passed
+    - command: npm run lint:frontend, lint:js, fmt:js:check, lint:fmt, lint:backend, lint:gates
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm run lint:workflows
+      result: not_run
+      reason: the sandbox refuses uv's cache (Operation not permitted, ~/.cache/uv); no workflow file changed
+    next: Review, then merge
+  job: job-20270102T001355.224Z-13
+- date: 2027-01-02T00:33:35.720884+00:00
+  author: claude
+  text: |-
+    Overlap with [DEV-2585](https://lotar.pyxzl.net/task/DEV-2585), in progress beside this ticket
+
+    - It changes `resolve` in `crates/lotar-lib/src/services/waiting_filter.rs`: an upper-case `OR`/`AND` between two filters is now an error there, so your `config set` warning covers it without more work.
+    - It also changes the import lines of that file and the "filter that can't be used" bullet in `docs/help/config.md`, which you change too. Whoever merges second keeps both.
+- date: 2027-01-02T00:38:47.660729+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    `config set notifications.waiting_filter` now warns about a filter that can't be used, and still saves it. No findings, no tickets filed.
+
+    - **Read:** the diff of `08b20da67`, this ticket, DEV-2585, and every caller of the config write (CLI, REST, MCP, project creation). All "Done when" points are met, and nothing was added beyond them.
+    - **Tried in a scratch project:** `statuz:x` warns with the same text as `config validate`, with `--dry-run` (nothing written), on saving and when set again; exit 0 each time.
+    - **No false warning:** global `status:Parked`, which only one project has, clearing with `''`, and setting `default.priority` stay silent.
+    - **REST and MCP:** covered by the new test, which passes.
+    - **Failing before the fix:** I didn't rerun the new tests on the old code. Each asserts a warning that the old code had no call to produce.
+    - **Main:** merges cleanly today. DEV-2585 changes the same file and the same line of `docs/help/config.md`; whoever merges second keeps both.
+  report:
+    checks:
+    - command: cargo nextest run (152 related tests, incl. the 4 new)
+      result: passed
+    - command: cargo clippy --workspace --all-targets, cargo fmt --check, prettier on config.md
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: new tests on the code before the fix
+      result: not_run
+      reason: read only, no files changed in review
+    next: merge
+  job: job-20270102T003554.600Z-42
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A129643497da2b520f445f2afeff5ec8e70b7693d3ce7a161a66c50b34e565a0b
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acfc95e6085feca943969dece8cb70de0c87dfe3deb64bd47bea2d22ce2dd12ef
+description: |-
+  `lotar config set notifications.waiting_filter` reports plain success for a filter that can't be used. `config validate` and `verify` call the same value an error, and until it is fixed every ticket that starts waiting is announced. The person who mistyped it hears nothing unless they run one of those.
+
+  Reproduced in a scratch project (0.18.0-next.148; `main` has the same path):
+
+  ```
+  lotar config set notifications.waiting_filter 'statuz:x' --project=ENG
+  ✅ Successfully updated notifications_waiting_filter
+  lotar config validate --project ENG
+  ❌ notifications.waiting_filter: 'statuz:x' can't be used, ...: "statuz:" is no filter. Did you mean "status:"?
+  ```
+
+  `config set default.priority Nope` does warn right after the change ("Validation warnings detected after applying the change").
+
+  Cause: `waiting_filter::validate` (`crates/lotar-lib/src/services/waiting_filter.rs`) is called only by `cli/handlers/config/validate.rs` and `verify_service.rs`. `ConfigService::set_in_scope` (`crates/lotar-lib/src/services/config_service.rs`) returns only the checks of `lotar-core`.
+
+  Proposal: save and warn, as for the default priority. Refusing would block a global filter set before the project's status or field exists.
+
+  ## Done when
+
+  - [x] `config set notifications.waiting_filter <bad>` saves the value, exits 0 and prints the same problem text as `config validate`, as a warning on stderr. Same for an unknown key, a filter without a value and a status the project lacks, with `--project` and `--global`.
+  - [x] `--dry-run` prints the warning and writes nothing; setting the same bad value again still prints it.
+  - [x] A global filter that works in at least one project gives no warning, as in `config validate`.
+  - [x] A good filter, and clearing it with `''`, print no new warning. Setting another field doesn't warn about the filter.
+  - [x] REST `POST /api/config/set` and the MCP config tool return the warning in the field that holds the other validation warnings.
+  - [x] A test that fails before the fix covers the CLI and REST; `docs/help/config.md` ("Which waiting tickets are announced") says that `config set` warns.
+tags:
+- spare
+history:
+- at: 2027-01-02T00:12:20.332032+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.21pt
+- at: 2027-01-02T00:13:52.904238+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2027-01-02T00:13:53.423673+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2027-01-02T00:16:28.329360+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2027-01-02T00:16:49.378808+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A129643497da2b520f445f2afeff5ec8e70b7693d3ce7a161a66c50b34e565a0b
+- at: 2027-01-02T00:27:47.130236+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2027-01-02T00:27:47.586821+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2027-01-02T00:27:47.985388+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2027-01-02T00:27:48.384933+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2027-01-02T00:27:48.829737+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2027-01-02T00:27:49.227236+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2027-01-02T00:28:03.470847+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2027-01-02T00:33:36.555272+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2585"]}'
+- at: 2027-01-02T00:36:02.339203+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acfc95e6085feca943969dece8cb70de0c87dfe3deb64bd47bea2d22ce2dd12ef
+- at: 2027-01-02T00:38:56.217649+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2027-01-02T00:38:56.577044+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
+fix_provider: claude

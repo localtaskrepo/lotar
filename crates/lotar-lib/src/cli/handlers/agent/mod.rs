@@ -89,7 +89,7 @@ impl AgentHandler {
         if let Some(target) = args.assignee.as_deref() {
             let trimmed = target.trim();
             if !trimmed.is_empty() {
-                matches.retain(|task| task.assignee.as_deref().is_some_and(|val| val.eq_ignore_ascii_case(trimmed)));
+                matches.retain(|task| task.assignee.as_deref().is_some_and(|val| crate::types::eq_letters(val, trimmed)));
             }
         }
 

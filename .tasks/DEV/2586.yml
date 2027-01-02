@@ -1,0 +1,130 @@
+title: 'Spare pass (2026-12-29, round 50): repo health and quality for @localtaskrepo/lotar'
+status: Done
+priority: Low
+type: Chore
+reporter: claude
+created: 2027-01-02T00:13:08.220834+00:00
+modified: 2027-01-02T00:24:12.553801+00:00
+effort: 1.67pt
+relationships:
+  related:
+  - DEV-2585
+  - DEV-123
+  - DEV-1439
+  - DEV-1471
+  - DEV-1473
+comments:
+- date: 2027-01-02T00:24:00.576555+00:00
+  author: claude
+  text: |-
+    No new ticket this round: I found no bug that real data reaches. Nothing to commit, this pass changes no code.
+
+    **New this round: the UI in a headless browser**
+    - 15 page addresses at 390 and 1440 px, plus 7 dialogs and panels at 390 px, in a scratch project with long names and URLs. No script errors or failed requests on the pages.
+    - Two places scroll sideways at 390 px, both only with made-up input, so not filed:
+      - Board card: a sprint name that is one long URL. An ordinary long name wraps.
+      - Task panel: an answer option that holds a long URL (`view/components/QuestionPrompt.vue`). The longest word in 6,587 real options (DEV, INBOX, STD) is 35 characters; about 48 fit.
+
+    **Commented on DEV-2585:** `lotar list '(tag:a or tag:b)'` suggests a broken command.
+
+    **Security:** no open code scanning or Dependabot alerts, and no advisories from `npm audit` or `cargo deny`.
+
+    **For the monthly dependency pass**
+    - npm: `jscpd`, `jsdom`, `knip`, `oxlint`, `typescript-eslint`, `vue-router`, `vue-tsc` (minor or patch). TypeScript 7 waits in DEV-123.
+    - cargo, last checked several rounds ago: 27 updates within the allowed versions, among them `tokio` 1.55.1, `jiff` 1.2.0, `ureq` 3.6.1, `flate2` 1.2.0, `serde_json` 1.0.158.
+
+    **Left alone**, from `repos.ts`: DEV-1471 and DEV-1473 are past their due dates, and DEV-1439 names a step no ticket tracks.
+
+    **Also tried or read, no bug found:** sprint, release, relationship, archive, effort and stats commands in the scratch project; the code for sprint drag and drop, saved filters, release tickets and the new git history reader. `jscpd` finds 0.18 % duplicate lines in `view/`.
+
+    **Not covered:** the Agents page, dark mode, test coverage numbers, real Jira or GitHub sync, agent jobs. `scorecard.ts` and the skills `security`, `major-upgrades`, `doc-drift` and `deslop` were not run; I ran single checks directly.
+
+    Filed: none
+  report:
+    checks:
+    - command: node scripts/repos.ts @localtaskrepo/lotar
+      result: failed
+      reason: 2 findings, listed in the comment
+    - command: npm audit
+      result: passed
+    - command: cargo deny check advisories
+      result: passed
+    - command: cargo machete
+      result: passed
+    - command: npx knip
+      result: failed
+      reason: 8 unused exported types, known from earlier rounds
+    - command: npm run lint, npm test, npm run smoke
+      result: not_run
+      reason: no code changed
+    next: None here
+  job: job-20270102T001322.751Z-17
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acc40196c3cdc7d0823fbc920971dd12b9c14c5b9d024237b9ef0ba794543513b
+description: |-
+  Spare-work pass (repo) for `~/Development/@localtaskrepo/lotar` (STD-1255).
+
+  - Reuse existing checks and skills first: `scripts/repos.ts`, `scripts/scorecard.ts`, skills `security`, `major-upgrades`, `doc-drift` and `deslop`.
+  - Look for test gaps, simplify/deslop targets, doc drift, security alerts and dependency freshness.
+  - File up to 3 normal agent tickets (unassigned Todo, clear `## Done when`, no `spare` or `urgent` tag) so they feed the planner.
+  - Do not change code, deploy, publish or send external messages in this pass.
+  - Skip anything already covered by an open ticket.
+  - End your closing comment with `Filed: <ID>, <ID>` (or `Filed: none`), then close this ticket with `lotar status <ID> Done` and `lotar assignee <ID> --clear`.
+tags:
+- spare-pass
+- spare
+custom_fields:
+  finding: spare-pass:2026-12-29:repo:@localtaskrepo_lotar:50
+  provider: claudeAgent
+history:
+- at: 2027-01-02T00:13:10.795618+00:00
+  actor: claude
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2027-01-02T00:13:13.675595+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare-pass
+    new: spare-pass, spare
+- at: 2027-01-02T00:13:14.401086+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 1.67pt
+- at: 2027-01-02T00:13:14.891419+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2027-01-02T00:14:39.596849+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2027-01-02T00:14:43.799709+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acc40196c3cdc7d0823fbc920971dd12b9c14c5b9d024237b9ef0ba794543513b
+- at: 2027-01-02T00:24:00.214918+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2585"]}'
+- at: 2027-01-02T00:24:00.857786+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-123","DEV-1439","DEV-1471","DEV-1473"]}'
+- at: 2027-01-02T00:24:12.553801+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

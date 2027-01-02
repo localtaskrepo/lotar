@@ -1,12 +1,63 @@
 title: 'Spare pass (2026-12-29, round 49): repo health and quality for @localtaskrepo/lotar'
-status: Todo
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2027-01-02T00:04:25.824328+00:00
-modified: 2027-01-02T00:04:29.729618+00:00
+modified: 2027-01-02T00:13:01.328512+00:00
 effort: 1.67pt
+relationships:
+  related:
+  - DEV-2584
+  - DEV-2585
+  - DEV-123
+  - DEV-1439
+  - DEV-1471
+  - DEV-1473
+  - DEV-2561
+comments:
+- date: 2027-01-02T00:12:38.095756+00:00
+  author: claude
+  text: |-
+    Two small bugs filed, both about the new filter for waiting-ticket notifications. Nothing to commit: this pass changes no code.
+
+    - **DEV-2584** (Bug, Low): `lotar config set notifications.waiting_filter` reports success for a mistyped filter, while `config validate` calls it an error. Reproduced in a scratch project.
+    - **DEV-2585** (Bug, Low): `tag:a OR tag:b` searches for the word "or", so it finds nothing and gives no hint. As the notification filter it passes validation and keeps tickets quiet. Round 41 saw the empty list and left it; the filter came later. The list was reproduced, the silence follows from the code.
+
+    **Security:** no open code scanning or Dependabot alerts, and no advisories from `npm audit` or `cargo deny`.
+
+    **For the monthly dependency pass:** `jscpd`, `jsdom`, `knip`, `oxlint`, `typescript-eslint`, `vue-router`, `vue-tsc` (minor or patch). TypeScript 7 waits in DEV-123. Newer cargo versions were not checked.
+
+    **Left alone**, from `repos.ts`: DEV-1471 and DEV-1473 are past their due dates, and DEV-1439 names a step no ticket tracks.
+
+    **Checked, no bug found**
+    - `lotar stats time-in-status` after its speed-up (DEV-2561): same times as the single-ticket command on 16 sampled tickets; 14 days of this repo take about 13 s.
+    - Options in the help pages against the `-h` output of 143 commands.
+
+    **Not covered:** the UI in a browser, test coverage, the `notify` rule action (the installed build doesn't have it yet), real Jira or GitHub sync, agent jobs. `scorecard.ts` and the skills `security`, `major-upgrades`, `doc-drift` and `deslop` were not run; I ran single checks directly.
+
+    Filed: DEV-2584, DEV-2585
+  report:
+    checks:
+    - command: node scripts/repos.ts @localtaskrepo/lotar
+      result: failed
+      reason: 2 findings, listed in the comment
+    - command: npm audit
+      result: passed
+    - command: cargo deny check advisories
+      result: passed
+    - command: cargo machete
+      result: passed
+    - command: npx knip
+      result: failed
+      reason: 8 unused exported types, known from earlier rounds
+    - command: npm run lint, npm test, npm run smoke
+      result: not_run
+      reason: no code changed
+    next: None here; the planner picks up DEV-2584 and DEV-2585
+  job: job-20270102T000523.022Z-12
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aca0c2e4a5e1ed8b31160d86f7dbd760e0d5a51df7d5b39265edfcdf8e06fe20e
 description: |-
   Spare-work pass (repo) for `~/Development/@localtaskrepo/lotar` (STD-1255).
 
@@ -44,3 +95,38 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2027-01-02T00:07:23.877008+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2027-01-02T00:07:27.857486+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aca0c2e4a5e1ed8b31160d86f7dbd760e0d5a51df7d5b39265edfcdf8e06fe20e
+- at: 2027-01-02T00:12:12.211321+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2584"]}'
+- at: 2027-01-02T00:12:19.124163+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2585"]}'
+- at: 2027-01-02T00:12:40.745672+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-123","DEV-1439","DEV-1471","DEV-1473","DEV-2561"]}'
+- at: 2027-01-02T00:13:01.328512+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

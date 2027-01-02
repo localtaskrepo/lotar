@@ -595,7 +595,7 @@ pub fn summarize_sprint_tasks(
     for (id, task) in tasks.iter() {
         let task = sprint_task_view(task, closed);
         let label = if task.status.is_empty() { "Unspecified".to_string() } else { task.status.as_str().to_string() };
-        let key = label.to_ascii_lowercase();
+        let key = crate::types::status_key(&label);
         let is_done = counts_as_done(id, &task, done_sets, closed);
         let entry = status_counts.entry(key.clone()).or_insert_with(|| StatusAggregate { label: label.clone(), count: 0, done_count: 0 });
         entry.count += 1;
@@ -629,8 +629,9 @@ pub fn summarize_sprint_tasks(
         }
     }
 
-    remaining_tasks
-        .sort_by(|a, b| a.status.to_ascii_lowercase().cmp(&b.status.to_ascii_lowercase()).then_with(|| crate::storage::compare_task_ids(&a.id, &b.id)));
+    remaining_tasks.sort_by(|a, b| {
+        crate::types::status_key(&a.status).cmp(&crate::types::status_key(&b.status)).then_with(|| crate::storage::compare_task_ids(&a.id, &b.id))
+    });
 
     blocked_tasks.sort_by(|a, b| crate::storage::compare_task_ids(&a.id, &b.id));
 

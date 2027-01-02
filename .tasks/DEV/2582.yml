@@ -1,17 +1,178 @@
 title: 'Automations page: refusal rules show an empty card, and conditions such as comment.answer are left out of a rule''s sentence'
-status: Todo
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2027-01-02T00:02:55.457395+00:00
-modified: 2027-01-02T00:03:17.959114+00:00
+modified: 2027-01-02T00:40:43.678586+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-955
   - DEV-2572
   - DEV-2581
+  - DEV-2578
+comments:
+- date: 2027-01-02T00:12:48.986954+00:00
+  author: claude
+  text: |-
+    Code is done, not live yet; the 390 px check and the screenshots are open, because no browser starts in this sandbox.
+
+    - **Refusal rules:** "When a change or a new task is about to be saved, if …: then refuse it: “full text”." Other events of the same rule keep their own line.
+    - **Conditions:** `comment.answer`, `review` and `verified`, `questions.open`, `work.landed`, `actor_verified`, `current` and `not` are described by their content, such as "currently status is Todo" or "not (status is Blocked)".
+    - **Agent settings:** `provider`, `session` and `thread_name` are named, alone and beside the others.
+    - **Real rules:** in `.tasks/DEV/automation.yml` (147 rules) no rule is without a step and no "(condition)" or "(…)" is left.
+    - **Rule dialog:** it doesn't offer `updating`; such a rule stays YAML-only and is the same after writing and reading the YAML.
+    - **Tests:** 32 new cases in `view/__tests__/automationRules.spec.ts` fail without the fix. The 390 px case in `smoke/tests/ui.phone-layout.smoke.spec.ts` now has a refusal rule with long words; it hasn't run.
+    - **Files:** `view/utils/automationText.ts` and the two specs. Uncommitted: lotar commits them when this job ends.
+    - **Overlap:** DEV-2578 (`ea8e6ee66`) also changed the phone smoke spec; it merges without conflict.
+    - **My slip:** I wrote scratch files straight into the shared `/tmp/claude-501` and overwrote four left by earlier sessions: `d.mjs`, `new.ts`, `ui.log`, `lint.log`. Their old content is gone; no repo file was touched.
+  report:
+    checks:
+    - command: npm run lint:frontend, lint:js, fmt:js:check, lint:backend, lint:fmt, lint:gates
+      result: passed
+    - command: npm run lint:workflows
+      result: not_run
+      reason: the sandbox refuses uv's folder (zizmor); no workflow changed
+    - command: the 11 UI unit specs test:changed picks (236 tests)
+      result: passed
+    - command: smoke ui.phone-layout and ui.automation
+      result: not_run
+      reason: 'no browser starts (sandbox_apply: Operation not permitted), all 18 failed on that'
+    - command: the other 19 smoke specs test:changed picks
+      result: not_run
+      reason: they need a browser
+    - command: ui-review screenshots
+      result: not_run
+      reason: need a browser
+    next: 'On the normal instance: run npm run test:changed, then attach ui-review''s before/after set of the Automations page'
+  job: job-20270102T000335.406Z-9
+- date: 2027-01-02T00:12:51.421125+00:00
+  author: claude
+  text: |-
+    The Automations page's 390 px smoke check and its before/after screenshots need a browser. The sandbox refuses it: vitest run --config smoke/vitest.config.ts fails with 'sandbox_apply: Operation not permitted'. Where should they run?
+
+    Options:
+    - normal-instance: Run it on the normal instance (recommended)
+    - skip-shots: Skip the screenshots, the merge runs the smoke specs
+  question:
+    options:
+    - key: normal-instance
+      label: Run it on the normal instance
+    - key: skip-shots
+      label: Skip the screenshots, the merge runs the smoke specs
+    recommended: normal-instance
+  job: job-20270102T000335.406Z-9
+- date: 2027-01-02T00:14:30.177046+00:00
+  author: triage
+  text: |-
+    Answer: normal-instance (Run it on the normal instance)
+
+    Run it on the normal instance: the job's sandbox started no browser.
+
+    - Refused: `vitest run --config smoke/vitest.config.ts`, `sandbox_apply: Operation not permitted`
+    - Needed for: the open "Done when" box (no sideways scroll at 390 px) and its before/after screenshots
+    - Next: run `npm run test:changed` on the branch (`b5ef43fd8`), then attach the `ui-review` before/after set of the Automations page
+    - Undo: revert this ticket's commit; no live change
+    - Basis: `docs/decisions/2026-12-30-triage-normal-instance.md` in standards (STD-1667)
+  answer:
+    to: 2027-01-02T00:12:51.421125+00:00
+    choice:
+    - normal-instance
+    note: |-
+      Run it on the normal instance: the job's sandbox started no browser.
+
+      - Refused: `vitest run --config smoke/vitest.config.ts`, `sandbox_apply: Operation not permitted`
+      - Needed for: the open "Done when" box (no sideways scroll at 390 px) and its before/after screenshots
+      - Next: run `npm run test:changed` on the branch (`b5ef43fd8`), then attach the `ui-review` before/after set of the Automations page
+      - Undo: revert this ticket's commit; no live change
+      - Basis: `docs/decisions/2026-12-30-triage-normal-instance.md` in standards (STD-1667)
+- date: 2027-01-02T00:33:13.591863+00:00
+  author: claude
+  text: |-
+    Done, not live yet: every rule's card now says what the rule does, and the page fits at 390 px.
+
+    - **Commit:** `b5ef43fd8`, unchanged in this job; it only lacked the browser checks.
+    - **390 px:** `document.scrollingElement.scrollWidth` is 390, light and dark, also with a 64-letter word and a long URL. The smoke case for it passed.
+    - **Overlap:** DEV-2578 (`ea8e6ee66`, on main) changed the same phone smoke spec; `git merge-tree` shows no conflict.
+    - **Shots:** a made-up workspace with five rules modelled on the real ones. `before` is the UI of the parent commit `9e9c32312`.
+
+    - automations, light, 1920 px: [before](attachment:automations-before-light-1920.42c8b879a9a654ecc87ccebd5a118261.png) · [after](attachment:automations-after-light-1920.3305f5ba6cdf1c346a0a8833b3b0c267.png)
+    - automations, light, 1440 px: [before](attachment:automations-before-light-1440.cb6d7c367266fbb852154c85d1070a1a.png) · [after](attachment:automations-after-light-1440.3abd251d9381f1b6002f289c74ebb59d.png)
+    - automations, light, 390 px: [before](attachment:automations-before-light-390.5f896ae6dd351e8c7c314637cea636a8.png) · [after](attachment:automations-after-light-390.f8029f5d1a8ca85c9fc1fcfa0610b6fd.png)
+    - automations, dark, 1920 px: [before](attachment:automations-before-dark-1920.3adf0797b4c6dcf300d06a44ab3321a1.png) · [after](attachment:automations-after-dark-1920.2d0d408e5529e189f6a41333f33a75be.png)
+    - automations, dark, 1440 px: [before](attachment:automations-before-dark-1440.58aa4d04016f9edf19c186bc2c17343c.png) · [after](attachment:automations-after-dark-1440.03a21b0d8668a474f19c4d68b7f01281.png)
+    - automations, dark, 390 px: [before](attachment:automations-before-dark-390.48e4f988a6750e5f62a5c709c69f45bc.png) · [after](attachment:automations-after-dark-390.25bfa04eb41ff05ef0e66d15d6e42c6c.png)
+    - viewport-automations, light, 390 px: [before](attachment:viewport-automations-before-light-390.585b639b172c0df1c02dbe47c2539476.png) · [after](attachment:viewport-automations-after-light-390.abfac2179b8b06c9f5d2652db2dd624d.png)
+    - viewport-automations, dark, 390 px: [before](attachment:viewport-automations-before-dark-390.3e56db918431f79a28f03155f27e96ab.png) · [after](attachment:viewport-automations-after-dark-390.0e3c0b599db0f2f7f3c53d5d46748fb1.png)
+  report:
+    commits:
+    - hash: b5ef43fd8
+      what: describe refusal rules, comment, question, work, current and not conditions, and agent settings
+    checks:
+    - command: npm run test:changed (UI unit specs and 21 smoke files, 70 smoke tests)
+      result: passed
+    - command: npm run lint (with lint:workflows)
+      result: passed
+    - command: ui-review screenshots, 16, no sideways scroll
+      result: passed
+    - command: Lighthouse agentic-browsing and agent-browser snapshot
+      result: not_run
+      reason: only sentence text changed, no controls
+    next: Review, then merge
+  job: job-20270102T001744.699Z-26
+- date: 2027-01-02T00:37:19.318447+00:00
+  author: automation
+  text: 'Screenshot check passed: 16 shots, 2 views; the review starts (STD-1041)'
+  job: job-20270102T003652.749Z-43
+- date: 2027-01-02T00:40:35.337793+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    Every "Done when" point holds, and I found nothing to fix or file.
+
+    - **Read:** `b5ef43fd8` (3 files, the only commit), the Rust fields in `crates/lotar-agent/src/automation/types.rs`, and `docs/help/automation.md`. The new sentences say what the fields mean.
+    - **Tests prove the fix:** with the old `automationText.ts`, 32 tests in `automationRules.spec.ts` fail; with the new one all pass.
+    - **Real rules:** all 147 rules of this repo's `automation.yml` have a trigger and a step, with no "(condition)" or "(…)" left. The branch's Automations page shows all 147 cards from a copy of that file.
+    - **Rule dialog:** `automationRules.ts` is unchanged, `updating` isn't offered, and such a rule stays YAML-only.
+    - **Screens:** I read the fix agent's before/after shots and took my own in light and dark at 1920, 1440 and 390 px. No visible problem; the page is 390 px wide at 390 px, also with a 64-letter word and a long URL.
+    - **Main:** it has one newer commit, `ea8e6ee66` (DEV-2578); the branch merges without conflict.
+    - **My slip:** one scratch script ran `npx esbuild`, which downloaded `esbuild@0.28.2` outside the `try.ts` box. I switched to the repo's own `rolldown`; no repo file changed.
+  report:
+    checks:
+    - command: vitest automationRules and Automation* unit specs (150 tests)
+      result: passed
+    - command: smoke ui.phone-layout (5) and ui.automation (13), UI built from the branch
+      result: passed
+    - command: npm run lint:frontend; oxlint and prettier on the changed files
+      result: passed
+    - command: npm run test:changed in full, lint:backend
+      result: not_run
+      reason: the fix agent ran them, the merge runs the full suites
+  job: job-20270102T003743.650Z-45
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae0f05d0712d0c7c023370af014d1e7a1eb95a009e6bbf77edba3653603d5174c
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6885ff5c078d0bb14d88c4aad09baa059324d11341cdc8c8368ae75cff765da6
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A82e9b415c9bf6e1f59df4a1c3f0493cb79077316b77f01b84db5f47a525519dc
+- attachment: automations-after-dark-1440.03a21b0d8668a474f19c4d68b7f01281.png
+- attachment: automations-after-dark-1920.2d0d408e5529e189f6a41333f33a75be.png
+- attachment: automations-after-dark-390.25bfa04eb41ff05ef0e66d15d6e42c6c.png
+- attachment: automations-after-light-1440.3abd251d9381f1b6002f289c74ebb59d.png
+- attachment: automations-after-light-1920.3305f5ba6cdf1c346a0a8833b3b0c267.png
+- attachment: automations-after-light-390.f8029f5d1a8ca85c9fc1fcfa0610b6fd.png
+- attachment: automations-before-dark-1440.58aa4d04016f9edf19c186bc2c17343c.png
+- attachment: automations-before-dark-1920.3adf0797b4c6dcf300d06a44ab3321a1.png
+- attachment: automations-before-dark-390.48e4f988a6750e5f62a5c709c69f45bc.png
+- attachment: automations-before-light-1440.cb6d7c367266fbb852154c85d1070a1a.png
+- attachment: automations-before-light-1920.42c8b879a9a654ecc87ccebd5a118261.png
+- attachment: automations-before-light-390.5f896ae6dd351e8c7c314637cea636a8.png
+- attachment: viewport-automations-after-dark-390.0e3c0b599db0f2f7f3c53d5d46748fb1.png
+- attachment: viewport-automations-after-light-390.abfac2179b8b06c9f5d2652db2dd624d.png
+- attachment: viewport-automations-before-dark-390.3e56db918431f79a28f03155f27e96ab.png
+- attachment: viewport-automations-before-light-390.585b639b172c0df1c02dbe47c2539476.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af72370e123d95d9c6574378ceadd4b5dd624a575aed7e0b5cb89f8c07fac5608
 description: |-
   The Automations page describes each rule in plain sentences, and the help says it "lists every rule as plain sentences" (`docs/help/automation.md:5`). Some parts of a rule are left out without a word, so the card is empty or says the rule does more than it does.
 
@@ -28,15 +189,18 @@ description: |-
 
   ## Done when
 
-  - [ ] A rule with `updating: { refuse: <text> }` shows a sentence that says when it applies (before a change or a new ticket is saved) and quotes the text. A rule with `updating` and other events shows a line for each.
-  - [ ] `comment.answer`, `comment.review` and `comment.verified` are each described, also together with `author`.
-  - [ ] `questions.open` (a number and bounds), `work.landed` (true and false), `actor_verified`, `current` and `not` are described by their content, without "(condition)" or "(…)".
-  - [ ] `agent.provider`, `agent.session` and `agent.thread_name` are described, alone and beside `model`, `effort` or `prompt`.
-  - [ ] The rule dialog doesn't change: these rules stay YAML-only, and saving another rule leaves them as they were.
-  - [ ] Unit tests in `view/__tests__/automationRules.spec.ts` cover each case above and fail without the fix.
-  - [ ] The longer sentences don't make the Automations page scroll sideways at 390 px.
+  - [x] A rule with `updating: { refuse: <text> }` shows a sentence that says when it applies (before a change or a new ticket is saved) and quotes the text. A rule with `updating` and other events shows a line for each.
+  - [x] `comment.answer`, `comment.review` and `comment.verified` are each described, also together with `author`.
+  - [x] `questions.open` (a number and bounds), `work.landed` (true and false), `actor_verified`, `current` and `not` are described by their content, without "(condition)" or "(…)".
+  - [x] `agent.provider`, `agent.session` and `agent.thread_name` are described, alone and beside `model`, `effort` or `prompt`.
+  - [x] The rule dialog doesn't change: these rules stay YAML-only, and saving another rule leaves them as they were.
+  - [x] Unit tests in `view/__tests__/automationRules.spec.ts` cover each case above and fail without the fix.
+  - [x] The longer sentences don't make the Automations page scroll sideways at 390 px.
 tags:
 - spare
+- ui
+custom_fields:
+  provider: claudeAgent
 history:
 - at: 2027-01-02T00:02:59.894171+00:00
   actor: claude
@@ -59,3 +223,170 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2027-01-02T00:06:22.358442+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2027-01-02T00:06:29.666681+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae0f05d0712d0c7c023370af014d1e7a1eb95a009e6bbf77edba3653603d5174c
+- at: 2027-01-02T00:12:41.804792+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2027-01-02T00:12:43.106484+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2027-01-02T00:12:44.090071+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2027-01-02T00:12:44.943471+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2027-01-02T00:12:45.743737+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2027-01-02T00:12:46.672965+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2027-01-02T00:12:47.616706+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare
+    new: spare, ui
+- at: 2027-01-02T00:12:48.454302+00:00
+  actor: claude
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2027-01-02T00:12:50.061966+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2578"]}'
+- at: 2027-01-02T00:13:21.172892+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2027-01-02T00:13:22.730280+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare, ui
+    new: spare, ui, triage-start
+- at: 2027-01-02T00:13:24.104143+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@triage'
+  - field: tags
+    old: spare, ui, triage-start
+    new: spare, ui
+- at: 2027-01-02T00:13:45.306774+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare, ui
+    new: spare, ui, triaged
+- at: 2027-01-02T00:13:47.315291+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6885ff5c078d0bb14d88c4aad09baa059324d11341cdc8c8368ae75cff765da6
+- at: 2027-01-02T00:14:42.714976+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Todo
+  - field: assignee
+    old: '@triage'
+    new: '@fix'
+- at: 2027-01-02T00:14:44.686754+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare, ui, triaged
+    new: spare, ui
+- at: 2027-01-02T00:18:10.160494+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2027-01-02T00:18:16.637336+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A82e9b415c9bf6e1f59df4a1c3f0493cb79077316b77f01b84db5f47a525519dc
+- at: 2027-01-02T00:32:59.254873+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automations-after-dark-1440.03a21b0d8668a474f19c4d68b7f01281.png, attachment:automations-after-dark-1920.2d0d408e5529e189f6a41333f33a75be.png, attachment:automations-after-dark-390.25bfa04eb41ff05ef0e66d15d6e42c6c.png, attachment:automations-after-light-1440.3abd251d9381f1b6002f289c74ebb59d.png, attachment:automations-after-light-1920.3305f5ba6cdf1c346a0a8833b3b0c267.png, attachment:automations-after-light-390.f8029f5d1a8ca85c9fc1fcfa0610b6fd.png, attachment:automations-before-dark-1440.58aa4d04016f9edf19c186bc2c17343c.png, attachment:automations-before-dark-1920.3adf0797b4c6dcf300d06a44ab3321a1.png, attachment:automations-before-dark-390.48e4f988a6750e5f62a5c709c69f45bc.png, attachment:automations-before-light-1440.cb6d7c367266fbb852154c85d1070a1a.png, attachment:automations-before-light-1920.42c8b879a9a654ecc87ccebd5a118261.png, attachment:automations-before-light-390.5f896ae6dd351e8c7c314637cea636a8.png, attachment:viewport-automations-after-dark-390.0e3c0b599db0f2f7f3c53d5d46748fb1.png, attachment:viewport-automations-after-light-390.abfac2179b8b06c9f5d2652db2dd624d.png, attachment:viewport-automations-before-dark-390.3e56db918431f79a28f03155f27e96ab.png, attachment:viewport-automations-before-light-390.585b639b172c0df1c02dbe47c2539476.png
+- at: 2027-01-02T00:32:59.657520+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2027-01-02T00:33:25.324210+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2027-01-02T00:37:23.314977+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2027-01-02T00:37:53.745126+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af72370e123d95d9c6574378ceadd4b5dd624a575aed7e0b5cb89f8c07fac5608
+- at: 2027-01-02T00:40:43.293786+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare, ui
+    new: spare, ui, review-passed
+- at: 2027-01-02T00:40:43.678586+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, ui, review-passed
+    new: spare, ui
+fix_provider: claude

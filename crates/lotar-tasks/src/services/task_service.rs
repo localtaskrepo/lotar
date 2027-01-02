@@ -619,7 +619,7 @@ pub fn strip_author_prefix<'a>(text: &'a str, author: Option<&str>) -> LoTaRResu
         return Ok(text);
     };
     let start = text.trim_start();
-    if !start.get(..author.len()).is_some_and(|head| head.eq_ignore_ascii_case(author)) {
+    if !start.get(..author.len()).is_some_and(|head| crate::types::eq_letters(head, author)) {
         return Ok(text);
     }
     let rest = &start[author.len()..];
@@ -3225,7 +3225,7 @@ impl TaskService {
             // prefix (or nothing) as its name. A name that says the same in
             // other case stays as written (DEV-407).
             let current = named.project_name.trim();
-            let carries_prefix = (current.is_empty() || current.eq_ignore_ascii_case(project)) && !current.eq_ignore_ascii_case(name);
+            let carries_prefix = (current.is_empty() || crate::types::eq_letters(current, project)) && !crate::types::eq_letters(current, name);
             let renamed = !crate::utils::paths::project_config_path(tasks_root, project).is_file() || carries_prefix;
             if renamed {
                 named.project_name = name.to_string();

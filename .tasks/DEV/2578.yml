@@ -1,15 +1,16 @@
 title: 'Rule dialog at 390px: the comment box is only 90 px wide, about seven letters a line'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2027-01-01T23:38:59.987983+00:00
-modified: 2027-01-01T23:47:07.950129+00:00
+modified: 2027-01-02T00:12:56.935797+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2577
+  - DEV-1523
+  - DEV-2582
 comments:
 - date: 2027-01-01T23:43:36.166762+00:00
   author: claude
@@ -117,6 +118,47 @@ comments:
       reason: the merge runs them
     next: Merge
   job: job-20270101T234357.971Z-3
+- date: 2027-01-02T00:08:32.863616+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2578` is in `main`.
+
+    - Rebase onto `main` changed nothing (`64f543fb343a`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 18 min on `64f543fb343a`: https://github.com/localtaskrepo/lotar/actions/runs/53218461715
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2578` onto `main` (`9e9c323125a4`): `6280eec46705`
+    - The CI run passed on `64f543fb343a`, and the rebase onto `main` was clean: `6280eec46705` landed without a new run
+    - Fast-forwarded `main` to `6280eec46705`
+    - Amended the pending `.tasks` changes into the merged commit: `ea8e6ee66634`
+    - Left pending `.tasks` changes in the working tree for the next commit:
+    ```
+    M .tasks/DEV/2582.yml
+    ```
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: ea8e6ee66
+      what: 'DEV-2578 Rule dialog at 390px: the comment box is only 90 px wide, about seven letters a line'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53218461715, on `64f543fb343a` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53218461715, on `64f543fb343a` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53218461715, on `64f543fb343a` before a clean rebase'
+- date: 2027-01-02T00:12:30.350269+00:00
+  author: automation
+  text: DEV-2578 is on main (`@localtaskrepo/lotar` at `ea8e6ee66`, `step lotar` at `ea8e6ee66`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: ea8e6ee666344043a6c1c6feb89d33b6c143fc28
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3a9ba70838daad283466ca6ea97f29ff4f05bf9a6d58c463724c419fa6899b8f
 - attachment: rule-agent-prompt-after-dark-1440.9c42d03ee56a17ce903b8c3d1b56a894.png
@@ -168,6 +210,8 @@ references:
 - attachment: rule-set-text-before-light-1920.f420356b558792c8bc9f0b18e41f6f47.png
 - attachment: rule-set-text-before-light-390.fce840ef5b257c40f8393e3405aff76e.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad2370d936f374670d4ce15d4b2e01b79ae84185638fe44d2c1a8aabc3a14394a
+releases:
+- 34
 description: |-
   Found in the review of DEV-2577; not caused by it.
 
@@ -505,5 +549,49 @@ history:
     new: '@merge'
   - field: tags
     old: ui, automations-page, spare, review-passed
+    new: ui, automations-page, spare
+- at: 2027-01-02T00:08:34.503319+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, automations-page, spare
+    new: ui, automations-page, spare, live-pending
+- at: 2027-01-02T00:12:29.251261+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2027-01-02T00:12:31.866698+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2027-01-02T00:12:34.011164+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, automations-page, spare, live-pending
+    new: ui, automations-page, spare, live-closing
+- at: 2027-01-02T00:12:39.025669+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2027-01-02T00:12:50.060099+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2582"]}'
+- at: 2027-01-02T00:12:56.355518+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2027-01-02T00:12:56.935797+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, automations-page, spare, live-closing
     new: ui, automations-page, spare
 fix_provider: claude

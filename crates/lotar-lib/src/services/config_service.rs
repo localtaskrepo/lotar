@@ -177,7 +177,7 @@ impl ConfigService {
 
         // Ensure the project name does not collide with existing prefixes or names.
         for (prefix, _) in crate::utils::store_folders::project_dirs(tasks_dir) {
-            if prefix.eq_ignore_ascii_case(trimmed) {
+            if crate::types::eq_letters(&prefix, trimmed) {
                 return Err(LoTaRError::ValidationError(format!(
                     "Project name '{}' conflicts with existing prefix '{}'. Choose a different name.",
                     trimmed, prefix
@@ -185,7 +185,7 @@ impl ConfigService {
             }
 
             if let Ok(cfg) = crate::config::persistence::load_project_config_from_dir(&prefix, tasks_dir)
-                && cfg.project_name.eq_ignore_ascii_case(trimmed)
+                && crate::types::eq_letters(&cfg.project_name, trimmed)
             {
                 return Err(LoTaRError::ValidationError(format!("Project '{}' already exists.", cfg.project_name)));
             }
@@ -456,7 +456,7 @@ fn offered_custom_fields<'a, F: IntoIterator<Item = (&'a String, &'a crate::type
     let mut offered: Vec<String> = Vec::new();
     for name in declared {
         let name = name.trim();
-        if !name.is_empty() && !offered.iter().any(|known| known.eq_ignore_ascii_case(name)) {
+        if !name.is_empty() && !offered.iter().any(|known| crate::types::eq_letters(known, name)) {
             offered.push(name.to_string());
         }
     }
@@ -482,7 +482,7 @@ fn offered_custom_fields<'a, F: IntoIterator<Item = (&'a String, &'a crate::type
             let spelling = spellings.into_iter().max_by(|a, b| a.1.cmp(&b.1).then_with(|| b.0.cmp(&a.0)))?.0;
             Some((count, spelling))
         })
-        .filter(|(_, name)| !offered.iter().any(|known| known.eq_ignore_ascii_case(name)))
+        .filter(|(_, name)| !offered.iter().any(|known| crate::types::eq_letters(known, name)))
         .collect();
     scanned.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
     offered.extend(scanned.into_iter().map(|(_, name)| name));

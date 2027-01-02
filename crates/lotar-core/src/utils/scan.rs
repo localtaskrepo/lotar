@@ -71,7 +71,7 @@ pub fn scan_config_from_manager(manager: &crate::config::manager::ConfigManager,
 pub fn merge_signal_words(signal_words: &[String], issue_type_words: &[String]) -> Vec<String> {
     let mut merged = signal_words.to_vec();
     for word in issue_type_words {
-        if !merged.iter().any(|existing| existing.eq_ignore_ascii_case(word)) {
+        if !merged.iter().any(|existing| crate::types::eq_letters(existing, word)) {
             merged.push(word.clone());
         }
     }

@@ -1,0 +1,36 @@
+title: lotar list '(tag:a OR tag:b)' suggests a command that can't work
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2027-01-02T00:40:53.178994+00:00
+modified: 2027-01-02T00:40:55.029400+00:00
+effort: 2.21pt
+relationships:
+  depends_on:
+  - DEV-2585
+  related:
+  - DEV-2585
+description: |-
+  Parentheses around filters make them search words. When nothing matches, the "for any of them" hint (`crates/lotar-lib/src/cli/handlers/task/search.rs:472`) builds a command from the pieces:
+
+  ```
+  lotar list '(tag:a OR tag:b)'
+    -> Every word must match; for any of them: lotar list '/\(tag:a|OR/ tag:b)'
+  ```
+
+  That command looks for the text `(tag:a` or `OR` and the text `tag:b)`. The hint for `OR`/`AND` between filters (DEV-2585) doesn't appear, because `(tag:a` is no filter. Lower-case `or` gives the same suggestion. Found in the review of DEV-2585; the suggestion is older than that branch.
+
+  ## Done when
+
+  - [ ] An empty result for `(tag:a OR tag:b)` no longer suggests a regular expression made of filter pieces; it says that parentheses don't group filters and to write `tag:a,b`.
+  - [ ] Plain words in parentheses keep a hint that works, and the results of every query are unchanged.
+  - [ ] A test covers both.
+tags:
+- search
+history:
+- at: 2027-01-02T00:40:55.029400+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.21pt

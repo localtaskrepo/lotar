@@ -1062,7 +1062,7 @@ fn is_agent_identity(name: &str, config: &ResolvedConfig) -> bool {
     name.starts_with('@')
         || bare.eq_ignore_ascii_case("automation")
         || crate::config::types::AgentRunnerKind::NAMES.iter().any(|runner| runner.eq_ignore_ascii_case(bare))
-        || config.agent().agent_profiles.keys().any(|profile| profile.eq_ignore_ascii_case(bare))
+        || config.agent().agent_profiles.keys().any(|profile| crate::types::eq_letters(profile, bare))
 }
 
 /// Link the agent's session (a T3 Code thread) on the ticket, so the owner

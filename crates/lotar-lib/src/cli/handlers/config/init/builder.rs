@@ -222,7 +222,7 @@ pub fn copy_named_list<P: Clone>(
     let Some(source_properties) = source_properties else {
         return;
     };
-    let allowed = |name: &str| list.as_ref().is_none_or(|list| list.has_wildcard() || list.values.iter().any(|known| known.eq_ignore_ascii_case(name)));
+    let allowed = |name: &str| list.as_ref().is_none_or(|list| list.has_wildcard() || list.values.iter().any(|known| crate::types::eq_letters(known, name)));
     let copied = source_properties.iter().filter(|(name, _)| allowed(name)).map(|(name, props)| (name.clone(), props.clone()));
     properties.get_or_insert_default().extend(copied);
 }

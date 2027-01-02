@@ -196,7 +196,7 @@ impl JobCaller {
 
     /// An assignee that starts an agent, other than the job's own name.
     fn starts_agent(&self, assignee: Option<&str>) -> bool {
-        assignee.is_some_and(|name| name.trim().starts_with('@') && !name.trim().eq_ignore_ascii_case(&self.agent)) && !self.may(JobPermission::Agents)
+        assignee.is_some_and(|name| name.trim().starts_with('@') && !eq_letters(name.trim(), &self.agent)) && !self.may(JobPermission::Agents)
     }
 
     fn refuse_agent(&self, id: &str, assignee: &str) -> String {
@@ -247,7 +247,7 @@ impl JobCaller {
 
     /// Comments stay as they are, except the agent's own, and new ones carry its name.
     fn check_comments(&self, id: &str, before: &[TaskComment], after: &[TaskComment]) -> Result<(), String> {
-        let own = |comment: &TaskComment| comment.author.as_deref().is_some_and(|author| author.eq_ignore_ascii_case(&self.agent));
+        let own = |comment: &TaskComment| comment.author.as_deref().is_some_and(|author| eq_letters(author, &self.agent));
         let kept =
             before.iter().enumerate().all(|(index, comment)| after.get(index).map_or_else(|| own(comment), |now| now == comment || (own(comment) && own(now))));
         if !kept {
@@ -406,10 +406,7 @@ pub fn check_new(requested: &Requested<'_>) -> Result<(), String> {
     if let Some(field) = job.limits.as_ref().and_then(|limits| requested.fields.iter().find(|field| limits.guards_field(field))) {
         return Err(job.refusal(&format!("set the field {field} on {id}"), "File it without and say in its description what you suggest"));
     }
-    if requested
-        .reporter
-        .is_some_and(|name| !name.trim().is_empty() && !name.trim().eq_ignore_ascii_case(&job.agent) && !name.trim().eq_ignore_ascii_case("@me"))
-    {
+    if requested.reporter.is_some_and(|name| !name.trim().is_empty() && !eq_letters(name.trim(), &job.agent) && !name.trim().eq_ignore_ascii_case("@me")) {
         return Err(job.refusal("file a ticket under another name", &format!("Leave the reporter out: it is {}", job.agent)));
     }
     Ok(())

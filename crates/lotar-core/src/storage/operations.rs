@@ -102,7 +102,7 @@ impl StorageOperations {
                     match crate::config::persistence::load_project_config_from_dir(project_prefix, root_path) {
                         Ok(mut existing) => {
                             let current_name = existing.project_name.trim();
-                            if current_name.is_empty() || current_name.eq_ignore_ascii_case(project_prefix) {
+                            if current_name.is_empty() || crate::types::eq_letters(current_name, project_prefix) {
                                 existing.project_name = normalized_name.to_string();
                                 if let Err(e) = ConfigManager::save_project_config(root_path, project_prefix, &existing) {
                                     OutputRenderer::new(OutputFormat::Text, LogLevel::Warn)

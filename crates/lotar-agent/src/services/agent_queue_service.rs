@@ -581,7 +581,7 @@ impl AgentQueueEntry {
     /// profile's own name for other profiles, and `run` for a bare runner
     /// (DEV-786).
     pub fn kind(&self) -> String {
-        let name = self.agent.to_ascii_lowercase();
+        let name = self.agent.to_lowercase();
         if name.is_empty() {
             return "run".to_string();
         }
@@ -1624,7 +1624,7 @@ impl AgentQueueService {
     /// job's takeover decides whether it starts again (DEV-1835).
     pub(crate) fn drop_stranded(tasks_dir: &Path, ticket_id: &str, agent: &str) -> LoTaRResult<()> {
         let of_job = |entry: &AgentQueueEntry| {
-            entry.agent.eq_ignore_ascii_case(agent) && crate::storage::identity::aliases_match(&entry.ticket_id, ticket_id) && stranded(entry)
+            crate::types::eq_letters(&entry.agent, agent) && crate::storage::identity::aliases_match(&entry.ticket_id, ticket_id) && stranded(entry)
         };
         if read_state(tasks_dir).is_some_and(|state| state.taken.iter().any(of_job)) {
             with_locked_queue(tasks_dir, |state| state.taken.retain(|entry| !of_job(entry)))?;
@@ -2740,7 +2740,7 @@ fn mark_for_assignee(tasks_dir: &Path, entry: AgentQueueEntry) -> AgentQueueEntr
 
 /// Whether `assignee` names the agent profile `agent`.
 fn is_agents(assignee: &str, agent: &str) -> bool {
-    assignee.trim().trim_start_matches('@').eq_ignore_ascii_case(agent.trim().trim_start_matches('@'))
+    crate::types::eq_letters(assignee.trim().trim_start_matches('@'), agent.trim().trim_start_matches('@'))
 }
 
 /// Why the job of `entry`, queued for its ticket's assignee, isn't wanted
@@ -3090,7 +3090,7 @@ fn place(tasks_dir: &Path, pending: &mut Vec<AgentQueueEntry>, mut entry: AgentQ
                 },
             )
         });
-        let rank = |value: &str| order.iter().position(|known| known.eq_ignore_ascii_case(value));
+        let rank = |value: &str| order.iter().position(|known| crate::types::eq_letters(known, value));
         let priority = item.priority.as_deref().and_then(rank).or_else(|| default.as_deref().and_then(rank)).unwrap_or(0);
         (!item.first, std::cmp::Reverse(priority), item.kind_rank(), item.queued_at.clone())
     };

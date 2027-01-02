@@ -126,7 +126,7 @@ pub fn resolve_custom_fields(fields: &CustomFields, config: &ResolvedConfig, exi
         let target = match configured_field_key(key, config) {
             Some(canonical) => canonical,
             None => {
-                let legacy = existing.is_some_and(|map| map.keys().any(|existing_key| existing_key.eq_ignore_ascii_case(key.trim())));
+                let legacy = existing.is_some_and(|map| map.keys().any(|existing_key| crate::types::eq_letters(existing_key, key.trim())));
                 if config.custom_fields.has_wildcard() || legacy {
                     key.trim().to_string()
                 } else {

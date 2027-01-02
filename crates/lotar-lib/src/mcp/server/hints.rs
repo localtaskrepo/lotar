@@ -142,7 +142,7 @@ where
         if label.is_empty() || label == "*" {
             continue;
         }
-        let key = label.to_ascii_lowercase();
+        let key = label.to_lowercase();
         if seen.insert(key) {
             result.push(label.to_string());
         }

@@ -124,7 +124,7 @@ pub fn plan_new_members(
 /// new names go last, so the owner's order and comments stay.
 fn add_names(members: &mut Vec<String>, new_names: &[String]) -> bool {
     let before = members.len();
-    let sorted = members.is_sorted_by_key(|name| name.to_ascii_lowercase());
+    let sorted = members.is_sorted_by_key(|name| name.to_lowercase());
     for name in new_names.iter().map(|name| name.trim()).filter(|name| !name.is_empty()) {
         if !members.iter().any(|existing| eq_letters(existing, name)) {
             members.push(name.to_string());
@@ -132,7 +132,7 @@ fn add_names(members: &mut Vec<String>, new_names: &[String]) -> bool {
     }
     let changed = members.len() > before;
     if changed && sorted {
-        members.sort_by_key(|name| name.to_ascii_lowercase());
+        members.sort_by_key(|name| name.to_lowercase());
     }
     changed
 }

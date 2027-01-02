@@ -90,7 +90,7 @@ pub fn generate_unique_project_prefix(project_name: &str, tasks_dir: &std::path:
 
     // 2. Check if our generated prefix matches an existing project name
     for (existing_project_name, existing_prefix) in &existing_projects {
-        if generated_prefix.eq_ignore_ascii_case(existing_project_name) && !existing_project_name.eq_ignore_ascii_case(existing_prefix) {
+        if crate::types::eq_letters(&generated_prefix, existing_project_name) && !crate::types::eq_letters(existing_project_name, existing_prefix) {
             return Err(format!(
                 "Cannot create project '{}' with prefix '{}': This prefix conflicts with existing project name '{}'. Choose a different project name.",
                 project_name, generated_prefix, existing_project_name
@@ -104,7 +104,7 @@ pub fn generate_unique_project_prefix(project_name: &str, tasks_dir: &std::path:
 
         for (existing_project_name, existing_prefix) in &existing_projects {
             if existing_prefix == &generated_prefix {
-                if existing_project_name.eq_ignore_ascii_case(project_name) {
+                if crate::types::eq_letters(existing_project_name, project_name) {
                     conflict = Some(format!(
                         "Cannot create project '{}' with prefix '{}': This prefix is already in use. Choose a different project name or use explicit --prefix argument.",
                         project_name, generated_prefix
@@ -112,7 +112,7 @@ pub fn generate_unique_project_prefix(project_name: &str, tasks_dir: &std::path:
                     break;
                 }
 
-                if !existing_project_name.eq_ignore_ascii_case(&generated_prefix) {
+                if !crate::types::eq_letters(existing_project_name, &generated_prefix) {
                     conflict = Some(format!(
                         "Cannot create project '{}' with prefix '{}': This prefix is already used by project '{}'. Choose a different project name or use explicit --prefix argument.",
                         project_name, generated_prefix, existing_project_name
@@ -192,7 +192,7 @@ pub fn validate_explicit_prefix(explicit_prefix: &str, project_name: &str, tasks
 
     // 1. Check if our explicit prefix matches an existing project name (case insensitive)
     for (existing_project_name, _) in &existing_projects {
-        if explicit_prefix.eq_ignore_ascii_case(existing_project_name) {
+        if crate::types::eq_letters(explicit_prefix, existing_project_name) {
             return Err(format!(
                 "Cannot use prefix '{}': This prefix conflicts with existing project name '{}'. Choose a different prefix.",
                 explicit_prefix, existing_project_name
@@ -364,7 +364,7 @@ fn configured_name(tasks_dir: &std::path::Path, folder: &str) -> Option<String> 
 /// the project has no configured name yet.
 pub fn needs_project_name(name: &str, prefix: &str, tasks_dir: &std::path::Path) -> bool {
     !name.trim().is_empty()
-        && !name.eq_ignore_ascii_case(prefix)
+        && !crate::types::eq_letters(name, prefix)
         && configured_name(tasks_dir, prefix).is_none()
         && resolve_project_input(name, tasks_dir) == prefix
 }
@@ -388,7 +388,7 @@ pub fn format_project_label(prefix: &str, display_name: Option<&str>) -> String 
     if !trimmed_name.is_empty() {
         if trimmed_prefix.is_empty() {
             trimmed_name.to_string()
-        } else if trimmed_name.eq_ignore_ascii_case(trimmed_prefix) {
+        } else if crate::types::eq_letters(trimmed_name, trimmed_prefix) {
             trimmed_prefix.to_string()
         } else {
             format!("{} ({})", trimmed_name, trimmed_prefix)
@@ -417,5 +417,5 @@ pub fn project_display_name_from_config(tasks_dir: &std::path::Path, project_pre
     crate::config::persistence::load_project_config_from_dir(project_prefix, tasks_dir)
         .ok()
         .map(|cfg| cfg.project_name.trim().to_string())
-        .filter(|name| !name.is_empty() && !name.eq_ignore_ascii_case(project_prefix))
+        .filter(|name| !name.is_empty() && !crate::types::eq_letters(name, project_prefix))
 }

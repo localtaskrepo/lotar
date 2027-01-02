@@ -604,7 +604,9 @@ impl Projects {
     /// Higher is more urgent: the position in the project's priorities.
     fn priority_rank(&mut self, folder: &Path, task: &TaskDTO) -> usize {
         self.get(folder, &task.id)
-            .and_then(|(config, _)| config.issue_priorities.values.iter().position(|priority| priority.as_str().eq_ignore_ascii_case(task.priority.as_str())))
+            .and_then(|(config, _)| {
+                config.issue_priorities.values.iter().position(|priority| crate::types::eq_letters(priority.as_str(), task.priority.as_str()))
+            })
             .unwrap_or(0)
     }
 }

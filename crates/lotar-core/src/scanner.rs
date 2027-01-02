@@ -1052,7 +1052,7 @@ impl Scanner {
 
     pub fn with_signal_words(mut self, words: &[String]) -> Self {
         if !words.is_empty() {
-            self.signal_words = words.iter().map(|w| w.to_ascii_lowercase()).collect();
+            self.signal_words = words.iter().map(|w| w.to_lowercase()).collect();
             self.signal_regex = Self::build_signal_regex(&self.signal_words);
         }
         self
@@ -1062,7 +1062,7 @@ impl Scanner {
     /// Issue-type words (and `BUG`) only trigger when followed by `:`, `(`, `[`, or a
     /// space-preceded dash, or when written in ALL CAPS (DEV-1828).
     pub fn with_issue_type_words(mut self, words: &[String]) -> Self {
-        self.issue_type_words = words.iter().map(|w| w.to_ascii_lowercase()).collect();
+        self.issue_type_words = words.iter().map(|w| w.to_lowercase()).collect();
         self
     }
 
@@ -1311,7 +1311,7 @@ impl Scanner {
     }
 
     fn is_issue_type_word(&self, word: &str) -> bool {
-        word.eq_ignore_ascii_case("bug") || self.issue_type_words.iter().any(|w| w.eq_ignore_ascii_case(word))
+        word.eq_ignore_ascii_case("bug") || self.issue_type_words.iter().any(|w| crate::types::eq_letters(w, word))
     }
 
     /// Match a leading signal word in a comment's already-trimmed body.

@@ -136,7 +136,7 @@ pub fn version_field_name(key: &str, config: &ResolvedConfig) -> Option<String> 
 
 /// Canonicalize a custom field key for set membership checks.
 pub fn canonicalize(name: &str) -> String {
-    name.trim().to_ascii_lowercase()
+    name.trim().to_lowercase()
 }
 
 #[cfg(test)]

@@ -1,0 +1,193 @@
+title: tag:a OR tag:b finds nothing without a hint, and as notifications.waiting_filter it keeps tickets quiet
+status: Merging
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2027-01-02T00:12:14.343394+00:00
+modified: 2027-01-02T00:41:08.193455+00:00
+effort: 2.21pt
+relationships:
+  blocks:
+  - DEV-2587
+  related:
+  - DEV-2583
+  - DEV-2571
+  - DEV-1980
+  - DEV-2586
+  - DEV-2584
+  - DEV-2587
+comments:
+- date: 2027-01-02T00:23:59.934628+00:00
+  author: claude
+  text: |-
+    Same place, seen in the spare pass DEV-2586: with parentheses the present hint suggests a broken command.
+
+    - `lotar list '(tag:a or tag:b)'` finds nothing and prints: for any of them: `lotar list '/\(tag:a|or/ tag:b)'`.
+    - Worth covering with your new hint if it fits; not a new requirement.
+- date: 2027-01-02T00:36:10.819443+00:00
+  author: claude
+  text: |-
+    `tag:a OR tag:b` that finds nothing now gets a hint, and is an error as `notifications.waiting_filter` (not live yet)
+
+    - **List:** `"OR" between filters was searched as text. Filters are combined already: a ticket must match them all. Write several values of one filter in one: tag:a,b.` The same for `AND`. Checked with the built CLI on the ticket's example.
+    - **Also shown by:** the sprint and release backlogs, `--select`, and the MCP lists, through `filter_hints`. JSON output of the CLI stays without hints, as before.
+    - **No hint:** when something is found, for lower case, in quotes, in a regular expression, beside plain words, or with `q=` (which replaces the words).
+    - **`waiting_filter`:** `config validate` and `verify` report it with the same advice. It counts as a filter that can't be used, so every ticket that starts waiting is announced.
+    - **Results:** unchanged; the parser wasn't touched, the check is a new function `operator_between_filters` in `search_syntax.rs`.
+    - **Seen on the way:** `or` is matched as part of a word, so `OR` also finds a ticket with "error" in it. Then there is no hint, as the ticket asks. `docs/help/list.md` now says "the text", not "the word".
+    - **Left as it is:** `title:x OR tag:b` gets no hint, because `title:` is search text, not a filter.
+    - **Docs:** `list.md`, `config.md`, `mcp-tools.md`.
+    - **Overlap:** none with `main`. [DEV-2584](https://lotar.pyxzl.net/task/DEV-2584) is changing the imports of `waiting_filter.rs` and the same bullet in `config.md`; I commented there. Whoever merges second keeps both.
+    - **Commit:** none from me: signing is refused in this sandbox, so lotar commits the worktree when the job ends.
+  report:
+    checks:
+    - command: 'nextest: search_syntax, dev1644, dev2057, dev2063, dev2068, dev2515, help/docs (108 tests)'
+      result: passed
+    - command: npm run lint:frontend, lint:js, fmt:js:check, lint:backend, lint:fmt, lint:gates
+      result: passed
+    - command: actionlint
+      result: passed
+    - command: zizmor (rest of lint:workflows)
+      result: not_run
+      reason: the sandbox refuses uv's cache lock; no workflow file changed
+    - command: npm run test:changed
+      result: passed
+    next: Review, then merge
+  job: job-20270102T001611.060Z-22
+- date: 2027-01-02T00:41:01.845088+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** `9241f0843` in full, `filter_hints` and its callers, `waiting_filter.rs` and the code that announces tickets (`push/served.rs`). Every "Done when" point holds.
+    - **Tried with the built CLI:** the ticket's `OR` and `AND` examples print the hint, and so does `sprint backlog`. `tag:a,b` finds both tickets. Lower case, quotes and `login OR oauth` don't get the new hint.
+    - **Waiting filter:** `config validate` and `verify` fail for `tag:a OR tag:b` with the advice, and accept `tag:a,b`. The announcing code uses the same check, so such a filter keeps nothing new quiet.
+    - **Results unchanged:** the query parser isn't touched.
+    - **Merge:** no conflict with `main` now. [DEV-2584](https://lotar.pyxzl.net/task/DEV-2584) is in Merging and changes the same import lines and the same `config.md` bullet: whichever lands second keeps both.
+    - **Filed, minor:** [DEV-2587](https://lotar.pyxzl.net/task/DEV-2587): `(tag:a OR tag:b)` in parentheses still suggests a command that can't work. That is older than this branch.
+  report:
+    checks:
+    - command: cargo nextest run (search_syntax, dev1644, dev2057, dev2063, dev2068, dev2515, help; 105 tests)
+      result: passed
+    - command: npm run lint:backend
+      result: passed
+    - command: npm run lint:fmt
+      result: passed
+    - command: prettier --check on the three changed docs
+      result: passed
+    - command: npm run test:changed
+      result: not_run
+      reason: the fix agent ran it; no UI file changed
+    next: Merge
+  job: job-20270102T003722.698Z-44
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A39ce5b4be789970c4bae6eab53c5d1a0ab6f9cc0195f206c30afda2ed11079ee
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A70842643454bc4c00e42b50e821af12f95f1a6605a02039acef19771a9058615
+description: |-
+  In the search language, `OR` and `AND` between filters are search text, so `tag:a OR tag:b` finds tickets tagged `a` or `b` that also contain the word "or". `docs/help/list.md` says there is no OR across filters, but nothing tells someone who types it.
+
+  Reproduced in a scratch project with one ticket tagged `a` and one tagged `b` (0.18.0-next.148):
+
+  ```
+  lotar list 'tag:a OR tag:b'             -> No tasks found
+  lotar list 'tag:a AND priority:medium'  -> No tasks found
+  lotar list 'tag:a,b'                    -> both
+  ```
+
+  It matters most in `notifications.waiting_filter`: `config validate` accepts `tag:a OR tag:b`, and the filter then keeps waiting tickets quiet unless they contain the word "or". `lotar list` already hints at a misspelled key when nothing matches (`filter_hints`, `crates/lotar-lib/src/services/filter_hints.rs`), and `waiting_filter::resolve` is stricter than the list on purpose.
+
+  No OR operator is asked for; the meaning of a query stays as it is.
+
+  ## Done when
+
+  - [x] `lotar list` that finds nothing for a query with an unquoted upper-case `OR` or `AND` directly between two filters prints a hint on stderr: the word was searched as text; filters are combined already; several values of one filter go in one (`tag:a,b`).
+  - [x] The places that show the existing hints through `filter_hints` show this one too.
+  - [x] No hint when the query finds something, for lower-case `or`/`and`, in quotes, in a regular expression, or next to plain words (`login OR oauth`).
+  - [x] `notifications.waiting_filter` with such an `OR`/`AND` is an error in `config validate` and `verify` with the same advice, and counts as a filter that can't be used.
+  - [x] Results of every query are unchanged; tests cover each case above; `docs/help/list.md` and `docs/help/config.md` name the hint and the error.
+
+  Round 41 ([DEV-1980](https://lotar.pyxzl.net/task/DEV-1980)) saw the empty list and left it; `waiting_filter` (DEV-2571) came later and makes it cost notifications.
+tags:
+- spare
+history:
+- at: 2027-01-02T00:12:29.626139+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.21pt
+- at: 2027-01-02T00:14:01.614103+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2027-01-02T00:14:02.272431+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2027-01-02T00:18:08.163314+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2027-01-02T00:18:15.106440+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A39ce5b4be789970c4bae6eab53c5d1a0ab6f9cc0195f206c30afda2ed11079ee
+- at: 2027-01-02T00:24:00.214740+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2586"]}'
+- at: 2027-01-02T00:33:36.555765+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2584"]}'
+- at: 2027-01-02T00:36:10.222254+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +5 -5 lines
+- at: 2027-01-02T00:37:14.524649+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2027-01-02T00:37:44.635349+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A70842643454bc4c00e42b50e821af12f95f1a6605a02039acef19771a9058615
+- at: 2027-01-02T00:40:53.709159+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-2587"],"related":["DEV-2587"]}'
+- at: 2027-01-02T00:41:07.847396+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2027-01-02T00:41:08.193455+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
+fix_provider: claude

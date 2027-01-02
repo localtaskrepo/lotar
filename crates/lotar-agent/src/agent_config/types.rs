@@ -1466,7 +1466,7 @@ impl AgentJobLimitsConfig {
     /// The limits for a job of `profile`; `None` while they are off.
     pub fn for_profile(&self, profile: &str) -> Option<JobLimits> {
         let profile = profile.trim().trim_start_matches('@');
-        let allow = self.allow.iter().filter(|(name, _)| name.trim().trim_start_matches('@').eq_ignore_ascii_case(profile));
+        let allow = self.allow.iter().filter(|(name, _)| crate::types::eq_letters(name.trim().trim_start_matches('@'), profile));
         self.enabled.then(|| JobLimits {
             tags: self.tags.clone(),
             fields: self.fields.clone(),

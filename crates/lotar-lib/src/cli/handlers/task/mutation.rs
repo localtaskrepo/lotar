@@ -80,7 +80,7 @@ pub fn plan_auto_populate_members(ctx: &mut TaskCommandContext, task: &Task, pro
             merged.push(candidate.clone());
         }
     }
-    merged.sort_by_key(|value| value.to_ascii_lowercase());
+    merged.sort_by_key(|value| value.to_lowercase());
     ctx.config.members = merged;
 }
 

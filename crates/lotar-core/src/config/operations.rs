@@ -325,7 +325,7 @@ where
     }
 
     fn insert_alias<T>(target: &mut BTreeMap<String, T>, raw_key: &str, value: T, label: &str) -> Result<(), ConfigError> {
-        let canonical = raw_key.trim().to_ascii_lowercase();
+        let canonical = raw_key.trim().to_lowercase();
         if canonical.is_empty() {
             return Err(ConfigError::ParseError(format!("{} alias cannot be empty", label)));
         }

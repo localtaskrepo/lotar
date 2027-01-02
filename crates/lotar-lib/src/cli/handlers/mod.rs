@@ -345,11 +345,11 @@ impl AddHandler {
                     if trimmed.is_empty() || crate::utils::member::is_builtin_directive(trimmed) {
                         return;
                     }
-                    let lower = trimmed.to_ascii_lowercase();
+                    let lower = trimmed.to_lowercase();
                     if !seen.insert(lower) {
                         return;
                     }
-                    if !config.members.iter().any(|existing| existing.eq_ignore_ascii_case(trimmed)) {
+                    if !config.members.iter().any(|existing| crate::types::eq_letters(existing, trimmed)) {
                         pending.push(trimmed.to_string());
                     }
                 }
@@ -361,11 +361,11 @@ impl AddHandler {
         if !pending.is_empty() {
             let mut merged = config.members.clone();
             for candidate in pending.iter() {
-                if !merged.iter().any(|existing| existing.eq_ignore_ascii_case(candidate)) {
+                if !merged.iter().any(|existing| crate::types::eq_letters(existing, candidate)) {
                     merged.push(candidate.clone());
                 }
             }
-            merged.sort_by_key(|a| a.to_ascii_lowercase());
+            merged.sort_by_key(|a| a.to_lowercase());
             config.members = merged;
         }
 
