@@ -1,11 +1,11 @@
 title: 'A job still can''t correct a ticket it just filed: the rule that sets its effort counts as someone else''s change'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review-critical'
+assignee: '@merge'
 created: 2027-01-02T14:53:16.574720+00:00
-modified: 2027-01-02T15:07:49.868428+00:00
+modified: 2027-01-02T15:18:02.482798+00:00
 effort: 2.21pt
 relationships:
   related:
@@ -14,6 +14,7 @@ relationships:
   - DEV-2603
   - DEV-2606
   - DEV-2608
+  - DEV-2610
 comments:
 - date: 2027-01-02T15:01:58.832425+00:00
   author: claude
@@ -54,6 +55,34 @@ comments:
       reason: needs the installed build
     next: Review the loosened permission, merge, then @fix does the After install check
   job: job-20270102T145357.786Z-38
+- date: 2027-01-02T15:13:56.938579+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - Checked `4be1d4720` (`main..HEAD`, 4 files, +109/-7) against `DEV-2607`, `DEV-2598`, `AGENTS.md`, `~/Development/standards/configs/lotar/automation.yml`, and `~/Development/standards/scripts/sizes.ts`.
+    - Permission check (`critical-change`): `fingerprint` in `crates/lotar-core/src/utils/job_identity/filed.rs` excludes only `task.effort` and `"effort"` history entries. Any other change (including in the same write or reverted later), guarded `tags`/`fields`/agents, other tickets, and started tickets stay refused. `sizes.ts --set` runs `lotar effort <id> <points>`, which writes only `effort`, `modified`, and an `"effort"` history entry.
+    - Verified all `Done when` items, `docs/help/agent.md`, and the `continues` tag for the open `After install` check.
+    - Reruns: `cargo nextest` (`job_identity` + `dev2516_job_identity_test`), `npm run test:changed`, and full `npm run lint` all passed; worktree is clean. No findings or follow-up tickets.
+  report:
+    commits:
+    - hash: 4be1d4720
+      what: DEV-2607 ignore effort and its history in filed-ticket fingerprint
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -p lotar-core -E 'test(/job_identity/)'
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -p lotar-lib -E 'test(/^dev2516_job_identity_test::/)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: (docLinks.spec.ts 4/4)
+    - command: npm run lint
+      result: passed
+      reason: (all steps incl. clippy, rustfmt, oxlint, eslint, zizmor, gates)
+    next: Merge branch agent/DEV-2607; ticket keeps tag continues for the After install check once installed
+  job: job-20270102T150738.711Z-77
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af53b231bb0aba92d8144105a059db61e58411f278072ae735cc8bfa4c368546d
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acc986c82a84f57131fa5e8a0550b33dbb76369ba5d1b5befe0ca868dc227c579
@@ -148,4 +177,27 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acc986c82a84f57131fa5e8a0550b33dbb76369ba5d1b5befe0ca868dc227c579
+- at: 2027-01-02T15:14:04.383374+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: agent-jobs, spare, critical-change, continues
+    new: agent-jobs, spare, critical-change, continues, review-passed
+- at: 2027-01-02T15:14:32.082124+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-critical'
+    new: '@merge'
+  - field: tags
+    old: agent-jobs, spare, critical-change, continues, review-passed
+    new: agent-jobs, spare, critical-change, continues
+- at: 2027-01-02T15:18:02.482798+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2610"]}'
 fix_provider: claude

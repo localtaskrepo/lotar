@@ -1,12 +1,45 @@
 title: 'Spare pass (2026-12-29, round 17): lotar improvements from agent friction'
-status: Todo
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2027-01-02T15:07:59.903242+00:00
-modified: 2027-01-02T15:08:03.494219+00:00
+modified: 2027-01-02T15:21:26.115770+00:00
 effort: 1.65pt
+relationships:
+  related:
+  - DEV-2612
+  - DEV-1757
+  - DEV-2487
+  - DEV-2552
+  - DEV-2603
+  - DEV-2606
+  - DEV-2607
+  - DEV-2609
+comments:
+- date: 2027-01-02T15:17:55.090994+00:00
+  author: claude
+  text: |-
+    One ticket filed; no code changed.
+
+    - **DEV-2612:** `lotar comment` answers only "Comment added". 125 of 204 Claude sessions that wrote a comment printed the same ticket again in the same shell call, mostly to see status, assignee and tags. The ticket adds those three lines to the answer.
+    - **Already covered, so not filed:** opening the help of `add` and `comment` (DEV-1757, DEV-2603, DEV-2606), jobs refused on a ticket they filed (DEV-2607), printing a ticket again after `task edit` (DEV-2609), cutting `lotar show` output (DEV-2487, DEV-2552).
+
+    **Read:** the scorecard, the lines naming lotar or tickets in `communication.md` and lotar in `session-corrections.md` (long lines cut), and `lotar` calls in the 673 Claude sessions active in the last 24 hours. Counts come from text patterns, so approximate.
+    **Not read:** the rest of both evidence files, subagent, Codex and Antigravity sessions, outside sources.
+
+    Filed: DEV-2612
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/scorecard.ts
+      result: passed
+    - command: npm run lint, npm run test:changed
+      result: not_run
+      reason: no code changed
+    next: None here; DEV-2612 waits as an unassigned Todo
+  job: job-20270102T151441.693Z-84
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A65f2d7cacc4f90b62b044f289a382eb5efb203bd22200210c7c35e195319d36c
 description: |-
   Spare-work pass (lotar-friction) for `~/Development/@localtaskrepo/lotar` (STD-1255).
 
@@ -43,3 +76,33 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2027-01-02T15:15:19.310936+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2027-01-02T15:15:22.803061+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A65f2d7cacc4f90b62b044f289a382eb5efb203bd22200210c7c35e195319d36c
+- at: 2027-01-02T15:17:39.242569+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2612"]}'
+- at: 2027-01-02T15:18:02.513587+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1757","DEV-2487","DEV-2552","DEV-2603","DEV-2606","DEV-2607","DEV-2609"]}'
+- at: 2027-01-02T15:21:26.115770+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

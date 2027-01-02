@@ -1,17 +1,98 @@
 title: task edit --check and --tag don't say what the ticket has now, so nine in ten agents print it again
-status: Todo
+status: Merging
 priority: Low
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2027-01-02T15:01:43.735765+00:00
-modified: 2027-01-02T15:03:23.653531+00:00
+modified: 2027-01-02T15:34:19.003395+00:00
 effort: 3.28pt
 relationships:
+  blocks:
+  - DEV-2614
   related:
   - DEV-2487
   - DEV-2552
   - DEV-2608
+  - DEV-2612
+  - DEV-2610
+  - DEV-2601
+comments:
+- date: 2027-01-02T15:29:28.268591+00:00
+  author: claude
+  text: |-
+    `lotar task edit` now says which boxes are open and which tags the ticket has (not live yet)
+
+    ```text
+    ✅ Task 'DEV-1' updated successfully
+    Checkboxes: 2 of 3
+      Open: 3. The help page names the option
+    Tags: health, small-diff
+    ```
+
+    - **Where:** `crates/lotar-lib/src/cli/handlers/task/edit.rs`, with `open_checkboxes` in `crates/lotar-tasks/src/services/description_edit.rs`; the count and tags come from the code `show --fields` uses. Described in `docs/help/task.md`.
+    - **Limits:** each open box is cut at 100 characters; after 10 comes `and <N> more open`. With no tags left the line is `Tags:`, as `show --fields tags` prints it.
+    - **Values:** the ticket is read again after the edit, so the lines also include what automation rules changed right after it (the saved result alone would show a tag a rule just removed).
+    - **Test first:** 4 of the 5 new tests failed before the change; the fifth checks what stays the same (other fields, `--dry-run`, `--select`, JSON).
+    - **Follow-up:** DEV-2614 counts again on 2027-01-10, assuming the install is done by 2027-01-03.
+    - **Overlap with main:** none; no conflict. The work is uncommitted (this sandbox can't sign): lotar commits it when the job ends, so there is no hash here.
+  report:
+    checks:
+    - command: cargo nextest run (new dev2609_edit_state_test, every test file that runs edit, description_edit, help/docs)
+      result: passed
+      reason: 682 of 817; the other 135 are listed as not run
+    - command: dev503_harness_jobs_test (112), dev626_resumed_t3_threads_test (22), dev800_finding_bundle_test (1)
+      result: not_run
+      reason: they start agents, which the sandbox refuses; the same 135 fail on the unchanged code
+    - command: npm run lint
+      result: passed
+      reason: all steps but zizmor; lint:gates run as its parts
+    - command: uvx zizmor
+      result: not_run
+      reason: the sandbox refuses the uv cache; no workflow file changed
+    - command: npm run test:changed
+      result: passed
+    next: review
+  job: job-20270102T150752.347Z-78
+- date: 2027-01-02T15:29:42.016700+00:00
+  author: claude
+  text: |-
+    Correction of the test counts above: 677 of 817 passed, 140 (not 135) couldn't run in the sandbox
+
+    - The five I missed failed on their third try, which my count left out. They are agent-job tests as well and fail the same way without the change.
+  report:
+    checks:
+    - command: dev503_harness_jobs_test (113), dev626_resumed_t3_threads_test (26), dev800_finding_bundle_test (1)
+      result: not_run
+      reason: they start agents, which the sandbox refuses; the same 140 fail on the unchanged code
+  job: job-20270102T150752.347Z-78
+- date: 2027-01-02T15:34:11.962389+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** commit `1f9b4b061` in full, all of `edit_one` and its callers, the checkbox parser, the help text and DEV-2614. Every "Done when" point is covered, and nothing beyond the ticket was added.
+    - **Values:** the ticket is read again after the save, so the lines show what is stored, including changes by rules. If that read fails, the saved result is used.
+    - **Unchanged paths:** `--select`, `--dry-run`, JSON and edits of other fields print as before; a test covers each.
+    - **Gap closed:** the agent-job tests the fix agent's sandbox refused (`dev503`, `dev626`, `dev800`) ran here and all pass.
+    - **Main:** merges without conflict with `4430e274f` (DEV-2601).
+    - **Follow-up:** DEV-2614 has both baseline counts, is due 2027-01-10 and depends on this ticket.
+    - No findings, no tickets filed.
+  report:
+    checks:
+    - command: 'cargo nextest run (dev2609, edit, description_edit and help tests: 222)'
+      result: passed
+    - command: 'cargo nextest run (dev503, dev626, dev800 agent-job tests: 153)'
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    next: merge
+  job: job-20270102T153055.984Z-95
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0d2fafe039567f9e93f2c6d9a9896080e78a8d30de534e759a265f3f1932dc06
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af4edef763662743671ce00cd6aaccfde614f0638bb9f827ec9b237d30405e676
 description: |-
   `lotar task edit <ID> --check 1 --check 2` answers only `Task '<ID>' updated successfully`. It doesn't say which boxes are ticked or which are still open, nor which tags the ticket has now. So agents print the ticket again and filter it, after nearly every edit.
 
@@ -36,16 +117,16 @@ description: |-
 
   ## Done when
 
-  - [ ] A failing test comes first: the text output of `task edit --check` has no checkbox count.
-  - [ ] After `--check`, `--uncheck`, `--append` or `-D`, the text output for one ticket has the line `Checkboxes: <ticked> of <all>`, counted as `show --fields checkboxes` does, when the description has checkboxes. Without checkboxes there is no such line.
-  - [ ] After `--check` or `--uncheck` it also lists the boxes still open, one per line, with the number `--check <N>` takes and the text cut to one short line. At most 10 are listed, then how many more there are. With none open there is no list.
-  - [ ] After `--tag` or `--untag` it has one `Tags:` line with the tags the ticket has now, as `show --fields tags` prints it.
-  - [ ] The values are those saved, so they include a change someone else made at the same time.
-  - [ ] An edit that changes nothing says `Nothing changed in '<ID>'` as now, followed by the same lines: an agent that ticks a ticked box sees the state.
-  - [ ] Unchanged: an edit of other fields only, `--dry-run`, an edit of several tickets with `--select`, error messages and exit codes, and `--format json` (its `task` has all of it).
-  - [ ] `lotar edit` prints the same as `lotar task edit`.
-  - [ ] `docs/help/task.md` describes the lines where it describes `--check`.
-  - [ ] A follow-up check ticket, due a week after the change is installed, counts again against 487 of 554 (`--check`) and 236 of 288 (`--tag`, `--untag`).
+  - [x] A failing test comes first: the text output of `task edit --check` has no checkbox count.
+  - [x] After `--check`, `--uncheck`, `--append` or `-D`, the text output for one ticket has the line `Checkboxes: <ticked> of <all>`, counted as `show --fields checkboxes` does, when the description has checkboxes. Without checkboxes there is no such line.
+  - [x] After `--check` or `--uncheck` it also lists the boxes still open, one per line, with the number `--check <N>` takes and the text cut to one short line. At most 10 are listed, then how many more there are. With none open there is no list.
+  - [x] After `--tag` or `--untag` it has one `Tags:` line with the tags the ticket has now, as `show --fields tags` prints it.
+  - [x] The values are those saved, so they include a change someone else made at the same time.
+  - [x] An edit that changes nothing says `Nothing changed in '<ID>'` as now, followed by the same lines: an agent that ticks a ticked box sees the state.
+  - [x] Unchanged: an edit of other fields only, `--dry-run`, an edit of several tickets with `--select`, error messages and exit codes, and `--format json` (its `task` has all of it).
+  - [x] `lotar edit` prints the same as `lotar task edit`.
+  - [x] `docs/help/task.md` describes the lines where it describes `--check`.
+  - [x] A follow-up check ticket, due a week after the change is installed, counts again against 487 of 554 (`--check`) and 236 of 288 (`--tag`, `--untag`).
 tags:
 - cli
 - spare
@@ -71,3 +152,72 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2027-01-02T15:08:40.564120+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2027-01-02T15:08:56.374887+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0d2fafe039567f9e93f2c6d9a9896080e78a8d30de534e759a265f3f1932dc06
+- at: 2027-01-02T15:17:39.242335+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2612"]}'
+- at: 2027-01-02T15:18:02.510623+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2610"]}'
+- at: 2027-01-02T15:29:17.454755+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-2614"]}'
+- at: 2027-01-02T15:29:27.990326+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +10 -10 lines
+- at: 2027-01-02T15:30:36.126494+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2027-01-02T15:31:08.281528+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af4edef763662743671ce00cd6aaccfde614f0638bb9f827ec9b237d30405e676
+- at: 2027-01-02T15:34:12.732664+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2601"]}'
+- at: 2027-01-02T15:34:18.666752+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, review-passed
+- at: 2027-01-02T15:34:19.003395+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: cli, spare, review-passed
+    new: cli, spare
+fix_provider: claude

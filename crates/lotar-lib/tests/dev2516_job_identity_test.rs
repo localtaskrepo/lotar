@@ -1459,3 +1459,94 @@ fn a_job_corrects_a_ticket_it_filed_in_another_repo() {
     let (ok, answer) = job.lotar().text(&["status", "OTHER-2", "Done", "--tasks-dir", there]);
     assert!(!ok && answer.contains("may not change OTHER-2") && answer.contains("someone else has changed it"), "{answer}");
 }
+
+/// Ann sets only the effort of TEST-3, as a rule's `run` command does (DEV-2607).
+fn estimated(ws: &Workspace, effort: &str) {
+    lotar(ws, "ann").succeeds(&["task", "edit", "TEST-3", "--effort", effort]);
+    assert!(text(ws, 3).contains(&format!("effort: {effort}")), "{}", text(ws, 3));
+}
+
+#[test]
+fn a_job_corrects_a_filed_ticket_that_got_an_effort_over_the_cli() {
+    let ws = workspace(LIMITS);
+    let job = job(&ws, Place::Local, "fix");
+    job.lotar().succeeds(&["add", "third"]);
+    for (effort, args) in [
+        ("3pt", &["task", "edit", "TEST-3", "--title", "right title"][..]),
+        ("4pt", &["task", "edit", "TEST-3", "--tag", "ui"]),
+        ("5pt", &["task", "edit", "TEST-3", "--due", "2027-02-01"]),
+        ("6pt", &["task", "reference", "add", "link", "TEST-3", "https://example.com/why"]),
+        ("7pt", &["status", "TEST-3", "InProgress"]),
+    ] {
+        estimated(&ws, effort);
+        job.lotar().succeeds(args);
+        assert!(text(&ws, 3).contains(&format!("effort: {effort}")), "{args:?} keeps the effort: {}", text(&ws, 3));
+    }
+    let filed = text(&ws, 3);
+    for part in ["right title", "- ui", "2027-02-01", "https://example.com/why", "status: InProgress"] {
+        assert!(filed.contains(part), "{part}: {filed}");
+    }
+}
+
+#[test]
+fn a_job_corrects_a_filed_ticket_that_got_an_effort_over_mcp_and_rest() {
+    let ws = workspace(LIMITS);
+    let job = job(&ws, Place::Local, "fix");
+    job.lotar().succeeds(&["add", "third"]);
+    for (effort, tag) in [("3pt", "ui"), ("4pt", "docs")] {
+        estimated(&ws, effort);
+        let answers = job.mcp(&[
+            ("task_update", json!({"id": "TEST-3", "patch": {"title": "over mcp", "tags": [tag], "due_date": "2027-02-01"}})),
+            ("task_reference_add", json!({"id": "TEST-3", "kind": "link", "value": format!("https://example.com/mcp-{tag}")})),
+        ]);
+        assert!(answers.iter().all(Result::is_ok), "{answers:?}");
+        estimated(&ws, &format!("1{effort}"));
+        for (path, body) in [
+            ("/api/tasks/update", json!({"id": "TEST-3", "title": "over rest", "tags": [tag, "rest"], "due_date": "2027-02-02"})),
+            ("/api/tasks/references/link/add", json!({"id": "TEST-3", "url": format!("https://example.com/rest-{tag}")})),
+        ] {
+            let (status, answer) = job.rest(path, &body);
+            assert!(status < 300, "{path} {body}: {status} {answer}");
+        }
+        let filed = text(&ws, 3);
+        for part in [&format!("effort: 1{effort}"), "over rest", "- rest", "2027-02-02", &format!("mcp-{tag}"), &format!("rest-{tag}")] {
+            assert!(filed.contains(part), "{part}: {filed}");
+        }
+    }
+}
+
+#[test]
+fn an_effort_hides_no_other_change_of_a_filed_ticket() {
+    for (field, value) in [
+        ("status", json!("InProgress")),
+        ("assignee", json!("ann")),
+        ("tags", json!(["hers"])),
+        ("title", json!("hers")),
+        ("description", json!("hers")),
+        ("priority", json!("High")),
+        ("custom_fields", json!({"engine": "x"})),
+    ] {
+        for together in [true, false] {
+            let ws = workspace(LIMITS);
+            let job = job(&ws, Place::Local, "fix");
+            job.lotar().succeeds(&["add", "third"]);
+            let mut change = json!({"id": "TEST-3", field: value});
+            if together {
+                change["effort"] = json!("3pt");
+            } else {
+                estimated(&ws, "3pt");
+            }
+            let (status, answer) = rest(&[], "/api/tasks/update", &change);
+            assert!(status < 300, "{change}: {status} {answer}");
+            assert!(text(&ws, 3).contains("effort: 3pt"), "{change}: {}", text(&ws, 3));
+            refused_on_filed(&job, "someone else has changed it since");
+        }
+    }
+    let ws = workspace(LIMITS);
+    let job = job(&ws, Place::Local, "fix");
+    job.lotar().succeeds(&["add", "third"]);
+    running(&ws, "job-3", "TEST-3");
+    let _started = another_job(&ws, "job-2", "TEST-3");
+    estimated(&ws, "3pt");
+    refused_on_filed(&job, "a job has started on it");
+}

@@ -1,8 +1,10 @@
 //! The tickets a job filed itself, which it may still correct (DEV-2598):
 //! a folder per job with one file per ticket, holding a fingerprint of the
 //! ticket as the job last wrote it. A ticket that no longer matches was
-//! changed by someone else. Comments and links don't count. What can't be
-//! read or written here is refused later, never allowed.
+//! changed by someone else. Comments, links and the effort don't count: an
+//! estimate approves nothing, and a rule may set it right after the filing
+//! (DEV-2607). What can't be read or written here is refused later, never
+//! allowed.
 
 use super::{Caller, JobCaller};
 use crate::storage::identity::TaskId;
@@ -46,16 +48,17 @@ fn started(file: &Path) -> PathBuf {
 }
 
 /// What the ticket says, as its file gives it back: without its comments,
-/// links and sprints and their history.
+/// links, sprints and effort and their history.
 fn fingerprint(task: &Task) -> Option<String> {
     let mut task = parse_task_yaml_tolerant(&serde_yaml_ng::to_string(task).ok()?)?;
     task.comments.clear();
     task.relationships = Default::default();
     task.sprints = Default::default();
+    task.effort = None;
     task.modified = String::new();
     task.archived = false;
     for entry in &mut task.history {
-        entry.changes.retain(|change| change.field != "relationships" && !change.field.starts_with("comment"));
+        entry.changes.retain(|change| !matches!(change.field.as_str(), "relationships" | "effort") && !change.field.starts_with("comment"));
     }
     task.history.retain(|entry| !entry.changes.is_empty());
     Some(blake3::hash(serde_yaml_ng::to_string(&task).ok()?.as_bytes()).to_hex().to_string())

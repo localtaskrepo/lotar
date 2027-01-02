@@ -4,7 +4,7 @@ priority: Low
 type: Feature
 reporter: claude
 created: 2027-01-02T14:52:24.072913+00:00
-modified: 2027-01-02T15:01:55.974152+00:00
+modified: 2027-01-02T15:18:02.482645+00:00
 effort: 3.28pt
 relationships:
   depends_on:
@@ -17,6 +17,7 @@ relationships:
   - DEV-2601
   - DEV-2607
   - DEV-2608
+  - DEV-2610
 description: |-
   The job prompt (`docs/help/agent-instructions.md`) has no line for `lotar list`, though most jobs search tickets: before filing one, or to find who else works on the same files. Agents open its help first, or search one repo after the other.
 
@@ -59,3 +60,8 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2608"]}'
+- at: 2027-01-02T15:18:02.482645+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2610"]}'

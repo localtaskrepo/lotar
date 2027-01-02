@@ -1,11 +1,10 @@
 title: 'Job prompt doesn''t say that upload takes several files and task edit --check repeats: agents loop or read the help first'
-status: Merging
+status: Done
 priority: Low
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2027-01-02T14:11:02.950893+00:00
-modified: 2027-01-02T15:01:55.973852+00:00
+modified: 2027-01-02T15:34:12.732192+00:00
 effort: 3.28pt
 relationships:
   blocks:
@@ -18,6 +17,8 @@ relationships:
   - DEV-2602
   - DEV-2606
   - DEV-2608
+  - DEV-1523
+  - DEV-2609
 comments:
 - date: 2027-01-02T14:23:51.585289+00:00
   author: claude
@@ -69,9 +70,38 @@ comments:
       result: passed
     next: Merge
   job: job-20270102T142514.681Z-41
+- date: 2027-01-02T15:15:27.599531+00:00
+  author: automation
+  text: "Merged without an agent: `agent/DEV-2601` is in `main`.\n\n- Rebase onto `main` changed nothing (`9de626c7066a`)\n- The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 39 min on `9de626c7066a`: https://github.com/localtaskrepo/lotar/actions/runs/53310730420\nIts first attempt failed, then its failed jobs passed when rerun. The first attempt: Failed: `Rust Quality Checks`. Its failed jobs' log (`gh run view 53310730420 --log-failed --attempt 1`):\n```\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-02T14:48:47.5517759Z     failures:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-02T14:48:47.5557596Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-02T14:48:47.5587768Z     failures:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-02T14:48:47.5618197Z         web_api_integration_test::server_fixture_readiness_fails_promptly_when_nothing_listens\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-02T14:48:47.5618856Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-02T14:48:47.5648272Z     test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 3787 filtered out; finished in 0.19s\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-02T14:48:47.5698398Z     \nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-02T14:48:47.5708023Z   stderr ───\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-02T14:48:47.5737587Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-02T14:48:47.5769332Z     thread 'web_api_integration_test::server_fixture_readiness_fails_promptly_when_nothing_listens' (319580) panicked at crates/lotar-lib/tests/web_api_integration_test.rs:1772:71:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-02T14:48:47.5771116Z     readiness wait must fail when nothing listens: ()\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-02T14:48:47.5817127Z     stack backtrace:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-02T14:48:47.5846584Z        0: __rustc::rust_begin_unwind\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-02T14:48:47.5868232Z                  at /rustc/4fe83d837d4fb63f0c49e9bf5c74ea07cb8ced25/library/std/src/panicking.rs:676:5\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-02T14:48:47.5908546Z        1: core::panicking::panic_fmt\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-02T14:48:47.5918301Z                  at /rustc/4fe83d837d4fb63f0c49e9bf5c74ea07cb8ced25/library/core/src/panicking.rs:80:14\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-02T14:48:47.5919322Z        2: core::result::unwrap_failed::unwrap_failed_inner\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-02T14:48:47.5920332Z                  at /rustc/4fe83d837d4fb63f0c49e9bf5c74ea07cb8ced25/library/core/src/result.rs:1878:9\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-02T14:48:47.5921219Z        3: core::result::unwrap_failed::<()>\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-02T14:48:47.5922617Z        4: <integration::web_api_integration_test::server_fixture_readiness_fails_promptly_when_nothing_listens::{closure#0} as core::ops::function::FnOnce<()>>::call_once\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-02T14:48:47.5924284Z        5: <fn() -> core::result::Result<(), alloc::string::String> as core::ops::function::FnOnce<()>>::call_once\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-02T14:48:47.5925583Z                  at /rustc/4fe83d837d4fb63f0c49e9bf5c74ea07cb8ced25/library/core/src/ops/function.rs:250:5\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-02T14:48:47.5927031Z     note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-02T14:48:47.5928216Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-02T14:48:47.5928893Z   Cancelling due to test failure: 3 tests still running\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-02T14:48:48.3641497Z ────────────\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-02T14:48:48.3642726Z      Summary [ 572.089s] 5661/5935 tests run: 5660 passed (2 slow, 2 leaky), 1 failed, 0 skipped\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-02T14:48:48.3644461Z         FAIL [   0.214s] (5658/5935) lotar-lib::integration web_api_integration_test::server_fixture_readiness_fails_promptly_when_nothing_listens\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-02T14:48:48.3645369Z   stdout ───\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-02T14:48:48.3645620Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-02T14:48:48.3645720Z     running 1 test\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-02T14:48:48.3646262Z     test web_api_integration_test::server_fixture_readiness_fails_promptly_when_nothing_listens ... FAILED\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-02T14:48:48.3646710Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-02T14:48:48.3646805Z     failures:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-02T14:48:48.3646926Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-02T14:48:48.3647020Z     failures:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-02T14:48:48.3647837Z         web_api_integration_test::server_fixture_readiness_fails_promptly_when_nothing_listens\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-02T14:48:48.3648230Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-02T14:48:48.3648588Z     test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 3787 filtered out; finished in 0.19s\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-02T14:48:48.3649103Z     \nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-02T14:48:48.3649434Z   stderr ───\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-02T14:48:48.3649654Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-02T14:48:48.3650513Z     thread 'web_api_integration_test::server_fixture_readiness_fails_promptly_when_nothing_listens' (319580) panicked at crates/lotar-lib/tests/web_api_integration_test.rs:1772:71:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-02T14:48:48.3651459Z     readiness wait must fail when nothing listens: ()\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-02T14:48:48.3651822Z     stack backtrace:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-02T14:48:48.3652093Z        0: __rustc::rust_begin_unwind\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-02T14:48:48.3652638Z                  at /rustc/4fe83d837d4fb63f0c49e9bf5c74ea07cb8ced25/library/std/src/panicking.rs:676:5\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-02T14:48:48.3653159Z        1: core::panicking::panic_fmt\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-02T14:48:48.3653685Z                  at /rustc/4fe83d837d4fb63f0c49e9bf5c74ea07cb8ced25/library/core/src/panicking.rs:80:14\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-02T14:48:48.3654252Z        2: core::result::unwrap_failed::unwrap_failed_inner\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-02T14:48:48.3654808Z                  at /rustc/4fe83d837d4fb63f0c49e9bf5c74ea07cb8ced25/library/core/src/result.rs:1878:9\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-02T14:48:48.3655320Z        3: core::result::unwrap_failed::<()>\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-02T14:48:48.3656127Z        4: <integration::web_api_integration_test::server_fixture_readiness_fails_promptly_when_nothing_listens::{closure#0} as core::ops::function::FnOnce<()>>::call_once\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-02T14:48:48.3657576Z        5: <fn() -> core::result::Result<(), alloc::string::String> as core::ops::function::FnOnce<()>>::call_once\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-02T14:48:48.3658369Z                  at /rustc/4fe83d837d4fb63f0c49e9bf5c74ea07cb8ced25/library/core/src/ops/function.rs:250:5\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-02T14:48:48.3659175Z     note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-02T14:48:48.3659539Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-02T14:48:48.3660325Z warning: 274/5935 tests were not run due to test failure (run with --no-fail-fast to run all tests, or run with --max-fail)\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-02T14:48:48.4048826Z error: test run failed\nRust Quality Checks\tRun tests (nextest, ci profile)\t2027-01-02T14:48:48.4083756Z ##[error]Process completed with exit code 100.\n```\n- Fast-forwarded `main` to `9de626c7066a`\n- Amended the pending `.tasks` changes into the merged commit: `4430e274feeb`\n- Pushed 1 commit to `origin/main`"
+  report:
+    commits:
+    - hash: 4430e274f
+      what: 'DEV-2601 Job prompt doesn''t say that upload takes several files and task edit --check repeats: agents loop or read the help first'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53310730420'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53310730420'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53310730420'
+- date: 2027-01-02T15:16:20.592197+00:00
+  author: automation
+  text: DEV-2601 is on main (`@localtaskrepo/lotar` at `4430e274f`, `step lotar` at `4430e274f`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 4430e274feebf76d1299a6b6a4a4add2e4cb0ad0
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2c8f679df4f64409da1d0fa8afbfbf8c520ab6dd5b8044ccbde3a388fc7204a3
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A39fbf05a2d4416814be3f41c11f68b39c7881ff90eb9366b31eaaf46a28330a4
+releases:
+- 34
 description: |-
   The job prompt (`docs/help/agent-instructions.md`) doesn't say that `task reference add upload` takes several files, or that `task edit` has `--tag`, `--untag` and a repeatable `--check`. Jobs read the option help first or upload one file per call.
 
@@ -94,6 +124,8 @@ description: |-
 tags:
 - agent-jobs
 - spare
+custom_fields:
+  provider: claudeAgent
 history:
 - at: 2027-01-02T14:11:08.839547+00:00
   actor: claude
@@ -189,4 +221,53 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2608"]}'
+- at: 2027-01-02T15:15:29.445442+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agent-jobs, spare
+    new: agent-jobs, spare, live-pending
+- at: 2027-01-02T15:16:19.926241+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2027-01-02T15:16:20.236881+00:00
+  actor: automation
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2027-01-02T15:16:21.068312+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2027-01-02T15:16:22.062865+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agent-jobs, spare, live-pending
+    new: agent-jobs, spare, live-closing
+- at: 2027-01-02T15:16:23.565274+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2027-01-02T15:17:46.637057+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2027-01-02T15:17:47.591978+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agent-jobs, spare, live-closing
+    new: agent-jobs, spare
+- at: 2027-01-02T15:34:12.732192+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2609"]}'
 fix_provider: claude

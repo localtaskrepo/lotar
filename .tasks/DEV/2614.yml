@@ -1,0 +1,29 @@
+title: Check that agents stop printing a ticket again after lotar task edit --check and --tag
+status: Blocked
+priority: Low
+type: Chore
+reporter: claude
+created: 2027-01-02T15:29:16.598828+00:00
+due_date: 2027-01-10
+relationships:
+  depends_on:
+  - DEV-2609
+  related:
+  - DEV-2487
+  - DEV-2552
+description: |-
+  DEV-2609 made `lotar task edit` print the checkbox count, the open boxes and the tags after an edit, so agents needn't print the ticket again. Whether they stop can only be seen in later sessions.
+
+  Before, in this Mac's Claude sessions from 2026-12-30 00:00 UTC to 2027-01-02 15:00 UTC (text patterns, most scratch-workspace runs left out):
+
+  - `task edit --check`: 487 of 554 sessions ran `lotar show` afterwards, in the same or the next lotar command; 252 filtered it for the checkbox lines.
+  - `task edit --tag` or `--untag`: 236 of 288 sessions did.
+
+  The due date assumes the change is installed by 2027-01-03. Installed later: move it to a week after the install.
+
+  ## Done when
+
+  - [ ] The same counts, over sessions of at least three days after the change was installed, are in a comment next to the numbers above.
+  - [ ] Clearly lower: close this. If not, the comment says why agents still print the ticket, with a follow-up ticket for the fix if lotar can change it.
+tags:
+- waits

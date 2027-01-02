@@ -1,10 +1,11 @@
 title: 'Job prompt doesn''t show how to link a ticket to one it waits for: a third of the agents open the relationships help first'
-status: Todo
+status: InProgress
 priority: Low
 type: Feature
 reporter: claude
+assignee: '@fix'
 created: 2027-01-02T14:16:57.727232+00:00
-modified: 2027-01-02T14:53:17.565853+00:00
+modified: 2027-01-02T15:36:30.969435+00:00
 effort: 3.28pt
 relationships:
   depends_on:
@@ -15,6 +16,9 @@ relationships:
   - DEV-2602
   - DEV-1757
   - DEV-2607
+  - DEV-2610
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A61c44ff85ee56a88ce3d99bd8c6782caf23b36163ba646407150b330c32670ad
 description: |-
   The job prompt (`docs/help/agent-instructions.md`) names `task relationships` only as something to read. It doesn't show how to link a ticket to one it waits for, so jobs open the option help first.
 
@@ -36,6 +40,7 @@ description: |-
   - [ ] A follow-up check ticket, due a week after the change is installed, counts the help reads of `task relationships` again against 49 of 152.
 tags:
 - agent-jobs
+- spare
 history:
 - at: 2027-01-02T14:16:59.448677+00:00
   actor: claude
@@ -57,3 +62,30 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2607"]}'
+- at: 2027-01-02T15:18:02.482493+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2610"]}'
+- at: 2027-01-02T15:24:21.474319+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent-jobs
+    new: agent-jobs, spare
+- at: 2027-01-02T15:24:22.243711+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2027-01-02T15:36:29.501692+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2027-01-02T15:36:30.969435+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A61c44ff85ee56a88ce3d99bd8c6782caf23b36163ba646407150b330c32670ad

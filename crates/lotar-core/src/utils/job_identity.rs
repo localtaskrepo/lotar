@@ -555,7 +555,7 @@ mod tests {
         let (caller, filed) = filer(&dir.path().join("job-1.filed"));
         let _job = act_as_job(caller);
         let mut now = retitle(&filed, "one", true).unwrap();
-        // A comment and a link of others, with their history, change nothing.
+        // A comment, a link and an effort of others, with their history, change nothing.
         now.comments.push(comment("ann"));
         now.relationships.related.push("TP-9".into());
         let note = |field: &str| crate::types::TaskChangeLogEntry {
@@ -564,8 +564,16 @@ mod tests {
             actor: Some("ann".into()),
             changes: vec![crate::types::TaskChange { field: field.into(), old: None, new: None }],
         };
-        now.history.extend([note("comment_added"), note("relationships")]);
+        now.effort = Some("3pt".into());
+        now.history.extend([note("comment_added"), note("relationships"), note("effort")]);
         now = retitle(&now, "two", true).unwrap();
+        assert_eq!(now.effort.as_deref(), Some("3pt"));
+        // An effort hides no other change of the same history entry.
+        let mut mixed = now.clone();
+        let mut both = note("effort");
+        both.changes.extend(note("priority").changes);
+        mixed.history.push(both);
+        assert!(retitle(&mixed, "mixed", false).is_err());
         // A change that was checked but not written leaves the former state.
         retitle(&now, "unwritten", false).unwrap();
         now = retitle(&now, "three", true).unwrap();

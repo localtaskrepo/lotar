@@ -1,0 +1,47 @@
+title: Job log shows too small an output size for a T3 tool call harnessmux didn't read to its end
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2027-01-02T15:12:49.062347+00:00
+modified: 2027-01-02T15:31:12.538238+00:00
+effort: 2.21pt
+relationships:
+  depends_on:
+  - harnessmux:HARN-445
+  related:
+  - harnessmux:HARN-445
+description: |-
+  Found in the review of HARN-445 (harnessmux), by reading the code; no test reproduces it yet.
+
+  - **Cause:** HARN-445 adds a second ending for a cut output, `… [at least N more bytes]`, for a T3 tool output not read to its end (over roughly 24,000 characters). `harnessmux_cut` (`crates/lotar-agent/src/services/agent_job_service/tools.rs`) parses only `… [N more bytes]`, so it treats such an output as whole.
+  - **Effect:** the job log says "The log keeps the start of 16 KB of output" however much more there was. Until HARN-445 it had the exact size up to about 400,000 characters. A short output with this ending keeps the marker in its text.
+  - **When:** from the harnessmux version or `rev` in `Cargo.toml` that has HARN-445; today's pinned `rev` is older.
+
+  ## Done when
+  - [ ] An output ending `… [at least N more bytes]` is stored without the marker, and its size counts the N bytes
+  - [ ] The job log says that such a size is a minimum
+  - [ ] An output ending `… [N more bytes]` gives the same size as today
+  - [ ] A new test fails before the fix
+tags:
+- agents
+- harnessmux
+- spare
+history:
+- at: 2027-01-02T15:13:11.511847+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.21pt
+- at: 2027-01-02T15:31:12.138254+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agents, harnessmux
+    new: agents, harnessmux, spare
+- at: 2027-01-02T15:31:12.538238+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
