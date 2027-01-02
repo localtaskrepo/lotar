@@ -191,6 +191,9 @@ pub(super) fn run_job(
     if should_stop_job(&job_id) {
         return;
     }
+    // The job reads its ticket from here on. `identify` does it again and
+    // fails the job when it can't.
+    let _ = crate::services::job_identity::end_corrections(&tasks_dir, &ticket_id);
     // A process killed during the worktree setup leaves this record, so the
     // next worker or server ends the job (DEV-598).
     let mut setup = JOB_REGISTRY.lock().ok().and_then(|registry| setup_record(&registry, &job_id, &ticket_id));

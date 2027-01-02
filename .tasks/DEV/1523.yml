@@ -5,7 +5,7 @@ type: Chore
 reporter: claude
 assignee: mallox
 created: 2026-12-21T08:33:06.308156+00:00
-modified: 2027-01-02T11:34:25.532287+00:00
+modified: 2027-01-02T12:31:27.332433+00:00
 due_date: 2027-01-05T11:30:00+00:00
 relationships:
   blocks:
@@ -784,6 +784,7 @@ relationships:
   - DEV-2593
   - DEV-2594
   - DEV-2595
+  - DEV-2599
 comments:
 - date: 2026-12-29T16:14:51.058142+00:00
   author: claude
@@ -5180,4 +5181,9 @@ history:
   - field: assignee
     old: '@triage'
     new: mallox
+- at: 2027-01-02T12:31:27.332433+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2599"]}'
 fix_provider: claude

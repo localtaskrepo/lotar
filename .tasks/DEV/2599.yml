@@ -1,17 +1,17 @@
 title: In a worktree, 'Task not found' doesn't say that the main checkout has the ticket
-status: Merging
+status: Done
 priority: Low
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2027-01-02T11:46:34.466057+00:00
-modified: 2027-01-02T12:08:59.915589+00:00
+modified: 2027-01-02T12:31:38.139746+00:00
 effort: 3.28pt
 relationships:
   related:
   - DEV-2216
   - DEV-2597
   - DEV-2590
+  - DEV-1523
 comments:
 - date: 2027-01-02T11:46:58.699680+00:00
   author: claude
@@ -69,9 +69,45 @@ comments:
       result: passed
     next: Merge
   job: job-20270102T120211.643Z-58
+- date: 2027-01-02T12:29:03.746297+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2599` is in `main`.
+
+    - Rebase onto `main` changed nothing (`935020880809`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 17 min on `935020880809`: https://github.com/localtaskrepo/lotar/actions/runs/53295306237
+    - Fast-forwarded `main` to `935020880809`
+    - Amended the pending `.tasks` changes into the merged commit: `5d45ffda0863`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 5d45ffda0
+      what: DEV-2599 In a worktree, 'Task not found' doesn't say that the main checkout has the ticket
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53295306237'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53295306237'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53295306237'
+- date: 2027-01-02T12:31:26.773349+00:00
+  author: automation
+  text: DEV-2599 is on main (`@localtaskrepo/lotar` at `5d45ffda0`, `step lotar` at `5d45ffda0`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 5d45ffda0863eb97d4211b0504f0e6f5b53d7a2f
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A38f5e08a085c5a5bf7746740d8f914cddfc2df00cef4b18e6d2e0347fde1d90c
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aece00991502f7724b4f7a8eac0ef58c263b10655d6b4ea33dc394ddcd0515d39
+releases:
+- 34
 description: |-
   In a git worktree with its own `.tasks`, a ticket filed after the worktree's commit exists only in the main checkout. `lotar show <ID>` there answers only `Task '<ID>' not found`, which reads as if the ticket didn't exist.
 
@@ -102,6 +138,8 @@ description: |-
 tags:
 - cli
 - spare
+custom_fields:
+  provider: claudeAgent
 history:
 - at: 2027-01-02T11:46:38.326499+00:00
   actor: claude
@@ -171,5 +209,49 @@ history:
     new: '@merge'
   - field: tags
     old: cli, spare, review-passed
+    new: cli, spare
+- at: 2027-01-02T12:29:05.725466+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, live-pending
+- at: 2027-01-02T12:31:25.771328+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2027-01-02T12:31:26.170544+00:00
+  actor: automation
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2027-01-02T12:31:27.341602+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2027-01-02T12:31:28.279725+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-pending
+    new: cli, spare, live-closing
+- at: 2027-01-02T12:31:29.390818+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2027-01-02T12:31:37.834776+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2027-01-02T12:31:38.139746+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-closing
     new: cli, spare
 fix_provider: claude

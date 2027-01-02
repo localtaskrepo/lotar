@@ -1233,3 +1233,229 @@ fn a_limited_job_assigns_no_unknown_agent() {
     lotar(&ws, "ann").succeeds(&["assignee", "TEST-1", "@bob"]);
     assert!(text(&ws, 1).contains("assignee: bob"), "{}", text(&ws, 1));
 }
+
+/// What a job may still correct on TEST-3, a ticket it filed (DEV-2598).
+const CORRECTIONS: &[&[&str]] = &[
+    &["task", "edit", "TEST-3", "--title", "right title", "--description", "right text", "--tag", "ui", "--due", "2027-02-01", "--priority", "High"],
+    &["status", "TEST-3", "InProgress"],
+    &["assignee", "TEST-3", "ann"],
+    &["comment", "TEST-3", "why"],
+    &["task", "edit", "TEST-3", "--title", "right title again", "--untag", "ui", "--due", ""],
+];
+
+/// Another job that runs, as the same agent.
+fn another_job<'a>(ws: &'a Workspace, name: &str, ticket: &str) -> Job<'a> {
+    let start = Start { job: name, ticket, tasks_dir: &ws.fixtures.tasks_root, agent: Some("bot"), profile: Some("fix"), worktree: None };
+    Job { ws, place: Place::Local, file: job_identity::issue(&start).unwrap(), worktree: ws.root.join("tree") }
+}
+
+/// The job may not change TEST-3, over any way in; the refusal says why.
+fn refused_on_filed(job: &Job<'_>, why: &str) {
+    let before = text(job.ws, 3);
+    let says = |answer: &str| answer.contains("may not change TEST-3") && answer.contains(why);
+    for args in [&["task", "edit", "TEST-3", "--title", "late"][..], &["status", "TEST-3", "Done"], &["assignee", "TEST-3", "eve"]] {
+        let (ok, answer) = job.lotar().text(args);
+        assert!(!ok && says(&answer), "{args:?}: {answer}");
+    }
+    let answers = job.mcp(&[("task_update", json!({"id": "TEST-3", "patch": {"title": "late"}}))]);
+    assert!(answers[0].as_ref().is_err_and(|answer| says(answer)), "{answers:?}");
+    for (path, body) in [("/api/tasks/update", json!({"id": "TEST-3", "title": "late"})), ("/api/tasks/status", json!({"id": "TEST-3", "status": "Done"}))] {
+        let (status, answer) = job.rest(path, &body);
+        assert!((400..500).contains(&status) && says(&answer), "{path}: {status} {answer}");
+    }
+    assert_eq!(text(job.ws, 3), before, "a refused change leaves the ticket alone");
+}
+
+#[test]
+fn a_job_corrects_a_ticket_it_filed_over_the_cli() {
+    for place in [Place::Local, Place::T3] {
+        let ws = workspace(LIMITS);
+        let job = job(&ws, place, "fix");
+        job.lotar().succeeds(&["add", "third", "--description", "about TEST-2"]);
+        for args in CORRECTIONS {
+            job.lotar().succeeds(args);
+        }
+        let filed = text(&ws, 3);
+        for part in ["right title again", "right text", "status: InProgress", "priority: High", "assignee: ann", "reporter: bot"] {
+            assert!(filed.contains(part), "{place:?} {part}: {filed}");
+        }
+        written_by_bot(&ws);
+    }
+}
+
+#[test]
+fn a_job_corrects_a_ticket_it_filed_over_mcp() {
+    for place in [Place::Local, Place::T3, Place::Host] {
+        let ws = workspace(LIMITS);
+        let job = job(&ws, place, "fix");
+        let patch = json!({"title": "right title", "description": "right text", "status": "InProgress", "tags": ["ui"], "due_date": "2027-02-01", "priority": "High", "assignee": "ann"});
+        let answers = job.mcp(&[
+            ("task_create", json!({"title": "third", "project": "TEST"})),
+            ("task_update", json!({"id": "TEST-3", "patch": patch})),
+            ("task_update", json!({"id": "TEST-3", "patch": {"title": "again", "tags": []}})),
+        ]);
+        assert!(answers.iter().all(Result::is_ok), "{place:?}: {answers:?}");
+        let filed = text(&ws, 3);
+        assert!(filed.contains("title: again") && filed.contains("right text") && filed.contains("status: InProgress"), "{filed}");
+    }
+}
+
+#[test]
+fn a_job_corrects_a_ticket_it_filed_over_rest() {
+    for place in [Place::Local, Place::T3, Place::Host] {
+        let ws = workspace(LIMITS);
+        let job = job(&ws, place, "fix");
+        for (path, body) in [
+            ("/api/tasks/add", json!({"title": "third", "project": "TEST"})),
+            (
+                "/api/tasks/update",
+                json!({"id": "TEST-3", "title": "right title", "description": "right text", "tags": ["ui"], "due_date": "2027-02-01", "priority": "High", "assignee": "ann"}),
+            ),
+            ("/api/tasks/status", json!({"id": "TEST-3", "status": "InProgress"})),
+            ("/api/tasks/update", json!({"id": "TEST-3", "title": "again", "tags": []})),
+        ] {
+            let (status, answer) = job.rest(path, &body);
+            assert!(status < 300, "{place:?} {path} {body}: {status} {answer}");
+        }
+        let filed = text(&ws, 3);
+        assert!(filed.contains("title: again") && filed.contains("right text") && filed.contains("status: InProgress"), "{filed}");
+    }
+}
+
+#[test]
+fn a_ticket_the_job_filed_keeps_its_other_limits() {
+    let ws = workspace(LIMITS);
+    let job = job(&ws, Place::Local, "fix");
+    job.lotar().succeeds(&["add", "third"]);
+    lotar(&ws, "ann").succeeds(&["comment", "TEST-3", "hers"]);
+    let before = all_tickets(&ws);
+    for (args, says) in [
+        (&["task", "edit", "TEST-3", "--tag", "ready"][..], "the tag ready"),
+        (&["task", "edit", "TEST-3", "--field", "engine=x"], "field engine"),
+        (&["assignee", "TEST-3", "@fix"], "assign the agent @fix"),
+        (&["task", "edit", "TEST-3", "--reporter", "ann"], "who reported"),
+        (&["task", "delete", "TEST-3", "--force"], "may not"),
+    ] {
+        let (ok, text) = job.lotar().text(args);
+        assert!(!ok && text.contains(says) && text.contains("job-1"), "{args:?}: {text}");
+    }
+    for (path, body) in [
+        ("/api/tasks/comment/update", json!({"id": "TEST-3", "index": 0, "text": "mine"})),
+        ("/api/tasks/delete", json!({"id": "TEST-3"})),
+        ("/api/tasks/update", json!({"id": "TEST-3", "tags": ["ready"]})),
+    ] {
+        let (status, answer) = job.rest(path, &body);
+        assert!((400..500).contains(&status) && answer.contains("may not"), "{path}: {status} {answer}");
+    }
+    assert_eq!(all_tickets(&ws), before);
+    // Her comment is no change of the ticket, nor is her link.
+    lotar(&ws, "ann").succeeds(&["task", "relationships", "add", "TEST-2", "TEST-3", "--kind", "related"]);
+    job.lotar().succeeds(&["task", "edit", "TEST-3", "--title", "right title"]);
+    assert!(text(&ws, 3).contains("right title") && text(&ws, 3).contains("hers"));
+}
+
+#[test]
+fn a_job_does_not_correct_what_another_job_filed() {
+    let ws = workspace(LIMITS);
+    let other = another_job(&ws, "job-2", "TEST-2");
+    other.lotar().succeeds(&["add", "third"]);
+    let earlier = another_job(&ws, "job-0", "TEST-1");
+    earlier.lotar().succeeds(&["add", "fourth"]);
+    earlier.lotar().succeeds(&["status", "TEST-4", "InProgress"]);
+    let job = job(&ws, Place::Local, "fix");
+    refused_on_filed(&job, "file a ticket of your own");
+    let (ok, answer) = job.lotar().text(&["status", "TEST-4", "Done"]);
+    assert!(!ok && answer.contains("may not change TEST-4"), "{answer}");
+    // Its name on a ticket of someone else proves nothing either.
+    lotar(&ws, "ann").succeeds(&["add", "fifth", "--reporter", "bot"]);
+    let (ok, answer) = job.lotar().text(&["status", "TEST-5", "Done"]);
+    assert!(!ok && answer.contains("may not change TEST-5"), "{answer}");
+}
+
+#[test]
+fn a_filed_ticket_someone_else_changed_is_the_jobs_no_more() {
+    let ws = workspace(LIMITS);
+    let job = job(&ws, Place::Local, "fix");
+    job.lotar().succeeds(&["add", "third"]);
+    job.lotar().succeeds(&["status", "TEST-3", "InProgress"]);
+    let changed = "someone else has changed it since";
+    // Changed and changed back: she has dealt with it.
+    lotar(&ws, "ann").succeeds(&["task", "edit", "TEST-3", "--priority", "High"]);
+    refused_on_filed(&job, changed);
+    lotar(&ws, "ann").succeeds(&["task", "edit", "TEST-3", "--priority", "Medium"]);
+    refused_on_filed(&job, changed);
+    job.lotar().succeeds(&["comment", "TEST-3", "still possible"]);
+    refused_on_filed(&job, changed);
+}
+
+#[test]
+fn a_filed_ticket_an_automation_rule_changed_is_the_jobs_no_more() {
+    let ws = workspace(LIMITS);
+    std::fs::write(
+        ws.fixtures.tasks_root.join("automation.yml"),
+        "automation:\n  rules:\n    - name: sort\n      when: { status: InProgress }\n      on: { updated: { add: { tags: [sorted] } } }\n",
+    )
+    .unwrap();
+    let job = job(&ws, Place::Local, "fix");
+    job.lotar().succeeds(&["add", "third"]);
+    job.lotar().succeeds(&["task", "edit", "TEST-3", "--title", "before the rule"]);
+    job.lotar().succeeds(&["status", "TEST-3", "InProgress"]);
+    assert!(text(&ws, 3).contains("sorted"), "{}", text(&ws, 3));
+    refused_on_filed(&job, "someone else has changed it since");
+}
+
+#[test]
+fn a_filed_ticket_a_job_started_on_is_the_filers_no_more() {
+    let ws = workspace(LIMITS);
+    let job = job(&ws, Place::Local, "fix");
+    job.lotar().succeeds(&["add", "third"]);
+    running(&ws, "job-3", "TEST-3");
+    let (ok, answer) = job.lotar().text(&["status", "TEST-3", "Done"]);
+    assert!(!ok && answer.contains("a job has started on it"), "{answer}");
+    let started = another_job(&ws, "job-2", "TEST-3");
+    refused_on_filed(&job, "a job has started on it");
+    started.lotar().succeeds(&["task", "edit", "TEST-3", "--title", "its own"]);
+    job_identity::revoke("job-2");
+    refused_on_filed(&job, "a job has started on it");
+}
+
+#[test]
+fn the_right_to_correct_a_filed_ticket_ends_with_the_job() {
+    let ws = workspace(LIMITS);
+    let first = job(&ws, Place::Local, "fix");
+    first.lotar().succeeds(&["add", "third"]);
+    first.lotar().succeeds(&["status", "TEST-3", "InProgress"]);
+    let token = first.token();
+    job_identity::revoke("job-1");
+    let (status, answer) = rest(&[("x-lotar-job-identity", &token)], "/api/tasks/update", &json!({"id": "TEST-3", "title": "late"}));
+    assert!(status >= 400 && answer.contains("is over"), "{status} {answer}");
+    // Not even a job that gets the same name has it.
+    refused_on_filed(&job(&ws, Place::Local, "fix"), "file a ticket of your own");
+}
+
+/// A job whose identity holds for two folders of one instance.
+#[test]
+fn a_job_corrects_a_ticket_it_filed_in_another_repo() {
+    let ws = workspace(LIMITS);
+    let other = ws.root.join("other/.tasks");
+    std::fs::create_dir_all(&other).unwrap();
+    std::fs::write(other.join("config.yml"), "default:\n  project: OTHER\nissue:\n  states: [Todo, InProgress, Done]\n").unwrap();
+    lotar::services::instance::record_instance(&[ws.fixtures.tasks_root.clone(), other.clone()], None).unwrap();
+    let job = job(&ws, Place::Local, "fix");
+    let there = other.to_str().unwrap();
+    lotar(&ws, "ann").succeeds(&["add", "hers", "--tasks-dir", there]);
+    job.lotar().succeeds(&["add", "filed", "--tasks-dir", there]);
+    for args in [
+        &["task", "edit", "OTHER-2", "--title", "right title", "--description", "right text", "--tag", "ui", "--priority", "High"][..],
+        &["status", "OTHER-2", "InProgress"],
+        &["assignee", "OTHER-2", "ann"],
+        &["task", "edit", "OTHER-2", "--title", "right title again", "--due", "2027-02-01"],
+    ] {
+        job.lotar().succeeds(&[args, &["--tasks-dir", there]].concat());
+    }
+    let (ok, answer) = job.lotar().text(&["status", "OTHER-1", "Done", "--tasks-dir", there]);
+    assert!(!ok && answer.contains("may not change OTHER-1"), "{answer}");
+    lotar(&ws, "ann").succeeds(&["task", "edit", "OTHER-2", "--title", "hers now", "--tasks-dir", there]);
+    let (ok, answer) = job.lotar().text(&["status", "OTHER-2", "Done", "--tasks-dir", there]);
+    assert!(!ok && answer.contains("may not change OTHER-2") && answer.contains("someone else has changed it"), "{answer}");
+}

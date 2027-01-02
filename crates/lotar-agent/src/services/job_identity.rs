@@ -4,11 +4,12 @@
 //! job whatever name the caller gives.
 //!
 //! lotar keeps only the secret's hash, in `identities/<job>.json` beside the
-//! queue. The secret itself is in the job's file, readable by this user
-//! only: in the Git folder of the job's worktree, which a sandboxed agent
-//! can read, else beside the record. `LOTAR_JOB_IDENTITY` names that file;
-//! the secret is in no variable, prompt or log. A T3 Code thread gets no
-//! variables, so its commands look in the worktree they run in.
+//! queue, and there, in `<job>.filed`, which tickets the job filed. The
+//! secret itself is in the job's file, readable by this user only: in the
+//! Git folder of the job's worktree, which a sandboxed agent can read, else
+//! beside the record. `LOTAR_JOB_IDENTITY` names that file; the secret is in
+//! no variable, prompt or log. A T3 Code thread gets no variables, so its
+//! commands look in the worktree they run in.
 
 use crate::config::types::AgentConfigExt;
 use crate::job_env::job_var;
@@ -86,6 +87,28 @@ fn record_path(job: &str) -> Option<PathBuf> {
     name.then(|| records().join(format!("{job}.json")))
 }
 
+/// The folder where lotar notes the tickets the job filed (DEV-2598).
+fn filed_path(job: &str) -> Option<PathBuf> {
+    record_path(job).map(|record| record.with_extension("filed"))
+}
+
+/// A job starts on `ticket`: the jobs that filed it may no longer correct it.
+pub(crate) fn end_corrections(tasks_dir: &Path, ticket: &str) -> std::io::Result<()> {
+    // A job that ends meanwhile takes its folder along.
+    let gone = |err: std::io::Error| if err.kind() == ErrorKind::NotFound { Ok(()) } else { Err(err) };
+    let folders = match std::fs::read_dir(records()) {
+        Ok(folders) => folders,
+        Err(err) => return gone(err),
+    };
+    for entry in folders {
+        let path = entry?.path();
+        if path.extension().is_some_and(|ext| ext == "filed") {
+            job_identity::mark_started(&path, tasks_dir, ticket).or_else(gone)?;
+        }
+    }
+    Ok(())
+}
+
 fn secret() -> std::io::Result<String> {
     let mut bytes = [0u8; 32];
     getrandom::fill(&mut bytes).map_err(|err| std::io::Error::other(err.to_string()))?;
@@ -135,6 +158,7 @@ pub fn issue(start: &Start<'_>) -> std::io::Result<PathBuf> {
     let record = record_path(start.job).ok_or_else(|| std::io::Error::other(format!("Invalid job id '{}'", start.job)))?;
     std::fs::create_dir_all(records())?;
     let tasks_dir = canonical(start.tasks_dir);
+    end_corrections(&tasks_dir, start.ticket)?;
     let folders = crate::services::instance::worker_folders(start.tasks_dir).iter().map(|dir| canonical(dir)).collect();
     // The same file for every job of the ticket: an agent whose session a
     // later job goes on with keeps the variable it started with.
@@ -166,6 +190,9 @@ pub fn revoke(job: &str) {
         }
     }
     let _ = std::fs::remove_file(path);
+    if let Some(filed) = filed_path(job) {
+        let _ = std::fs::remove_dir_all(filed);
+    }
 }
 
 fn read<T: serde::de::DeserializeOwned>(path: &Path) -> std::io::Result<T> {
@@ -184,7 +211,8 @@ fn caller(who: Job, verified: bool) -> JobCaller {
     // Under limits every write needs a name; without them a program that
     // has none stays the user, as before.
     let agent = who.agent.or_else(|| who.profile.filter(|_| limits.is_some())).unwrap_or_default();
-    JobCaller { job: who.job, ticket: who.ticket, tasks_dir: who.tasks_dir, agent, verified, ended: false, own_process: false, limits }
+    let filed = filed_path(&who.job).filter(|_| verified);
+    JobCaller { job: who.job, ticket: who.ticket, tasks_dir: who.tasks_dir, agent, verified, ended: false, own_process: false, filed, limits }
 }
 
 /// An ended job; the limits of `ticket`'s project refuse its writes.

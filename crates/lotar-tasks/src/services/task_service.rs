@@ -956,6 +956,8 @@ impl TaskService {
             )?;
             *write_started = true;
             crate::own_writes::created(&id);
+            // Before anyone can see the ticket, so that no job starts on it unnoticed.
+            job_identity::record_filed(&storage.root_path, &id, &t);
             txn.commit_checked(|| relationship_context.as_ref().map_or(Ok(()), |guard| guard.verify(storage)))?;
             Ok((id, config, config_populated, counterparts))
         })?;

@@ -246,3 +246,24 @@ fn a_persons_key_is_this_users_and_stays() {
     assert_eq!(person_key().as_deref(), Some(key.as_str()));
     assert!(is_person_key(&key) && !is_person_key("") && !is_person_key(&"0".repeat(64)));
 }
+
+/// What lotar notes of a job's filed tickets goes with the job, and a job
+/// that can't prove itself has none.
+#[test]
+fn the_note_of_filed_tickets_ends_with_the_job() {
+    let ws = workspace("{ enabled: true }");
+    let file = issue(&start(&ws, "job-1.2", None)).unwrap();
+    let job = verify(&token(&file), &ws.tasks);
+    let folder = job.filed.clone().unwrap();
+    assert!(folder.ends_with("job-1.2.filed"), "{}", folder.display());
+    {
+        let _job = act_as(Some(job));
+        job_identity::record_filed(&ws.tasks, "TP-7", &crate::storage::task::Task::default());
+    }
+    assert_eq!(std::fs::read_dir(&folder).unwrap().count(), 1);
+    issue(&Start { ticket: "TP-7", ..start(&ws, "job-2", None) }).unwrap();
+    assert_eq!(std::fs::read_dir(&folder).unwrap().count(), 2, "the start of a job on it is noted");
+    unregister(&ws.tasks, "job-1.2");
+    assert!(!folder.exists());
+    assert_eq!(caller(read::<JobFile>(&issue(&start(&ws, "job-1.2", None)).unwrap()).unwrap().who, false).filed, None);
+}

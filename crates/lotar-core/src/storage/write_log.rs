@@ -55,6 +55,7 @@ impl Drop for WriteLog {
 /// is open.
 pub(crate) fn record(id: &str) {
     WRITES.with(|writes| writes.set(writes.get() + 1));
+    crate::utils::job_identity::written(id);
     LOG.with(|log| {
         if let Some(written) = log.borrow_mut().as_mut() {
             written.insert(canonical(id));

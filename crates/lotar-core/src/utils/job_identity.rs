@@ -9,6 +9,11 @@
 //! request begins. What lotar does by itself as a consequence (automation,
 //! epics, sync) runs without one: see [`own_work`].
 
+mod filed;
+
+pub(crate) use filed::written;
+pub use filed::{mark_started, record_filed};
+
 use crate::storage::task::Task;
 use crate::types::{TaskComment, TaskRelationships, eq_letters};
 use std::cell::RefCell;
@@ -70,6 +75,8 @@ pub struct JobCaller {
     /// The job's own process writes, so its variables and `--config` are the
     /// job's choice; a request's job writes with the server's.
     pub own_process: bool,
+    /// Where lotar notes the tickets the job filed; `None` when it can't tell.
+    pub filed: Option<PathBuf>,
     /// `None` when the project sets no limits.
     pub limits: Option<JobLimits>,
 }
@@ -294,10 +301,30 @@ fn links(relationships: &TaskRelationships) -> BTreeSet<(String, String)> {
 }
 
 const COMMENT_INSTEAD: &str = "Comment on it, link it, or file a ticket of your own";
+const STARTED: &str = "a job has started on it";
+
+impl JobCaller {
+    /// Whether the job may still correct `id`, a ticket it filed and nobody
+    /// has touched since: `before` is what the ticket holds.
+    fn check_filed(&self, root: &Path, id: &str, before: &Task) -> Result<(), String> {
+        let why = match filed::state(self, root, id, before) {
+            filed::State::Unchanged => return Ok(()),
+            filed::State::NotFiled => return Err(self.refusal(&format!("change {id}"), COMMENT_INSTEAD)),
+            filed::State::Changed => "someone else has changed it since",
+            filed::State::Started => STARTED,
+        };
+        Err(self.refuse_filed(id, why))
+    }
+
+    fn refuse_filed(&self, id: &str, why: &str) -> String {
+        self.refusal(&format!("change {id}"), &format!("The job filed it, but {why}. Comment on it instead"))
+    }
+}
 
 /// Whether the caller may write `after` where the ticket `id` holds `before`.
 pub fn check_change(root: &Path, id: &str, before: &Task, after: &Task) -> Result<(), String> {
     let Some(job) = limited()? else { return Ok(()) };
+    filed::forget(id);
     if before == after {
         return Ok(());
     }
@@ -328,8 +355,12 @@ pub fn check_change(root: &Path, id: &str, before: &Task, after: &Task) -> Resul
     if job.may(JobPermission::Workspace) {
         same.sprints.clone_from(&before.sprints);
     }
-    if same != *before || !old.difference(&new).all(|(_, target)| crate::storage::identity::aliases_match(target, &job.ticket)) {
+    if !old.difference(&new).all(|(_, target)| crate::storage::identity::aliases_match(target, &job.ticket)) {
         return Err(job.refusal(&format!("change {id}"), COMMENT_INSTEAD));
+    }
+    if same != *before {
+        job.check_filed(root, id, before)?;
+        filed::expect(&job, root, id, after);
     }
     Ok(())
 }
@@ -349,7 +380,10 @@ pub fn check_status_and_assignee(root: &Path, id: &str, before: &Task, status: O
         || status.is_some_and(|status| status != before.status.as_str())
         || assignee.is_some_and(|name| before.assignee.as_deref() != Some(name));
     if changes && !job.owns(root, id) && !job.may(JobPermission::Tickets) {
-        return Err(job.refusal(&format!("change {id}"), COMMENT_INSTEAD));
+        job.check_filed(root, id, before)?;
+        if !held.is_empty() {
+            return Err(job.refuse_filed(id, STARTED));
+        }
     }
     Ok(())
 }
@@ -443,6 +477,7 @@ mod tests {
             verified: true,
             ended: false,
             own_process: false,
+            filed: None,
             limits: Some(JobLimits { tags: vec!["ready".into()], fields: vec!["engine".into()], allow: allow.iter().copied().collect() }),
         }
     }
@@ -493,6 +528,74 @@ mod tests {
         assert!(check_status_and_assignee(Path::new("/none/.tasks"), "TP-2", &Task::default(), None, None, &["assignee"]).is_err());
         assert!(check_status_and_assignee(Path::new("/none/.tasks"), "TP-1", &Task::default(), None, None, &["assignee"]).is_ok());
         assert!(check_status_and_assignee(Path::new("/none/.tasks"), "TP-1", &Task::default(), None, Some("@fix"), &[]).is_err());
+    }
+
+    /// Files TP-2, as the job that notes its tickets in `folder`.
+    fn filer(folder: &Path) -> (JobCaller, Task) {
+        let caller = JobCaller { filed: Some(folder.to_path_buf()), ..job(&[]) };
+        let task = Task { title: "T".into(), created: "2027-01-01T00:00:00Z".into(), ..Task::default() };
+        let _job = act_as_job(caller.clone());
+        record_filed(Path::new("/none/.tasks"), "TP-2", &task);
+        (caller, task)
+    }
+
+    /// Checks a new title for TP-2, which holds `before`, and with `write` notes it as written.
+    fn retitle(before: &Task, title: &str, write: bool) -> Result<Task, String> {
+        let after = Task { title: title.into(), ..before.clone() };
+        check_change(Path::new("/none/.tasks"), "TP-2", before, &after)?;
+        if write {
+            written("TP-2");
+        }
+        Ok(after)
+    }
+
+    #[test]
+    fn a_job_corrects_a_ticket_it_filed_until_someone_else_changes_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let (caller, filed) = filer(&dir.path().join("job-1.filed"));
+        let _job = act_as_job(caller);
+        let mut now = retitle(&filed, "one", true).unwrap();
+        // A comment and a link of others, with their history, change nothing.
+        now.comments.push(comment("ann"));
+        now.relationships.related.push("TP-9".into());
+        let note = |field: &str| crate::types::TaskChangeLogEntry {
+            extra: Default::default(),
+            at: "2027-01-02T00:00:00Z".into(),
+            actor: Some("ann".into()),
+            changes: vec![crate::types::TaskChange { field: field.into(), old: None, new: None }],
+        };
+        now.history.extend([note("comment_added"), note("relationships")]);
+        now = retitle(&now, "two", true).unwrap();
+        // A change that was checked but not written leaves the former state.
+        retitle(&now, "unwritten", false).unwrap();
+        now = retitle(&now, "three", true).unwrap();
+        // Changed and changed back: only the history tells.
+        now.history.push(note("priority"));
+        let refusal = retitle(&now, "four", true).err().unwrap();
+        assert!(refusal.contains("may not change TP-2") && refusal.contains("someone else has changed it since"), "{refusal}");
+    }
+
+    #[test]
+    fn a_filed_ticket_is_only_the_filing_jobs_and_until_a_job_starts_on_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let folder = dir.path().join("job-1.filed");
+        let (caller, filed) = filer(&folder);
+        let root = Path::new("/none/.tasks");
+        for other in [None, Some(dir.path().join("job-2.filed"))] {
+            let _job = act_as_job(JobCaller { filed: other, ..caller.clone() });
+            assert!(retitle(&filed, "new", true).is_err_and(|refusal| refusal.contains(COMMENT_INSTEAD)));
+        }
+        let _job = act_as_job(caller);
+        let status = |held: &[&str]| check_status_and_assignee(root, "TP-2", &filed, Some("Done"), None, held);
+        assert_eq!(status(&[]), Ok(()));
+        assert!(status(&["status"]).is_err_and(|refusal| refusal.contains(STARTED)), "a running job holds the change back");
+        assert!(check_change(Path::new("/other/.tasks"), "TP-2", &filed, &Task { title: "new".into(), ..filed.clone() }).is_err());
+        assert!(check_sprints(root, "TP-2").is_err());
+        mark_started(&folder, root, "TP-3").unwrap();
+        assert_eq!(status(&[]), Ok(()));
+        mark_started(&folder, root, "tp-2").unwrap();
+        assert!(status(&[]).is_err_and(|refusal| refusal.contains(STARTED)));
+        assert!(retitle(&filed, "new", true).is_err_and(|refusal| refusal.contains(STARTED)));
     }
 
     #[test]
