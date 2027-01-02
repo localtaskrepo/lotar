@@ -13,7 +13,11 @@ import { displayText } from './text'
  * placeholders for the rule editor (DEV-241).
  */
 
-const TRIGGER_TEXT: Record<AutomationEventKey, string> = {
+/** An event a rule can run on; the rule dialog doesn't offer `updating`, whose rules are YAML-only. */
+type DescribedEvent = AutomationEventKey | 'updating'
+
+const TRIGGER_TEXT: Record<DescribedEvent, string> = {
+    updating: 'a change or a new task is about to be saved',
     start: 'a task is created or changed',
     created: 'a task is created',
     updated: 'a task changes',
@@ -63,6 +67,8 @@ const FIELD_NAMES: Record<string, string> = {
     release: 'release',
     releases: 'release',
     'comment.author': 'comment author',
+    'comment.answer': 'chosen answer',
+    'comment.review': 'review verdict',
     'job.error': 'job error',
     'job.pause': 'queue pause the job opened',
     'job.status': 'status set during the job',
@@ -129,6 +135,43 @@ export function describeCondition(field: string, condition: unknown): string {
     return parts.join(' and ') || `${name} (condition)`
 }
 
+/** `comment.answer` or `comment.review` in words; `exists` asks whether the comment answers or reviews at all. */
+function describeCommentValue(field: 'answer' | 'review', condition: unknown): string {
+    if (!condition || typeof condition !== 'object' || Array.isArray(condition)) {
+        return describeCondition(`comment.${field}`, condition)
+    }
+    const { any, exists, ...rest } = condition as AutomationRecord
+    const parts: string[] = []
+    const isSet = !!exists
+    if (exists != null && field === 'answer') {
+        parts.push(isSet ? 'the comment answers a question' : 'the comment answers no question')
+    } else if (exists != null) {
+        parts.push(isSet ? 'the comment is a review' : 'the comment is no review')
+    }
+    if (any != null) parts.push(describeCondition(`comment.${field}`, asList(any)))
+    if (Object.keys(rest).length) parts.push(describeCondition(`comment.${field}`, rest))
+    return parts.join(' and ')
+}
+
+/** `questions.open` in words: a number, or bounds such as `{ gt: 0 }`. */
+function describeOpenQuestions(condition: unknown): string {
+    const bounds = condition && typeof condition === 'object' ? (condition as AutomationRecord) : { equals: condition }
+    const parts: string[] = []
+    let last = 0
+    for (const [key, words] of [
+        ['equals', ''],
+        ['gt', 'more than '],
+        ['gte', 'at least '],
+        ['lt', 'fewer than '],
+        ['lte', 'at most '],
+    ] as const) {
+        if (bounds[key] == null) continue
+        last = Number(bounds[key])
+        parts.push(key === 'equals' && last === 0 ? 'no' : `${words}${last}`)
+    }
+    return parts.length ? `the task has ${parts.join(' and ')} open question${last === 1 ? '' : 's'}` : ''
+}
+
 /** One side of a change (`from` or `to`) in words, e.g. "empty" or "Todo or Done". */
 function describeChangeValue(condition: unknown): string {
     if (!condition || typeof condition !== 'object' || Array.isArray(condition)) return asList(condition).join(' or ')
@@ -161,6 +204,11 @@ export function describeConditions(when: unknown): { join: 'all' | 'any'; items:
             .map(describe)
             .filter((items) => items.length > 0)
             .map((items) => (items.length > 1 ? `(${items.join(' and ')})` : items.join('')))
+    /** Conditions in one pair of brackets; an `any` with a choice has its own. */
+    const bracketed = (items: string[]): string => {
+        const text = items.join(' and ')
+        return !text || (items.length === 1 && text.startsWith('(')) ? text : `(${text})`
+    }
     /** What must all hold for a group; an `any` with a choice is one item. */
     const describe = (value: unknown): string[] => {
         const items: string[] = []
@@ -178,7 +226,27 @@ export function describeConditions(when: unknown): { join: 'all' | 'any'; items:
                 continue
             }
             if (key === 'not') {
-                items.push('not (…)')
+                items.push(`not ${bracketed(describe(inner)) || '(any task)'}`)
+                continue
+            }
+            if (key === 'current') {
+                const now = describe(inner)
+                if (now.length) items.push(`currently ${now.length > 1 ? bracketed(now) : now[0]}`)
+                continue
+            }
+            if (key === 'actor_verified') {
+                items.push(inner ? 'LoTaR knows who makes the change' : 'LoTaR doesn’t know who makes the change')
+                continue
+            }
+            if (key === 'questions' && inner && typeof inner === 'object') {
+                const open = describeOpenQuestions((inner as AutomationRecord).open)
+                if (open) items.push(open)
+                continue
+            }
+            if (key === 'work' && inner && typeof inner === 'object') {
+                const { landed } = inner as AutomationRecord
+                if (landed === true) items.push('the task’s work is on the main branch')
+                if (landed === false) items.push('the task’s work isn’t on the main branch yet')
                 continue
             }
             if (key === 'changes' && inner && typeof inner === 'object') {
@@ -199,6 +267,10 @@ export function describeConditions(when: unknown): { join: 'all' | 'any'; items:
             if (key === 'comment' && inner && typeof inner === 'object') {
                 const comment = inner as AutomationRecord
                 if (comment.author != null) items.push(describeCondition('comment.author', comment.author))
+                if (comment.answer != null) items.push(describeCommentValue('answer', comment.answer))
+                if (comment.review != null) items.push(describeCommentValue('review', comment.review))
+                if (comment.verified === true) items.push('LoTaR knows who commented')
+                if (comment.verified === false) items.push('LoTaR doesn’t know who commented')
                 continue
             }
             if (key === 'job' && inner && typeof inner === 'object') {
@@ -221,6 +293,8 @@ export function describeActionSteps(action: unknown): string[] {
     if (!action || typeof action !== 'object' || Array.isArray(action)) return []
     const record = action as AutomationRecord
     const steps: string[] = []
+    // In full: the text is all such a rule does.
+    if (typeof record.refuse === 'string') steps.push(`refuse it: ${quote(record.refuse, Infinity)}`)
     if (record.set && typeof record.set === 'object') {
         for (const [key, value] of Object.entries(record.set as AutomationRecord)) {
             if (key === 'custom_fields' && value && typeof value === 'object') {
@@ -289,6 +363,9 @@ export function describeActionSteps(action: unknown): string[] {
         const settings = [
             agent.model ? `model ${displayText(agent.model)}` : '',
             agent.effort ? `effort ${displayText(agent.effort)}` : '',
+            agent.provider ? `provider ${displayText(agent.provider)}` : '',
+            agent.session === 'continue' ? 'the ticket’s last session' : agent.session ? 'a new session' : '',
+            agent.thread_name ? `thread name ${quote(displayText(agent.thread_name))}` : '',
             agent.prompt ? 'a custom prompt' : '',
         ].filter(Boolean)
         if (settings.length) steps.push(`run the agent with ${settings.join(', ')}`)
@@ -313,7 +390,7 @@ export interface AutomationRuleDescription {
     enabled: boolean
     manual: boolean
     conditions: { join: 'all' | 'any'; items: string[] }
-    triggers: Array<{ event: AutomationEventKey; when: string; steps: string[] }>
+    triggers: Array<{ event: DescribedEvent; when: string; steps: string[] }>
 }
 
 /** A rule as readable sentences: one per trigger, so each event shows only its own steps. */
@@ -321,7 +398,7 @@ export function describeAutomationRule(rule: AutomationRecord, index = 0): Autom
     const on = rule.on && typeof rule.on === 'object' && !Array.isArray(rule.on) ? (rule.on as AutomationRecord) : {}
     const triggers: AutomationRuleDescription['triggers'] = []
     for (const [hook, action] of Object.entries(on)) {
-        const event = EVENT_ALIAS_TO_KEY[hook]
+        const event = hook === 'updating' ? hook : EVENT_ALIAS_TO_KEY[hook]
         if (!event) continue
         triggers.push({ event, when: TRIGGER_TEXT[event], steps: describeActionSteps(action) })
     }

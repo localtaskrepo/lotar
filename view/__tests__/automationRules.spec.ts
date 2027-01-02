@@ -1,11 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import {
+    automationEventOptions,
     buildAutomationRuleFromDraft,
+    buildAutomationYamlDocument,
     createEmptyRuleDraft,
     getEditableRuleState,
     parseAutomationYamlDocument,
 } from '../utils/automationRules'
-import { describeActionSteps, describeConditions, templateVariables } from '../utils/automationText'
+import {
+    describeActionSteps,
+    describeAutomationRule,
+    describeConditions,
+    templateVariables,
+} from '../utils/automationText'
 
 describe('automationRules utilities', () => {
     it('builds any-match rules into an any group', () => {
@@ -107,6 +114,90 @@ describe('automationRules utilities', () => {
         expect(state.editable).toBe(false)
         expect(state.unsupportedReasons).toEqual(['Job conditions are currently YAML-only.'])
         expect(describeConditions(rule.when).items).toEqual(['job error matches /rate limit/'])
+    })
+
+    it('describes a refusal rule, with a line for each of its events, and keeps it yaml-only', () => {
+        const text = `\${{ticket.id}} waits for its live step: ${'only the script closes it. '.repeat(4)}`.trim()
+        const rule = {
+            name: 'Live step first',
+            when: { status: 'Done' },
+            on: { updating: { refuse: text }, updated: { add: { tags: ['closed'] } } },
+        }
+
+        expect(describeAutomationRule(rule).triggers).toEqual([
+            {
+                event: 'updating',
+                when: 'a change or a new task is about to be saved',
+                steps: [`refuse it: “${text}”`],
+            },
+            { event: 'updated', when: 'a task changes', steps: ['add tag closed'] },
+        ])
+        const state = getEditableRuleState(rule)
+        expect(state.editable).toBe(false)
+        expect(state.unsupportedReasons).toEqual(['Unsupported event hook: updating'])
+        expect(parseAutomationYamlDocument(buildAutomationYamlDocument([rule])).rules).toEqual([rule])
+        expect(automationEventOptions.map((option) => option.value)).not.toContain('updating')
+    })
+
+    it.each([
+        [{ answer: 'retry' }, ['chosen answer is retry']],
+        [{ answer: { any: ['fix', 'retry'] } }, ['chosen answer is fix or retry']],
+        [{ answer: { exists: true } }, ['the comment answers a question']],
+        [{ answer: { exists: false } }, ['the comment answers no question']],
+        [{ answer: { none: ['wait'] } }, ['chosen answer include none of wait']],
+        [{ review: 'block' }, ['review verdict is block']],
+        [{ review: { exists: true } }, ['the comment is a review']],
+        [{ review: { exists: false } }, ['the comment is no review']],
+        [{ verified: true }, ['LoTaR knows who commented']],
+        [{ verified: false }, ['LoTaR doesn’t know who commented']],
+        [
+            { author: 'mallox', answer: 'yes', review: 'pass', verified: true },
+            ['comment author is mallox', 'chosen answer is yes', 'review verdict is pass', 'LoTaR knows who commented'],
+        ],
+    ])('describes the comment condition %j', (comment, items) => {
+        expect(describeConditions({ comment }).items).toEqual(items)
+    })
+
+    it.each([
+        [{ questions: { open: 0 } }, 'the task has no open questions'],
+        [{ questions: { open: 1 } }, 'the task has 1 open question'],
+        [{ questions: { open: { gt: 0 } } }, 'the task has more than 0 open questions'],
+        [{ questions: { open: { gte: 2, lt: 5 } } }, 'the task has at least 2 and fewer than 5 open questions'],
+        [{ questions: { open: { lte: 1 } } }, 'the task has at most 1 open question'],
+        [{ questions: { open: { equals: 3 } } }, 'the task has 3 open questions'],
+        [{ work: { landed: true } }, 'the task’s work is on the main branch'],
+        [{ work: { landed: false } }, 'the task’s work isn’t on the main branch yet'],
+        [{ actor_verified: true }, 'LoTaR knows who makes the change'],
+        [{ actor_verified: false }, 'LoTaR doesn’t know who makes the change'],
+        [{ current: { type: 'Change' } }, 'currently type is Change'],
+        [
+            { current: { type: 'Change', custom_fields: { rollback: { exists: false } } } },
+            'currently (type is Change and rollback is empty)',
+        ],
+        [{ not: { status: 'Blocked' } }, 'not (status is Blocked)'],
+        [
+            { not: { actor: 'mallox', actor_verified: true } },
+            'not (actor is mallox and LoTaR knows who makes the change)',
+        ],
+        [
+            { not: { any: [{ current: { tags: { any: ['a'] } } }, { work: { landed: true } }] } },
+            'not (currently tags include any of a or the task’s work is on the main branch)',
+        ],
+    ])('describes the condition %j by its content', (when, text) => {
+        expect(describeConditions(when).items).toEqual([text])
+    })
+
+    it.each([
+        [{ provider: 'codex' }, 'provider codex'],
+        [{ session: 'continue' }, 'the ticket’s last session'],
+        [{ session: 'fresh' }, 'a new session'],
+        [{ thread_name: '${{ticket.id}} rework' }, 'thread name “${{ticket.id}} rework”'],
+        [
+            { model: 'opus', effort: 'high', provider: 'codex', session: 'fresh', thread_name: 'Fix', prompt: 'Go' },
+            'model opus, effort high, provider codex, a new session, thread name “Fix”, a custom prompt',
+        ],
+    ])('describes the agent settings %j', (agent, text) => {
+        expect(describeActionSteps({ agent })).toEqual([`run the agent with ${text}`])
     })
 
     it('keeps question comments yaml-only and names the question', () => {

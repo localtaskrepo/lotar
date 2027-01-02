@@ -168,6 +168,14 @@ describe('Phone layout of pages without their own phone run', () => {
                         rules: [
                             { name: 'Comment', on: { manual: { comment: url }, created: { comment: url } } },
                             { name: url, on: { created: { run: `/opt/${'longpath'.repeat(9)}` } } },
+                            {
+                                name: 'Refuse',
+                                when: {
+                                    not: { current: { tags: { any: ['longpath'.repeat(9)] } } },
+                                    work: { landed: false },
+                                },
+                                on: { updating: { refuse: `Merge it first: ${url}` } },
+                            },
                         ],
                     },
                 }),
@@ -188,6 +196,9 @@ describe('Phone layout of pages without their own phone run', () => {
                                 .toBeLessThanOrEqual(1);
                         await page.getByTestId('automation-rule-1').waitFor();
                         expect(await page.getByTestId('automation-rule-0').textContent()).toContain('longpathlongpath');
+                        expect(await page.getByTestId('automation-rule-2').textContent()).toContain(
+                            `refuse it: “Merge it first: ${url}”`,
+                        );
                         await fits(page.locator('html'), 'rules');
 
                         await page.getByTestId('automation-run-0').click();
