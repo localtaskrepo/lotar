@@ -1,0 +1,39 @@
+title: 'Check DEV-2601: do jobs upload several files in one call and open the edit and upload help less?'
+status: Blocked
+priority: Low
+type: Chore
+reporter: claude
+created: 2027-01-02T14:23:39.042886+00:00
+modified: 2027-01-02T14:23:43.037161+00:00
+due_date: 2027-01-11
+relationships:
+  depends_on:
+  - DEV-2601
+description: |-
+  DEV-2601 added to the built-in job prompt (`docs/help/agent-instructions.md`): `task reference add upload <ID> <FILE>...` with "all files in one call", and on the `task edit` line `--tag`, `--untag` and "--check repeats". This checks whether jobs now skip the loop and the help.
+
+  Count only Claude sessions started after a lotar build with DEV-2601 was installed. That build is not installed yet, or for less than a week: move the due date to a week after the install.
+
+  Before (2026-12-30 00:00 UTC to 2027-01-02 14:10 UTC, text patterns, so approximate):
+
+  - **Uploads:** 109 sessions uploaded; 54 ran a loop with one call per file, 45 passed several files with a glob.
+  - **Upload help:** 50 sessions opened the help of `task reference add upload`.
+  - **Edit help:** 89 of about 700 sessions that used `task edit` opened its help; 53 filtered it for `check`, 37 for `tag`.
+
+  The owner's rules and skills in `standards` also write `upload <ID> <file>`, which can keep loops alive.
+
+  ## Done when
+
+  - [ ] A comment gives the same counts, as shares of the sessions that used each command, with the period and the installed lotar version.
+  - [ ] Upload loops and both help reads are a clearly smaller share than before; if not, a follow-up ticket names what those sessions read (prompt, skill, neither).
+  - [ ] Jobs still tick boxes with `--check` instead of rewriting the description with `-D`.
+tags:
+- waits
+custom_fields:
+  provider: claudeAgent
+history:
+- at: 2027-01-02T14:23:43.037161+00:00
+  actor: claude
+  changes:
+  - field: field:provider
+    new: claudeAgent

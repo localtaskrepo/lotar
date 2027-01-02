@@ -4,7 +4,7 @@ priority: Low
 type: Chore
 reporter: claude
 created: 2026-12-31T06:45:52.314674+00:00
-modified: 2027-01-02T11:47:00.901863+00:00
+modified: 2027-01-02T15:01:55.973227+00:00
 due_date: 2027-01-08
 relationships:
   depends_on:
@@ -13,6 +13,10 @@ relationships:
   - DEV-2479
   - DEV-2532
   - DEV-2597
+  - DEV-2600
+  - DEV-2605
+  - DEV-2609
+  - DEV-2608
 comments:
 - date: 2027-01-01T08:20:22.451850+00:00
   author: claude
@@ -38,3 +42,23 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2597"]}'
+- at: 2027-01-02T14:11:16.495961+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2600"]}'
+- at: 2027-01-02T14:52:34.398377+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2605"]}'
+- at: 2027-01-02T15:01:45.191632+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2609"]}'
+- at: 2027-01-02T15:01:55.973227+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2608"]}'

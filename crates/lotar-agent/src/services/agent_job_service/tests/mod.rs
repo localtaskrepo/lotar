@@ -817,7 +817,13 @@ fn instructions_expand_to_literal_ticket_values() {
         ),
         "{builtin}"
     );
-    assert!(builtin.contains("task edit TPL-1 --check <N|text> --append <text>   # tick a box, add text; no -D rewrite"), "{builtin}");
+    assert!(
+        builtin.contains(
+            "task edit TPL-1 --check <N|text> --append <text> --tag <TAG> --untag <TAG>   # tick a box (--check repeats), add text, change tags; no -D rewrite"
+        ),
+        "{builtin}"
+    );
+    assert!(builtin.contains("task reference add upload TPL-1 <FILE>...   # all files in one call"), "{builtin}");
     let add = builtin.lines().find(|line| line.contains("\" add ")).expect("a lotar add line");
     for option in ["--type <TYPE>", "--priority <PRIORITY>", "--tag <TAG>", "--related <ID>", "-D -", "--format json"] {
         assert!(add.contains(option), "{option}: {add}");

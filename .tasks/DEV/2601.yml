@@ -1,0 +1,192 @@
+title: 'Job prompt doesn''t say that upload takes several files and task edit --check repeats: agents loop or read the help first'
+status: Merging
+priority: Low
+type: Feature
+reporter: claude
+assignee: '@merge'
+created: 2027-01-02T14:11:02.950893+00:00
+modified: 2027-01-02T15:01:55.973852+00:00
+effort: 3.28pt
+relationships:
+  blocks:
+  - DEV-2603
+  - DEV-2604
+  related:
+  - DEV-1598
+  - DEV-1718
+  - DEV-2600
+  - DEV-2602
+  - DEV-2606
+  - DEV-2608
+comments:
+- date: 2027-01-02T14:23:51.585289+00:00
+  author: claude
+  text: |-
+    Not live yet: the job prompt now shows the upload of several files, and `--tag`, `--untag` and the repeatable `--check` of `task edit`.
+
+    - **Prompt:** `docs/help/agent-instructions.md` grew by 151 characters, to 3098.
+    - **Size limit raised:** the test `built_in_instructions_stay_short` allowed 2950 and the prompt already used 2947. It now allows 3100, within the 200 characters this ticket grants. DEV-2603 will need to raise it again.
+    - **Run on a scratch ticket:** two files in one upload, two `--check` in one edit, `--tag` with `--untag`: all worked. With one missing file, nothing was attached.
+    - **Tests:** the built-in prompt test checks the new text. A new test in `dev1750_short_help_test.rs` takes both lines from the prompt and runs them.
+    - **Commit:** none yet, the sandbox can't sign; lotar commits when this job ends. No overlap with `main`.
+
+    Predicts: fewer upload loops (54 of 109 sessions) and fewer help reads (50 for upload, 89 for edit).
+    Must not change: the other prompt lines; jobs still tick with `--check` instead of rewriting with `-D`.
+    Check on: 2027-01-11, [DEV-2604](https://lotar.pyxzl.net/task/DEV-2604), moved if the build is installed later.
+  report:
+    checks:
+    - command: 'targeted nextest: 16 prompt and short-help tests'
+      result: passed
+    - command: npm run lint, all parts except zizmor
+      result: passed
+    - command: zizmor (in lint:workflows)
+      result: not_run
+      reason: sandbox refuses uv's cache lock; no workflow file changed
+    - command: npm run test:changed
+      result: not_run
+      reason: 51 tests passed; 25 smoke tests couldn't run, the sandbox blocks the browser (24) and a folder in /tmp (1)
+    next: Review, then merge
+  job: job-20270102T141718.139Z-18
+- date: 2027-01-02T14:28:57.264098+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** the diff of `9de626c70` (4 files), the ticket, DEV-2603 and DEV-2604. `main` has no newer commits, so nothing overlaps.
+    - **Done when:** all six points hold. The prompt grew by 151 characters, and only the `task edit` line and the new upload line changed.
+    - **Tried on a scratch ticket:** two `--check` in one edit with `--append`, `--tag` and `--untag`, and two files in one upload, all work. With one missing file, nothing is attached.
+    - **Size limit:** the test now allows 3100 characters instead of 2950; this ticket allows that growth.
+    - **Smoke tests:** the 25 the fix job's sandbox blocked ran here and passed.
+    - **Follow-up:** [DEV-2604](https://lotar.pyxzl.net/task/DEV-2604) repeats the counts, due 2027-01-11.
+    - **Findings:** none, no tickets filed.
+  report:
+    checks:
+    - command: npm run lint (all parts, zizmor included)
+      result: passed
+    - command: 'nextest: 41 prompt, instruction and short-help tests'
+      result: passed
+    - command: npm run test:changed (4 docs-link and 76 smoke tests)
+      result: passed
+    next: Merge
+  job: job-20270102T142514.681Z-41
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2c8f679df4f64409da1d0fa8afbfbf8c520ab6dd5b8044ccbde3a388fc7204a3
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A39fbf05a2d4416814be3f41c11f68b39c7881ff90eb9366b31eaaf46a28330a4
+description: |-
+  The job prompt (`docs/help/agent-instructions.md`) doesn't say that `task reference add upload` takes several files, or that `task edit` has `--tag`, `--untag` and a repeatable `--check`. Jobs read the option help first or upload one file per call.
+
+  Counted in this Mac's Claude sessions since 2026-12-30 00:00 UTC to 2027-01-02 14:10 UTC (text patterns, so approximate; no Codex):
+
+  - **Uploads:** of 109 sessions that uploaded, 54 ran a shell loop with one call per file, up to 36 files in one command; 45 passed several files with a glob. DEV-1598 added the several-file form, which writes the ticket once and attaches nothing if one file fails. A loop loses both.
+  - **Upload help:** 50 sessions opened the help of `task reference add upload`.
+  - **Edit help:** 89 of about 700 sessions that used `task edit` opened its help; 53 of them filtered it for `check`, 37 for `tag` (some for both). The prompt shows `--check <N|text> --append <text>` but not that `--check` repeats.
+
+  The owner's own rules and skills in `standards` also write `upload <ID> <file>`; that text is not part of this ticket.
+
+  ## Done when
+
+  - [x] The command block in `docs/help/agent-instructions.md` shows `task reference add upload ${{ticket.id}} <FILE>...` and says in a few words that one call takes all files.
+  - [x] The `task edit` line also names `--tag` and `--untag`, and says that `--check` can be repeated.
+  - [x] Each form in the prompt is run against a scratch ticket and works as written: two files in one upload, two `--check` in one edit, `--tag` with `--untag`.
+  - [x] The prompt grows by no more than about 200 characters, as every job reads it.
+  - [x] The test of the built-in prompt (`crates/lotar-agent/src/services/agent_job_service/tests/mod.rs`, "tick a box, add text") checks the new text.
+  - [x] A follow-up check ticket, due a week after the change is installed, counts upload loops and help reads again against the numbers above.
+tags:
+- agent-jobs
+- spare
+history:
+- at: 2027-01-02T14:11:08.839547+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 3.28pt
+- at: 2027-01-02T14:11:16.498109+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2600"]}'
+- at: 2027-01-02T14:12:25.322122+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent-jobs
+    new: agent-jobs, spare
+- at: 2027-01-02T14:12:25.758738+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2027-01-02T14:16:58.689525+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-2603"]}'
+- at: 2027-01-02T14:17:08.211171+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2602"]}'
+- at: 2027-01-02T14:17:34.614568+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2027-01-02T14:17:36.161324+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2c8f679df4f64409da1d0fa8afbfbf8c520ab6dd5b8044ccbde3a388fc7204a3
+- at: 2027-01-02T14:23:40.545006+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-2604"]}'
+- at: 2027-01-02T14:23:51.315545+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +6 -6 lines
+- at: 2027-01-02T14:24:11.200510+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2027-01-02T14:25:25.278538+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A39fbf05a2d4416814be3f41c11f68b39c7881ff90eb9366b31eaaf46a28330a4
+- at: 2027-01-02T14:29:06.583639+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agent-jobs, spare
+    new: agent-jobs, spare, review-passed
+- at: 2027-01-02T14:29:07.593839+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: agent-jobs, spare, review-passed
+    new: agent-jobs, spare
+- at: 2027-01-02T14:52:25.363538+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2606"]}'
+- at: 2027-01-02T15:01:55.973852+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2608"]}'
+fix_provider: claude

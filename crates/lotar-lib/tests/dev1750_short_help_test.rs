@@ -116,3 +116,30 @@ fn the_job_instructions_add_command_runs() {
     assert_eq!(created["task"]["description"], "From the file", "{created}");
     assert_eq!(created["task"]["relationships"]["related"][0], "AUTH-12", "{created}");
 }
+
+/// DEV-2601: the job prompt's edit and upload lines run as written: several boxes in one edit,
+/// a tag added and one removed, several files in one upload.
+#[test]
+fn the_job_instructions_edit_and_upload_commands_run() {
+    let docs = std::fs::read_to_string(std::path::Path::new(env!("REPO_ROOT")).join("docs/help/agent-instructions.md")).unwrap();
+    let command = |start: &str| {
+        let line = docs.lines().find_map(|line| line.strip_prefix("\"${{lotar.bin}}\" ").filter(|line| line.starts_with(start)));
+        line.expect(start).split('#').next().unwrap().replace("${{ticket.id}}", "AUTH-12")
+    };
+    let dir = workspace();
+    run_line(dir.path(), "task edit AUTH-12 --tag old -D \"- [ ] one\n- [ ] two\n- [ ] three\"");
+
+    let edit = command("task edit ")
+        .replace("--check <N|text>", "--check 1 --check three")
+        .replace("<text>", "Added")
+        .replace("--tag <TAG>", "--tag new")
+        .replace("--untag <TAG>", "--untag old");
+    run_line(dir.path(), &edit);
+    run_line(dir.path(), &command("task reference add upload ").replace("<FILE>...", "description.md comment.md"));
+
+    let shown: serde_json::Value = serde_json::from_str(&run_line(dir.path(), "show AUTH-12 --format json")).unwrap();
+    let task = shown.get("task").unwrap_or(&shown);
+    assert_eq!(task["description"], "- [x] one\n- [ ] two\n- [x] three\n\nAdded", "{shown}");
+    assert_eq!(task["tags"], serde_json::json!(["new"]), "{shown}");
+    assert_eq!(task["references"].as_array().map(Vec::len), Some(2), "{shown}");
+}

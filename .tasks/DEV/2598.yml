@@ -1,17 +1,22 @@
 title: 'A job can''t correct a ticket it just filed: job limits refuse its tags, status, due date or text'
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2027-01-02T11:46:28.511353+00:00
-modified: 2027-01-02T12:16:52.107099+00:00
+modified: 2027-01-02T15:01:55.973466+00:00
 effort: 3.28pt
 relationships:
   related:
   - DEV-2516
   - DEV-2597
   - DEV-2596
+  - DEV-1523
+  - DEV-2600
+  - DEV-2602
+  - DEV-2605
+  - DEV-2607
+  - DEV-2608
 comments:
 - date: 2027-01-02T11:46:57.295349+00:00
   author: claude
@@ -79,9 +84,48 @@ comments:
       result: passed
       reason: frontend, js, fmt, clippy, workflows (actionlint + zizmor), gates
   job: job-20270102T121018.636Z-74
+- date: 2027-01-02T12:40:06.870996+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2598` is in `main`.
+
+    - Rebase onto `main` changed nothing (`6e577eac475b`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 19 min on `6e577eac475b`: https://github.com/localtaskrepo/lotar/actions/runs/53296175413
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2598` onto `main` (`5d45ffda0863`): `315188a107e9`
+    - The CI run passed on `6e577eac475b`, and the rebase onto `main` was clean: `315188a107e9` landed without a new run
+    - Fast-forwarded `main` to `315188a107e9`
+    - Amended the pending `.tasks` changes into the merged commit: `683fdd58d0df`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 683fdd58d
+      what: 'DEV-2598 A job can''t correct a ticket it just filed: job limits refuse its tags, status, due date or text'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53296175413, on `6e577eac475b` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53296175413, on `6e577eac475b` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53296175413, on `6e577eac475b` before a clean rebase'
+- date: 2027-01-02T12:46:47.560377+00:00
+  author: automation
+  text: DEV-2598 is on main (`@localtaskrepo/lotar` at `683fdd58d`, `step lotar` at `683fdd58d`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 683fdd58d0df7efaedf031e7b4d0bafada463c75
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A130c1577ee6343f30d70c59a5a80404118ab07756875b98b27671673f8257815
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab305d5800f546ed2f68320a3d18ff9d3237bb7645bfd30bec3094066f9d31221
+releases:
+- 34
 description: |-
   With `agent.job_limits` on, a job may file a ticket but not correct it a moment later. lotar answers `may not change <ID>. Comment on it, link it, or file a ticket of your own`, although the job just filed that ticket.
 
@@ -112,6 +156,8 @@ tags:
 - agent-jobs
 - critical-change
 - spare
+custom_fields:
+  provider: claudeAgent
 history:
 - at: 2027-01-02T11:46:32.654222+00:00
   actor: claude
@@ -188,4 +234,73 @@ history:
   - field: tags
     old: agent-jobs, critical-change, spare, review-passed
     new: agent-jobs, critical-change, spare
+- at: 2027-01-02T12:40:13.785395+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent-jobs, critical-change, spare
+    new: agent-jobs, critical-change, spare, live-pending
+- at: 2027-01-02T12:46:46.460216+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2027-01-02T12:46:46.874232+00:00
+  actor: automation
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2027-01-02T12:46:48.247171+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2027-01-02T12:46:49.615687+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agent-jobs, critical-change, spare, live-pending
+    new: agent-jobs, critical-change, spare, live-closing
+- at: 2027-01-02T12:46:51.392386+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2027-01-02T12:47:04.166928+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2027-01-02T12:47:04.909686+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agent-jobs, critical-change, spare, live-closing
+    new: agent-jobs, critical-change, spare
+- at: 2027-01-02T14:11:16.497144+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2600"]}'
+- at: 2027-01-02T14:17:08.210489+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2602"]}'
+- at: 2027-01-02T14:52:34.398944+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2605"]}'
+- at: 2027-01-02T14:53:17.026587+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2607"]}'
+- at: 2027-01-02T15:01:55.973466+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2608"]}'
 fix_provider: claude

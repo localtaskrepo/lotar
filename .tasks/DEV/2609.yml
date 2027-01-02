@@ -1,0 +1,73 @@
+title: task edit --check and --tag don't say what the ticket has now, so nine in ten agents print it again
+status: Todo
+priority: Low
+type: Feature
+reporter: claude
+assignee: '@fix'
+created: 2027-01-02T15:01:43.735765+00:00
+modified: 2027-01-02T15:03:23.653531+00:00
+effort: 3.28pt
+relationships:
+  related:
+  - DEV-2487
+  - DEV-2552
+  - DEV-2608
+description: |-
+  `lotar task edit <ID> --check 1 --check 2` answers only `Task '<ID>' updated successfully`. It doesn't say which boxes are ticked or which are still open, nor which tags the ticket has now. So agents print the ticket again and filter it, after nearly every edit.
+
+  Counted in this Mac's Claude sessions from 2026-12-30 00:00 UTC to 2027-01-02 15:00 UTC (text patterns, so approximate; most scratch-workspace runs are left out):
+
+  - **`task edit --check`:** 554 sessions used it. 487 of them ran `lotar show` afterwards in the same or the next lotar command, and 252 filtered that output for the checkbox lines (`| grep '\[.\]'`).
+  - **`task edit --tag` or `--untag`:** 236 of 288 sessions ran `lotar show` afterwards in the same way.
+  - A later `show` can have other reasons too, such as checking the status after a hand-off.
+
+  The line is written by `render_edited` in `crates/lotar-lib/src/cli/handlers/task/edit.rs`. It already has the changed ticket (`receipt.dto`). `lotar show --fields checkboxes` has the count (`Checkboxes: 2 of 3`).
+
+  DEV-2487 and DEV-2552 check whether agents use `show --fields` and `show --description` instead of filters. This ticket removes the reason for the second call.
+
+  **Proposal**, for an edit that ticks one box and adds a tag:
+
+  ```text
+  ✅ Task 'DEV-1' updated successfully
+  Checkboxes: 2 of 3
+    Open: 3. The help page names the option
+  Tags: health, small-diff
+  ```
+
+  ## Done when
+
+  - [ ] A failing test comes first: the text output of `task edit --check` has no checkbox count.
+  - [ ] After `--check`, `--uncheck`, `--append` or `-D`, the text output for one ticket has the line `Checkboxes: <ticked> of <all>`, counted as `show --fields checkboxes` does, when the description has checkboxes. Without checkboxes there is no such line.
+  - [ ] After `--check` or `--uncheck` it also lists the boxes still open, one per line, with the number `--check <N>` takes and the text cut to one short line. At most 10 are listed, then how many more there are. With none open there is no list.
+  - [ ] After `--tag` or `--untag` it has one `Tags:` line with the tags the ticket has now, as `show --fields tags` prints it.
+  - [ ] The values are those saved, so they include a change someone else made at the same time.
+  - [ ] An edit that changes nothing says `Nothing changed in '<ID>'` as now, followed by the same lines: an agent that ticks a ticked box sees the state.
+  - [ ] Unchanged: an edit of other fields only, `--dry-run`, an edit of several tickets with `--select`, error messages and exit codes, and `--format json` (its `task` has all of it).
+  - [ ] `lotar edit` prints the same as `lotar task edit`.
+  - [ ] `docs/help/task.md` describes the lines where it describes `--check`.
+  - [ ] A follow-up check ticket, due a week after the change is installed, counts again against 487 of 554 (`--check`) and 236 of 288 (`--tag`, `--untag`).
+tags:
+- cli
+- spare
+history:
+- at: 2027-01-02T15:01:48.846314+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 3.28pt
+- at: 2027-01-02T15:01:55.974562+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2608"]}'
+- at: 2027-01-02T15:03:23.430061+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli
+    new: cli, spare
+- at: 2027-01-02T15:03:23.653531+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

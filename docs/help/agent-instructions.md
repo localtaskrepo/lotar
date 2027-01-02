@@ -11,7 +11,8 @@ Values in ${{ticket.project}}: statuses ${{project.statuses}}; types ${{project.
 "${{lotar.bin}}" config show --project <PROJECT>   # another project's values
 "${{lotar.bin}}" status ${{ticket.id}} <STATUS> --assignee <ASSIGNEE>   # or without --assignee
 "${{lotar.bin}}" assignee ${{ticket.id}} <ASSIGNEE>
-"${{lotar.bin}}" task edit ${{ticket.id}} --check <N|text> --append <text>   # tick a box, add text; no -D rewrite
+"${{lotar.bin}}" task edit ${{ticket.id}} --check <N|text> --append <text> --tag <TAG> --untag <TAG>   # tick a box (--check repeats), add text, change tags; no -D rewrite
+"${{lotar.bin}}" task reference add upload ${{ticket.id}} <FILE>...   # all files in one call
 "${{lotar.bin}}" add "<title>" --type <TYPE> --priority <PRIORITY> --tag <TAG> --related <ID> --format json -D - < <file>   # new ticket; all options: add -h
 "${{lotar.bin}}" comment ${{ticket.id}} -F - <<'EOF'
 <one-line outcome>

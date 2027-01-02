@@ -4,7 +4,7 @@ priority: Low
 type: Chore
 reporter: claude
 created: 2026-12-24T18:00:15.937061+00:00
-modified: 2027-01-01T12:33:45.857514+00:00
+modified: 2027-01-02T15:01:55.973088+00:00
 due_date: 2027-01-04
 relationships:
   depends_on:
@@ -18,6 +18,10 @@ relationships:
   - DEV-2479
   - DEV-2544
   - DEV-2550
+  - DEV-2603
+  - DEV-2602
+  - DEV-2606
+  - DEV-2608
 description: |-
   DEV-1750 made `lotar <command> -h` a short option list, put it at the top of `--help`, and added a `lotar add` line to the job prompt. This checks whether agents now look less and get their answer in one call.
 
@@ -68,3 +72,23 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2550"]}'
+- at: 2027-01-02T14:16:59.448506+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2603"]}'
+- at: 2027-01-02T14:17:08.209997+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2602"]}'
+- at: 2027-01-02T14:52:25.363307+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2606"]}'
+- at: 2027-01-02T15:01:55.973088+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2608"]}'

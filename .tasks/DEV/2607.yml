@@ -1,0 +1,151 @@
+title: 'A job still can''t correct a ticket it just filed: the rule that sets its effort counts as someone else''s change'
+status: Reviewing
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@review-critical'
+created: 2027-01-02T14:53:16.574720+00:00
+modified: 2027-01-02T15:07:49.868428+00:00
+effort: 2.21pt
+relationships:
+  related:
+  - DEV-2598
+  - DEV-2605
+  - DEV-2603
+  - DEV-2606
+  - DEV-2608
+comments:
+- date: 2027-01-02T15:01:58.832425+00:00
+  author: claude
+  text: |-
+    A job can now still correct a ticket it filed after someone else, or a rule, sets its effort. Not live yet.
+
+    **What changed**
+    - `fingerprint` in `crates/lotar-core/src/utils/job_identity/filed.rs` leaves out `effort` and its history entries, as it does for links.
+    - `docs/help/agent.md` ("Job identity and limits") says so.
+
+    **For the review**
+    - This loosens a permission, for `effort` only, whoever sets it.
+    - Any other change by someone else still ends the right, also in the same write as an effort. So does a job that starts on the ticket.
+    - The checks for guarded tags, fields and agents are unchanged.
+
+    **Tests**
+    - Without the fix, the unit test and the CLI and MCP/REST tests failed with the refusal from this ticket. With it they pass.
+    - They set the effort between the job's edits, and check that the job's edit keeps it.
+    - A third test covers status, assignee, tags, title, description, priority and a custom field, each together with an effort and after one.
+    - The effort is set by another caller in the tests, not by a real `run` rule: the After install check covers that.
+
+    **State**
+    - Staged in the worktree, no commit hash: lotar commits it when the job ends. 4 files, +109 -7.
+    - No overlap with `main`, and no other running thread in this project.
+    - Tagged `critical-change` (permissions) and `continues` (After install is open).
+  report:
+    checks:
+    - command: cargo nextest (job_identity, dev2516_job_identity_test)
+      result: passed
+      reason: 78 of 78
+    - command: npm run lint
+      result: not_run
+      reason: every step passed except zizmor, whose cache the sandbox can't write; no workflow changed
+    - command: npm run test:changed
+      result: passed
+    - command: 'after install: reference on a real filed ticket'
+      result: not_run
+      reason: needs the installed build
+    next: Review the loosened permission, merge, then @fix does the After install check
+  job: job-20270102T145357.786Z-38
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af53b231bb0aba92d8144105a059db61e58411f278072ae735cc8bfa4c368546d
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acc986c82a84f57131fa5e8a0550b33dbb76369ba5d1b5befe0ca868dc227c579
+description: |-
+  DEV-2598 lets a job correct a ticket it just filed, until someone else changes it. Here an automation rule sets the effort of most new agent tickets about two seconds after filing. lotar counts that as someone else's change, so the job is refused again almost at once.
+
+  **Seen on 2027-01-02 with `0.18.0-next.158`:** job `job-20270102T145006.021Z-32` (DEV-2605) filed DEV-2606 at 14:52:24 UTC. At 14:52:26 its effort became `3.28pt`. The job's next command, `lotar task reference add file DEV-2606 ...`, answered: `The job filed it, but someone else has changed it since. Comment on it instead`. The timeline shows only that effort change and links. DEV-2603 got its effort two seconds after filing too.
+
+  **Cause:** `fingerprint` in `crates/lotar-core/src/utils/job_identity/filed.rs` leaves out comments, links and sprints, but not `effort` or its history entry. The rule is "Sizes: effort from the ticket's class" in `~/Development/standards/configs/lotar/automation.yml`. It runs `sizes.ts --set` in the background on `created`.
+
+  **Proposal:** leave `effort` out of the fingerprint, as links are. An estimate approves nothing and starts no work by itself. DEV-2598 asked that a change by an automation rule ends the right; this narrows that for effort only. It loosens a permission, so the review should look at it that way.
+
+  ## Done when
+
+  - [x] A failing test comes first: a job files a ticket, another caller sets its effort, and the job's edit of title, tags, due date or references is refused.
+  - [x] After the fix those edits work over CLI, MCP and REST, also when the effort is set between two edits of the job.
+  - [x] The job's edit keeps the effort the other caller set.
+  - [x] Still refused: any other change by someone else (status, assignee, tags, title, description, priority, custom fields), also one made together with an effort change, and a ticket a job has started on.
+  - [x] `docs/help/agent.md` ("Job identity and limits") says that effort doesn't count as a change.
+
+  ## After install
+
+  - [ ] @fix, in its own job: file a real follow-up ticket, wait until its effort is set, then add a reference to it. lotar accepts it.
+tags:
+- agent-jobs
+- spare
+- critical-change
+- continues
+history:
+- at: 2027-01-02T14:53:17.566126+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2603","DEV-2606"]}'
+- at: 2027-01-02T14:53:18.432649+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.21pt
+- at: 2027-01-02T14:53:56.369021+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent-jobs
+    new: agent-jobs, spare
+- at: 2027-01-02T14:53:56.696800+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2027-01-02T14:54:28.229553+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2027-01-02T14:54:29.950240+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af53b231bb0aba92d8144105a059db61e58411f278072ae735cc8bfa4c368546d
+- at: 2027-01-02T15:01:51.524321+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +5 -5 lines
+  - field: tags
+    old: agent-jobs, spare
+    new: agent-jobs, spare, critical-change, continues
+- at: 2027-01-02T15:01:55.974263+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2608"]}'
+- at: 2027-01-02T15:02:12.018884+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2027-01-02T15:02:12.302871+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@review-critical'
+- at: 2027-01-02T15:07:49.868428+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acc986c82a84f57131fa5e8a0550b33dbb76369ba5d1b5befe0ca868dc227c579
+fix_provider: claude

@@ -1,0 +1,61 @@
+title: 'Job prompt doesn''t show how to search tickets: one in five agents that use lotar list opens its help, and few know --all-repos'
+status: Todo
+priority: Low
+type: Feature
+reporter: claude
+created: 2027-01-02T14:52:24.072913+00:00
+modified: 2027-01-02T15:01:55.974152+00:00
+effort: 3.28pt
+relationships:
+  depends_on:
+  - DEV-2603
+  related:
+  - DEV-2605
+  - DEV-1601
+  - DEV-1757
+  - DEV-2359
+  - DEV-2601
+  - DEV-2607
+  - DEV-2608
+description: |-
+  The job prompt (`docs/help/agent-instructions.md`) has no line for `lotar list`, though most jobs search tickets: before filing one, or to find who else works on the same files. Agents open its help first, or search one repo after the other.
+
+  Counted in this Mac's Claude and Codex sessions from 2026-12-30 00:00 UTC to 2027-01-02 (text patterns, so approximate; test runs in scratch workspaces and sessions that searched transcripts are included):
+
+  - **Help first:** 564 sessions ran `lotar list`. 129 opened its help, 113 of them before any search of their own. 118 of the 129 were in worktrees, so mostly jobs.
+  - **What they ran next** (33 read): mostly a few words, often with a status filter such as `-status:Done,WontDo`, and a page size.
+  - **Several repos:** about 31 sessions looped over repo folders, one search each. 12 sessions used `--all-repos`, which does it in one call.
+
+  DEV-2601 and DEV-2603 change the same command block, so this one comes after DEV-2603. DEV-1757 checks the help reads of `lotar add` and `lotar comment` only. DEV-1601 and DEV-2359 check other habits of `lotar list` (one call per word, grepping ticket files).
+
+  ## Done when
+
+  - [ ] The command block in `docs/help/agent-instructions.md` has one `list` line: search words plus a filter that leaves out finished tickets, `--page-size <N>`, and `--all-repos` for every registered repo.
+  - [ ] No status name of this repo is written into the prompt: use a placeholder or the project's own values, as the other lines do.
+  - [ ] The line is run as written in a scratch workspace with two registered repos: it finds an open ticket in each and leaves out a finished one.
+  - [ ] The prompt grows by no more than about 180 characters, as every job reads it.
+  - [ ] The test of the built-in prompt (`crates/lotar-agent/src/services/agent_job_service/tests/mod.rs`) checks the new text.
+  - [ ] A follow-up check ticket, due a week after the change is installed, counts again against 129 of 564 sessions (help) and 31 to 12 (loops to `--all-repos`).
+tags:
+- agent-jobs
+history:
+- at: 2027-01-02T14:52:25.363857+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1601","DEV-1757","DEV-2359","DEV-2601"]}'
+- at: 2027-01-02T14:52:26.226581+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 3.28pt
+- at: 2027-01-02T14:53:17.566011+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2607"]}'
+- at: 2027-01-02T15:01:55.974152+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2608"]}'

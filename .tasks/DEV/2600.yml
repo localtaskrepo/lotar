@@ -1,0 +1,107 @@
+title: 'Spare pass (2026-12-29, round 13): lotar improvements from agent friction'
+status: Done
+priority: Low
+type: Chore
+reporter: claude
+created: 2027-01-02T14:05:18.566624+00:00
+modified: 2027-01-02T14:11:31.028074+00:00
+effort: 1.66pt
+relationships:
+  related:
+  - DEV-2487
+  - DEV-2533
+  - DEV-2552
+  - DEV-2598
+  - DEV-2599
+  - DEV-2601
+comments:
+- date: 2027-01-02T14:11:15.796796+00:00
+  author: claude
+  text: |-
+    One ticket filed. No code changed, nothing to commit.
+
+    - **[DEV-2601](https://lotar.pyxzl.net/task/DEV-2601)** (Feature, Low): the job prompt doesn't say that one `upload` call takes several files, or that `task edit --check` repeats. Since 2026-12-30, 54 of 109 sessions that uploaded screenshots did it one file per call, and 50 opened the upload help. 89 sessions opened the `task edit` help, 53 of them looking for `check`.
+
+    **Looked at, not filed**
+    - **A job refused when it corrects a ticket it filed, and "not found" in a worktree:** still the most common refusals. DEV-2598 and DEV-2599 cover them and are done.
+    - **`lotar show` cut with `head`, `tail` or `grep`:** still common; the open checks DEV-2487 and DEV-2552 cover parts of it.
+    - **Warnings about unknown type `Change` and priority `Critical`:** 8 sessions. The rules file is shared between projects, and DEV-2533 already dealt with the false ones.
+    - **`show --comment 1-9` on a ticket without comments is an error:** 5 sessions, and the message says why.
+    - **Evidence files and scorecard:** no new pattern there for lotar to fix.
+
+    **Read:** `communication.md` up to line 110 (long lines cut), in the rest of it and in `session-corrections.md` only the lines naming lotar, the scorecard, and `lotar` calls in Claude sessions: all kinds since 2027-01-01 12:30 UTC, uploads and `task edit` since 2026-12-30. Counts come from text patterns, so approximate.
+    **Not read:** the rest of the evidence files, Codex and Antigravity sessions, outside sources.
+
+    Filed: DEV-2601
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/scorecard.ts
+      result: passed
+    - command: npm run lint, npm run test:changed
+      result: not_run
+      reason: no code changed
+    next: None here; DEV-2601 waits as an unassigned Todo
+  job: job-20270102T140836.214Z-3
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab47a9dd0e2aca03aea5c858c7cf2a04ad83bdd7e7d2d823b10e283da36df77e0
+description: |-
+  Spare-work pass (lotar-friction) for `~/Development/@localtaskrepo/lotar` (STD-1255).
+
+  - Read `~/Development/standards/docs/evidence/session-corrections.md`, `~/Development/standards/docs/evidence/communication.md` and `node ~/Development/standards/scripts/scorecard.ts`.
+  - Find recurring agent friction that lotar can fix at the source and file up to 3 normal DEV tickets (unassigned Todo, clear `## Done when`, no `spare` or `urgent` tag).
+  - Do not change code, deploy, publish or send external messages in this pass.
+  - Skip anything already covered by an open ticket.
+  - End your closing comment with `Filed: <ID>, <ID>` (or `Filed: none`), then close this ticket with `lotar status <ID> Done` and `lotar assignee <ID> --clear`.
+tags:
+- spare-pass
+- spare
+custom_fields:
+  finding: spare-pass:2026-12-29:lotar-friction:@localtaskrepo_lotar:13
+  provider: claudeAgent
+history:
+- at: 2027-01-02T14:05:19.309818+00:00
+  actor: claude
+  changes:
+  - field: field:provider
+    new: claudeAgent
+- at: 2027-01-02T14:05:19.794208+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare-pass
+    new: spare-pass, spare
+- at: 2027-01-02T14:05:19.971110+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 1.66pt
+- at: 2027-01-02T14:05:20.085223+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2027-01-02T14:08:58.813880+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2027-01-02T14:09:03.491524+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab47a9dd0e2aca03aea5c858c7cf2a04ad83bdd7e7d2d823b10e283da36df77e0
+- at: 2027-01-02T14:11:16.497949+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2487","DEV-2533","DEV-2552","DEV-2598","DEV-2599","DEV-2601"]}'
+- at: 2027-01-02T14:11:31.028074+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

@@ -4,7 +4,7 @@ priority: Low
 type: Chore
 reporter: claude
 created: 2026-12-30T05:27:30.382794+00:00
-modified: 2027-01-01T12:33:45.857699+00:00
+modified: 2027-01-02T14:52:25.363448+00:00
 due_date: 2027-01-12
 relationships:
   depends_on:
@@ -12,6 +12,7 @@ relationships:
   related:
   - DEV-2351
   - DEV-2550
+  - DEV-2606
 description: |-
   DEV-2354 added `lotar list --matches`, which prints where the search text matched, so agents need not grep the ticket files. This checks whether they stopped.
 
@@ -34,3 +35,8 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2550"]}'
+- at: 2027-01-02T14:52:25.363448+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2606"]}'
