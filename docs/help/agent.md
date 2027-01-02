@@ -696,14 +696,14 @@ agent:
 
 A refusal names the job and says what to do instead (`Agent job job-… works on DEV-1 and may not change DEV-2. Comment on it, link it, or file a ticket of your own`); REST answers 403, or 400 where the ticket's change itself is refused. `allow` opens more for the jobs of a profile: `tickets` (other tickets, also their sprints and releases, delete, archive and move), `tags`, `fields`, `agents` (assign agents, steer jobs) and `workspace` (sprints and which tickets are in them, releases, config, rules, sync). The limits are those of the job's own project. What LoTaR does as a consequence, such as an [automation rule](automation.md) a job's change fires or a rule's `run` command, isn't the job's and has no limits. Once the job has ended, its writes are refused under limits; reading still works.
 
-**What it protects from, and what not.** The identity stops an agent from passing for a person or another agent through LoTaR, by mistake or because a text it read told it to. It is no wall around an agent that runs as you without a sandbox:
+**What it protects from, and what not.** The identity stops an agent from passing for a person or another agent through LoTaR, by mistake or because a text it read told it to. It is no wall around an agent that sets out to get past it. Without a sandbox, an agent that runs as you has these ways:
 
 - It can edit the files in `.tasks/` directly, past every check.
 - It can read the identity file of another running job, or LoTaR's own key for your terminal.
-- It can drop its identity (clear the variables and leave the worktree). Its change then counts as [unverified](automation.md#who-makes-the-change), so a rule on `actor_verified` still tells it from a person, but the limits don't hold.
-- It can send the running server a request that looks like the web UI's.
+- It can drop its identity (clear the variables and leave the worktree). The limits then don't hold. What its `lotar` commands change counts as [unverified](automation.md#who-makes-the-change).
+- It can send the running server a REST request of its own, with `curl` for example. Without the job's identity the limits don't hold for it either. Such a request is unverified, unless it carries an `Origin` header with the server's own address and no `X-Lotar-Actor`: LoTaR then takes it for a person in the web UI, under the name of the user `lotar serve` runs as. It passes rules that ask for `actor_verified: true` and sets off those on `comment: { verified: true }`.
 
-To close these, run the agent in a sandbox that can't write `.tasks/`, can't read the agent queue's folder and can reach `lotar serve`: its commands then write through the [running instance](serve.md#writes-through-the-instance), which checks each one. A sandboxed job needs a [worktree](#worktrees) for this, as it can't read an identity kept in the queue's folder.
+A sandbox that can't write `.tasks/`, can't read the agent queue's folder and can reach `lotar serve` closes the first two: the job's `lotar` commands then write through the [running instance](serve.md#writes-through-the-instance), which checks those that carry the identity. It doesn't close the last two: what reaches the server for `lotar` reaches it for any other program, and the web UI has no sign-in that would tell them apart. So limits and `actor_verified` stop mistakes, not an agent that works around them. A sandboxed job needs a [worktree](#worktrees) for this, as it can't read an identity kept in the queue's folder.
 
 A T3 Code thread that goes on after its job ended has no identity, and its commands can't tell; they count as unverified.
 

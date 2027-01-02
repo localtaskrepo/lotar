@@ -838,10 +838,12 @@ The actor is the name the ticket's history would record ([Identity & Users](iden
 
 - a running agent job, by its identity
 - a person who types the command at a terminal, not in an agent's shell
-- a person in the web UI
+- a person in the web UI, recognised by the `Origin` header a browser sends with every change
 - a [trusted service](#trusted-services), for the names it may speak for
 
-Anything else is unverified: a script or a scheduled command that isn't a trusted service's, an MCP client that isn't a job's, a REST request with only a name, and a change [held until a job ends](agent.md#status-and-assignee-during-a-job). So this rule takes an approval only from `mallox` in person:
+Anything else is unverified: a script or a scheduled command that isn't a trusted service's, an MCP client that isn't a job's, a REST request with only a name, and a change [held until a job ends](agent.md#status-and-assignee-during-a-job). A program can send the `Origin` header too, and then counts as a person in the web UI, under the name of the user `lotar serve` runs as. So `actor_verified` tells a person from a script or an agent that uses LoTaR the normal way, not from a program that poses as the web UI.
+
+This rule takes an approval only from `mallox` in person, within that limit:
 
 ```yaml
 automation:
@@ -857,7 +859,7 @@ automation:
           refuse: "mallox approves ${{ticket.id}} in the web UI or a terminal."
 ```
 
-`comment: { verified: true }` says the same of a comment's author on `commented` rules. An agent that runs as you without a sandbox can still get around it; [what the identity protects from](agent.md#job-identity-and-limits) lists how.
+`comment: { verified: true }` says the same of a comment's author on `commented` rules. An agent can still get around both, also from a sandbox that reaches `lotar serve`; [what the identity protects from](agent.md#job-identity-and-limits) lists how, and what a sandbox closes.
 
 #### Trusted services
 
