@@ -13,6 +13,7 @@ pub mod instance_writes;
 pub mod job_actions;
 pub mod project_service;
 pub mod push;
+pub mod reference_writes;
 pub mod repo_file_service;
 pub mod scan_anchor_service;
 pub mod scan_service;

@@ -1,6 +1,7 @@
 //! HTTP/1.1 connections: accept loop, request parsing, body limits, compression.
 
 use super::*;
+use crate::services::reference_writes::MAX_UPLOAD_BODY_BYTES;
 
 pub(super) fn write_json_error(mut stream: &TcpStream, status: u16, body: &str) {
     let response = format!(
@@ -20,21 +21,20 @@ fn reject_oversized_body(mut stream: &TcpStream, limit: usize) {
     let _ = stream.flush();
 }
 
-/// Uploads with `attachments.max_upload_mb: -1` (unlimited) still stop here,
-/// since the whole body is held in memory.
-const MAX_UPLOAD_BODY_BYTES: usize = 512 * 1024 * 1024;
-
 /// Body size limit for a request. Attachment uploads are base64 inside JSON
 /// (4/3 larger), so their limit follows `attachments.max_upload_mb` instead
-/// of the general 16 MiB cap (DEV-276: uploads failed above ~12 MiB).
+/// of the general 16 MiB cap (DEV-276: uploads failed above ~12 MiB). A set of
+/// files, each within that limit, may fill the largest body.
 fn request_body_limit(path: &str) -> usize {
-    if path != "/api/tasks/attachments/upload" {
+    let set = path == "/api/tasks/attachments/upload-set";
+    if !set && path != "/api/tasks/attachments/upload" {
         return MAX_REQUEST_BODY_BYTES;
     }
     let configured =
         resolve_server_tasks_dir().and_then(|dir| crate::config::resolution::load_and_merge_configs(Some(&dir)).ok()).map(|cfg| cfg.attachments_max_upload_mb);
     match configured {
         Some(-1) => MAX_UPLOAD_BODY_BYTES,
+        Some(mb) if mb > 0 && set => MAX_UPLOAD_BODY_BYTES,
         Some(mb) if mb > 0 => {
             let file = (mb as usize).saturating_mul(1024 * 1024);
             (file / 3 * 4 + 1024 * 1024).clamp(MAX_REQUEST_BODY_BYTES, MAX_UPLOAD_BODY_BYTES)

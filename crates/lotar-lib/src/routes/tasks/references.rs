@@ -1,6 +1,8 @@
 //! Task reference endpoints: links, code and file references.
 
 use super::*;
+use crate::services::reference_writes::mutate;
+use crate::types::ReferenceKind;
 
 pub(super) fn register(api_server: &mut ApiServer) {
     // POST /api/tasks/references/link/add
@@ -18,7 +20,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
         let resolver = try_response!(resolve_tasks_dir());
 
         let mut storage = crate::storage::manager::Storage::new(&resolver.path);
-        match ReferenceService::attach_link_reference(&mut storage, &payload.id, &payload.url) {
+        match mutate(&mut storage, &payload.id, ReferenceKind::Link, &payload.url, true) {
             Ok(outcome) => {
                 publish_reference_change(&mut storage, resolver.path.as_path(), &outcome);
                 ok_json(200, json!({"data": crate::api_types::LinkReferenceAddResponse { task: outcome.task, added: outcome.changed }}))
@@ -42,7 +44,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
         let resolver = try_response!(resolve_tasks_dir());
 
         let mut storage = crate::storage::manager::Storage::new(&resolver.path);
-        match ReferenceService::detach_link_reference(&mut storage, &payload.id, &payload.url) {
+        match mutate(&mut storage, &payload.id, ReferenceKind::Link, &payload.url, false) {
             Ok(outcome) => {
                 publish_reference_change(&mut storage, resolver.path.as_path(), &outcome);
                 ok_json(200, json!({"data": crate::api_types::LinkReferenceRemoveResponse { task: outcome.task, removed: outcome.changed }}))
@@ -64,13 +66,9 @@ pub(super) fn register(api_server: &mut ApiServer) {
         }
 
         let resolver = try_response!(resolve_tasks_dir());
-        let repo_root = match crate::workspace::code_repo_root(&resolver.path) {
-            Some(root) => root,
-            None => return bad_request("Unable to locate git repository".into()),
-        };
 
         let mut storage = crate::storage::manager::Storage::new(&resolver.path);
-        match ReferenceService::attach_code_reference(&mut storage, &repo_root, &payload.id, &payload.code) {
+        match mutate(&mut storage, &payload.id, ReferenceKind::Code, &payload.code, true) {
             Ok(outcome) => {
                 publish_reference_change(&mut storage, resolver.path.as_path(), &outcome);
                 ok_json(200, json!({"data": crate::api_types::CodeReferenceAddResponse { task: outcome.task, added: outcome.changed }}))
@@ -94,7 +92,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
         let resolver = try_response!(resolve_tasks_dir());
 
         let mut storage = crate::storage::manager::Storage::new(&resolver.path);
-        match ReferenceService::detach_code_reference(&mut storage, &payload.id, &payload.code) {
+        match mutate(&mut storage, &payload.id, ReferenceKind::Code, &payload.code, false) {
             Ok(outcome) => {
                 publish_reference_change(&mut storage, resolver.path.as_path(), &outcome);
                 ok_json(200, json!({"data": crate::api_types::CodeReferenceRemoveResponse { task: outcome.task, removed: outcome.changed }}))
@@ -116,13 +114,9 @@ pub(super) fn register(api_server: &mut ApiServer) {
         }
 
         let resolver = try_response!(resolve_tasks_dir());
-        let repo_root = match crate::workspace::code_repo_root(&resolver.path) {
-            Some(root) => root,
-            None => return bad_request("Unable to locate git repository".into()),
-        };
 
         let mut storage = crate::storage::manager::Storage::new(&resolver.path);
-        match ReferenceService::attach_file_reference(&mut storage, &repo_root, &payload.id, &payload.path) {
+        match mutate(&mut storage, &payload.id, ReferenceKind::File, &payload.path, true) {
             Ok(outcome) => {
                 publish_reference_change(&mut storage, resolver.path.as_path(), &outcome);
                 ok_json(200, json!({"data": crate::api_types::FileReferenceAddResponse { task: outcome.task, added: outcome.changed }}))
@@ -144,13 +138,9 @@ pub(super) fn register(api_server: &mut ApiServer) {
         }
 
         let resolver = try_response!(resolve_tasks_dir());
-        let repo_root = match crate::workspace::code_repo_root(&resolver.path) {
-            Some(root) => root,
-            None => return bad_request("Unable to locate git repository".into()),
-        };
 
         let mut storage = crate::storage::manager::Storage::new(&resolver.path);
-        match ReferenceService::detach_file_reference(&mut storage, &repo_root, &payload.id, &payload.path) {
+        match mutate(&mut storage, &payload.id, ReferenceKind::File, &payload.path, false) {
             Ok(outcome) => {
                 publish_reference_change(&mut storage, resolver.path.as_path(), &outcome);
                 ok_json(200, json!({"data": crate::api_types::FileReferenceRemoveResponse { task: outcome.task, removed: outcome.changed }}))
@@ -174,15 +164,12 @@ pub(super) fn register(api_server: &mut ApiServer) {
             return bad_request("Missing reference value".into());
         }
 
-        let kind = payload.kind.trim().to_ascii_lowercase();
-        if kind != "jira" && kind != "github" {
-            return bad_request("Reference kind must be jira or github".into());
-        }
+        let kind = try_response!(generic_kind(&payload.kind));
 
         let resolver = try_response!(resolve_tasks_dir());
 
         let mut storage = crate::storage::manager::Storage::new(&resolver.path);
-        match ReferenceService::attach_platform_reference(&mut storage, &payload.id, &kind, &payload.value) {
+        match mutate(&mut storage, &payload.id, kind, &payload.value, true) {
             Ok(outcome) => {
                 publish_reference_change(&mut storage, resolver.path.as_path(), &outcome);
                 ok_json(200, json!({"data": crate::api_types::GenericReferenceAddResponse { task: outcome.task, added: outcome.changed }}))
@@ -206,15 +193,12 @@ pub(super) fn register(api_server: &mut ApiServer) {
             return bad_request("Missing reference value".into());
         }
 
-        let kind = payload.kind.trim().to_ascii_lowercase();
-        if kind != "jira" && kind != "github" {
-            return bad_request("Reference kind must be jira or github".into());
-        }
+        let kind = try_response!(generic_kind(&payload.kind));
 
         let resolver = try_response!(resolve_tasks_dir());
 
         let mut storage = crate::storage::manager::Storage::new(&resolver.path);
-        match ReferenceService::detach_platform_reference(&mut storage, &payload.id, &kind, &payload.value) {
+        match mutate(&mut storage, &payload.id, kind, &payload.value, false) {
             Ok(outcome) => {
                 publish_reference_change(&mut storage, resolver.path.as_path(), &outcome);
                 ok_json(200, json!({"data": crate::api_types::GenericReferenceRemoveResponse { task: outcome.task, removed: outcome.changed }}))
@@ -222,4 +206,12 @@ pub(super) fn register(api_server: &mut ApiServer) {
             Err(e) => map_lotar_error(e),
         }
     });
+}
+
+/// The kind of a generic reference request; links, code and files have
+/// routes of their own.
+fn generic_kind(name: &str) -> Result<ReferenceKind, HttpResponse> {
+    ReferenceKind::from_name(name)
+        .filter(|kind| matches!(kind, ReferenceKind::Jira | ReferenceKind::Github | ReferenceKind::Attachment))
+        .ok_or_else(|| bad_request("Reference kind must be jira, github or attachment".into()))
 }

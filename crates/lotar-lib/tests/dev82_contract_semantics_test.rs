@@ -20,8 +20,8 @@ use common::openapi_semantics::SpecValidator;
 use lotar::api_server::{ApiServer, HttpRequest, HttpResponse};
 use lotar::api_types::{
     AgentJobEvent, AgentProfilesResponse, AttachmentRemoveRequest, AttachmentRemoveResponse, AttachmentUploadRequest, AttachmentUploadResponse,
-    AutomationSimulateRequest, AutomationSimulateResponse, SprintCreateRequest, SprintCreateResponse, SprintDeleteRequest, SprintDeleteResponse,
-    SprintUpdateRequest, SprintUpdateResponse, TaskListResponse,
+    AttachmentUploadSetRequest, AttachmentUploadSetResponse, AutomationSimulateRequest, AutomationSimulateResponse, SprintCreateRequest, SprintCreateResponse,
+    SprintDeleteRequest, SprintDeleteResponse, SprintUpdateRequest, SprintUpdateResponse, TaskListResponse,
 };
 use lotar::routes;
 use serde_json::{Map, Value, json};
@@ -35,6 +35,7 @@ const IN_SCOPE: &[(&str, &str)] = &[
     ("post", "/api/sprints/update"),
     ("post", "/api/sprints/delete"),
     ("post", "/api/tasks/attachments/upload"),
+    ("post", "/api/tasks/attachments/upload-set"),
     ("post", "/api/tasks/attachments/remove"),
     ("post", "/api/automation/simulate"),
 ];
@@ -199,6 +200,10 @@ fn published_request_examples_deserialize_into_request_dtos() {
         let parsed: AttachmentUploadRequest = serde_json::from_value(example).unwrap_or_else(|e| panic!("attachments/upload example {name}: {e}"));
         assert!(!parsed.content_base64.is_empty());
     }
+    for (name, example) in request_examples(&spec, "post", "/api/tasks/attachments/upload-set") {
+        let parsed: AttachmentUploadSetRequest = serde_json::from_value(example).unwrap_or_else(|e| panic!("attachments/upload-set example {name}: {e}"));
+        assert!(!parsed.files.is_empty());
+    }
     for (name, example) in request_examples(&spec, "post", "/api/tasks/attachments/remove") {
         serde_json::from_value::<AttachmentRemoveRequest>(example).unwrap_or_else(|e| panic!("attachments/remove example {name}: {e}"));
     }
@@ -245,6 +250,11 @@ fn published_response_examples_deserialize_into_response_dtos() {
             serde_json::from_value(example["data"].clone()).unwrap_or_else(|e| panic!("attachments/upload example {name}: {e}"));
         assert!(!parsed.stored_path.is_empty());
         assert!(parsed.attached);
+    }
+    for (name, example) in response_examples(&spec, "post", "/api/tasks/attachments/upload-set", "200") {
+        let parsed: AttachmentUploadSetResponse =
+            serde_json::from_value(example["data"].clone()).unwrap_or_else(|e| panic!("attachments/upload-set example {name}: {e}"));
+        assert!(parsed.changed);
     }
     for (name, example) in response_examples(&spec, "post", "/api/tasks/attachments/remove", "200") {
         let parsed: AttachmentRemoveResponse =
@@ -1009,6 +1019,7 @@ fn quick_reference_examples_validate_and_cover_the_repaired_scope() {
             "/api/sprints/update",
             "/api/sprints/delete",
             "/api/tasks/attachments/upload",
+            "/api/tasks/attachments/upload-set",
             "/api/tasks/attachments/remove",
             "/api/automation/simulate",
         ] {

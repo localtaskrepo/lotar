@@ -437,6 +437,21 @@ fn a_running_instance_knows_the_job_behind_a_command() {
         assert!(ok && text.contains("through the running instance"), "{text}");
         let (ok, text) = job.lotar().text(&["--verbose", "task", "edit", "TEST-2", "--title", "mine"]);
         assert!(!ok && text.contains("may not change TEST-2"), "{text}");
+        // References and uploads have the same limits there (DEV-2588).
+        let file = ws.root.join("shot.txt").display().to_string();
+        for (args, content) in [(["link", "https://example.com"], "link"), (["upload", file.as_str()], "attachment: shot")] {
+            let [kind, value] = args;
+            std::fs::write(&file, "picture").unwrap();
+            let (ok, text) = job.lotar().text(&["--verbose", "task", "reference", "add", kind, "TEST-2", value]);
+            assert!(!ok && text.contains("may not change TEST-2") && text.contains("through the running instance"), "{text}");
+            let store = ws.fixtures.tasks_root.join("@attachments");
+            assert!(
+                !std::fs::read_dir(store).is_ok_and(|files| files.flatten().any(|file| file.file_name().to_string_lossy().starts_with("shot"))),
+                "a refused upload leaves no file"
+            );
+            let (ok, text) = job.lotar().text(&["--verbose", "task", "reference", "add", kind, "TEST-1", value]);
+            assert!(ok && text.contains("through the running instance") && text_has(&ws, content), "{text}");
+        }
         assert!(text_has(&ws, "author: bot"));
         written_by_bot(&ws);
     }));

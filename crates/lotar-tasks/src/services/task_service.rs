@@ -1435,7 +1435,7 @@ impl TaskService {
     /// (matching the previous unlocked `storage.get` lookup); cross-root
     /// refusals keep the actionable "run the command inside that workspace"
     /// message.
-    pub(crate) fn ensure_local_task(storage: &Storage, id: &str) -> LoTaRResult<()> {
+    pub fn ensure_local_task(storage: &Storage, id: &str) -> LoTaRResult<()> {
         match storage.resolve_task_location(id) {
             Ok(location) if !location.is_in_root(&storage.root_path) => Err(LoTaRError::ValidationError(format!(
                 "Task '{}' is stored in workspace tasks root {} and cannot be modified from {}; run the command inside that workspace",

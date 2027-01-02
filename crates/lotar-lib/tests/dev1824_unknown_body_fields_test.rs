@@ -103,6 +103,7 @@ fn writes() -> Vec<(&'static str, Value)> {
         ("/api/tasks/references/add", json!({"id": "DEMO-1", "kind": "github", "value": "example/repo#1"})),
         ("/api/tasks/references/remove", json!({"id": "DEMO-1", "kind": "github", "value": "example/repo#1"})),
         ("/api/tasks/attachments/upload", json!({"id": "DEMO-1", "filename": "a.txt", "content_base64": "aGk="})),
+        ("/api/tasks/attachments/upload-set", json!({"id": "DEMO-1", "files": [{"filename": "a.txt", "content_base64": "aGk="}], "replace": []})),
         ("/api/attachments/info", json!({"attachments": []})),
         ("/api/branding/upload", json!({"image": "logo", "filename": "a.png", "content_base64": PNG})),
         ("/api/files/resolve", json!({"references": ["main.rs"]})),

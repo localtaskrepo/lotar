@@ -27,6 +27,47 @@ pub struct AttachmentUploadResponse {
     pub warnings: Vec<String>,
 }
 
+/// One file of an [`AttachmentUploadSetRequest`].
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct UploadSetFile {
+    pub filename: String,
+    /// Empty for an empty file.
+    pub content_base64: String,
+}
+
+/// Files to attach together, all or none, with one write of the task (DEV-2588).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AttachmentUploadSetRequest {
+    pub id: String,
+    pub files: Vec<UploadSetFile>,
+    /// Attachments (stored names) the upload takes the place of; only with
+    /// one file.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub replace: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AttachmentUploadSetFile {
+    pub stored_path: String,
+    /// False when the task already had this attachment.
+    pub attached: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub metadata_removed: bool,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub warnings: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AttachmentUploadSetResponse {
+    /// The files in the order given.
+    pub files: Vec<AttachmentUploadSetFile>,
+    /// Whether the task changed.
+    pub changed: bool,
+    pub task: TaskDTO,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct AttachmentReorderRequest {

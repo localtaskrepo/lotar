@@ -5253,6 +5253,116 @@
         }
       }
     },
+    "/api/tasks/attachments/upload-set": {
+      "post": {
+        "summary": "Upload several attachments for a task at once",
+        "description": "Stores and attaches the files in the order given, all or none, with one write of the task: one history entry and one task_updated event. A file over attachments.max_upload_mb or a replace name the task doesn't carry is refused before anything is stored. The request body may be up to 512 MiB.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AttachmentUploadSetRequest"
+              },
+              "examples": {
+                "twoFiles": {
+                  "summary": "Attach two files",
+                  "value": {
+                    "id": "DEV-42",
+                    "files": [
+                      {
+                        "filename": "before.png",
+                        "content_base64": "aGVsbG8="
+                      },
+                      {
+                        "filename": "after.png",
+                        "content_base64": "d29ybGQ="
+                      }
+                    ]
+                  }
+                },
+                "replace": {
+                  "summary": "Put a file in the place of an attachment",
+                  "value": {
+                    "id": "DEV-42",
+                    "files": [
+                      {
+                        "filename": "after.png",
+                        "content_base64": "d29ybGQ="
+                      }
+                    ],
+                    "replace": [
+                      "before.9f86d081884c7d659a2feaa0c55ad015.png"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Files stored and attached",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnvelopeAttachmentUploadSetResponse"
+                },
+                "examples": {
+                  "uploaded": {
+                    "summary": "Two files attached",
+                    "value": {
+                      "data": {
+                        "files": [
+                          {
+                            "stored_path": "before.9f86d081884c7d659a2feaa0c55ad015.png",
+                            "attached": true
+                          },
+                          {
+                            "stored_path": "after.2c26b46b68ffc68ff99b453c1d304134.png",
+                            "attached": true
+                          }
+                        ],
+                        "changed": true,
+                        "task": {
+                          "id": "DEV-42",
+                          "title": "Wire attachment upload contract",
+                          "status": "Todo",
+                          "priority": "Medium",
+                          "task_type": "Feature",
+                          "created": "2026-09-15T10:00:00+00:00",
+                          "modified": "2026-09-15T11:30:00+00:00",
+                          "tags": [
+                            "api"
+                          ],
+                          "references": [
+                            {
+                              "attachment": "before.9f86d081884c7d659a2feaa0c55ad015.png"
+                            },
+                            {
+                              "attachment": "after.2c26b46b68ffc68ff99b453c1d304134.png"
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
     "/api/branding": {
       "get": {
         "summary": "Repository branding for the web UI",
@@ -6998,10 +7108,11 @@
           },
           "kind": {
             "type": "string",
-            "description": "Reference kind (jira|github)",
+            "description": "Reference kind (jira|github|attachment); the value of an attachment is its stored name",
             "enum": [
               "jira",
-              "github"
+              "github",
+              "attachment"
             ]
           },
           "value": {
@@ -7038,10 +7149,11 @@
           },
           "kind": {
             "type": "string",
-            "description": "Reference kind (jira|github)",
+            "description": "Reference kind (jira|github|attachment); the value of an attachment is its stored name",
             "enum": [
               "jira",
-              "github"
+              "github",
+              "attachment"
             ]
           },
           "value": {
@@ -7121,6 +7233,98 @@
         "required": [
           "stored_path",
           "attached",
+          "task"
+        ]
+      },
+      "AttachmentUploadSetRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Task ID the files are attached to."
+          },
+          "files": {
+            "type": "array",
+            "description": "The files, attached in this order.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "filename": {
+                  "type": "string",
+                  "description": "Original filename; sanitized into the stored leaf name."
+                },
+                "content_base64": {
+                  "type": "string",
+                  "description": "Standard base64 encoding of the file bytes; empty for an empty file."
+                }
+              },
+              "required": [
+                "filename",
+                "content_base64"
+              ]
+            }
+          },
+          "replace": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Stored names of the task's attachments the upload takes the place of. Only with one file."
+          }
+        },
+        "required": [
+          "id",
+          "files"
+        ]
+      },
+      "AttachmentUploadSetResponse": {
+        "type": "object",
+        "properties": {
+          "files": {
+            "type": "array",
+            "description": "The files in the order given.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "stored_path": {
+                  "type": "string",
+                  "description": "Attachments-store leaf name (content-hash tagged) of the stored blob."
+                },
+                "attached": {
+                  "type": "boolean",
+                  "description": "False when the task already had this attachment."
+                },
+                "metadata_removed": {
+                  "type": "boolean",
+                  "description": "Present and true when camera, location and other personal metadata was removed from the image before storing."
+                },
+                "warnings": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Present when the upload succeeded but something looks wrong, e.g. an image extension on a file that does not contain an image."
+                }
+              },
+              "required": [
+                "stored_path",
+                "attached"
+              ]
+            }
+          },
+          "changed": {
+            "type": "boolean",
+            "description": "Whether the task changed."
+          },
+          "task": {
+            "$ref": "#/components/schemas/TaskDTO"
+          }
+        },
+        "required": [
+          "files",
+          "changed",
           "task"
         ]
       },
@@ -14309,6 +14513,17 @@
         "properties": {
           "data": {
             "$ref": "#/components/schemas/AttachmentUploadResponse"
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "EnvelopeAttachmentUploadSetResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AttachmentUploadSetResponse"
           }
         },
         "required": [

@@ -12,13 +12,13 @@ use crate::config::manager::ConfigManager;
 use crate::errors::{LoTaRError, LoTaRResult};
 use crate::services::description_edit::DescriptionEdit;
 use crate::services::filter_hints::{comment_matches_hint, workspace_hints};
-use crate::services::reference_service::{ReferenceMutationOutcome, ReferenceService};
+use crate::services::reference_writes;
 use crate::services::task_list::{TaskQuery, TaskQueryError};
 use crate::services::task_service::TaskService;
 use crate::storage::identity::is_bare_number;
 use crate::storage::manager::Storage;
+use crate::types::ReferenceKind;
 use crate::workspace::TasksDirectoryResolver;
-use crate::workspace::code_repo_root;
 
 /// Strict `sprints` parsing for task_list (DEV-57): accepts the flexible
 /// MCP shapes (single number, '#<id>' string, or array) but every entry must
@@ -686,8 +686,11 @@ fn handle_task_bulk_reference_mutation(req: JsonRpcRequest, is_add: bool) -> Jso
         return err(req.id, -32602, "ids must not be empty", None);
     }
     let kind = match req.params.get("kind").and_then(|v| v.as_str()) {
-        Some(s) if !s.trim().is_empty() => s.trim().to_ascii_lowercase(),
+        Some(s) if !s.trim().is_empty() => s.to_string(),
         _ => return err(req.id, -32602, "Missing kind", None),
+    };
+    let Some(kind) = ReferenceKind::from_name(&kind) else {
+        return err(req.id, -32602, "Invalid kind", Some(json!({"message": "kind must be one of: link, file, code, jira, github, attachment"})));
     };
     let value = match req.params.get("value").and_then(|v| v.as_str()) {
         Some(s) if !s.trim().is_empty() => s.trim().to_string(),
@@ -699,24 +702,8 @@ fn handle_task_bulk_reference_mutation(req: JsonRpcRequest, is_add: bool) -> Jso
     let resolver = try_rpc!(resolve_tasks_dir(&req.id));
 
     let mut storage = Storage::new(&resolver.path.clone());
-    // The repo root is resolved once but required only per arm: code ADD
-    // and both `file` operations resolve repository-relative paths, while
-    // code REMOVE matches stored values only and works outside Git (same
-    // rule as the single-task handler). A missing root fails just the
-    // items that need it instead of aborting the whole batch.
-    let repo_root = if kind == "code" || kind == "file" { code_repo_root(storage.root_path.as_path()) } else { None };
-
     let mut updated: Vec<Value> = Vec::new();
     let mut failed: Vec<Value> = Vec::new();
-
-    // Managed attachment references are processed PER ITEM below: each
-    // task resolves its own canonical storage location (DEV-56 fail-closed
-    // rules) and its own project-configured store, then takes that store's
-    // cross-process lock (store-lock -> task-lock) before any mutation. A
-    // whole-batch lock would use the wrong store for mixed-project batches
-    // where each project configures a different `attachments.dir`.
-    // Repository `file` references can never resolve inside any store
-    // (rejected by the service guard), so they stay unlocked.
 
     let project = req.params.get("project").and_then(|v| v.as_str());
     let ids = match ProjectResolver::new(&resolver) {
@@ -736,59 +723,10 @@ fn handle_task_bulk_reference_mutation(req: JsonRpcRequest, is_add: bool) -> Jso
             }
         };
 
-        if kind == "attachment" {
-            // The per-item store lock is acquired and released inside
-            // attachment_bulk_item, so post-commit hooks run after it here.
-            match attachment_bulk_item(&mut storage, &normalized_id, &value, is_add) {
-                Ok(outcome) => {
-                    ReferenceService::dispatch_post_commit(&mut storage, &outcome);
-                    updated.push(json!({"id": normalized_id, "changed": outcome.changed, "task": outcome.task}))
-                }
-                Err(error) => {
-                    failed.push(json!({"id": normalized_id, "error": error}));
-                    if stop_on_error {
-                        break;
-                    }
-                }
-            }
-            continue;
-        }
-
-        let result: Result<ReferenceMutationOutcome, String> = match (kind.as_str(), is_add) {
-            ("link", true) => ReferenceService::attach_link_reference(&mut storage, &normalized_id, &value),
-            ("link", false) => ReferenceService::detach_link_reference(&mut storage, &normalized_id, &value),
-            ("code", true) => match repo_root.as_deref() {
-                Some(root) => ReferenceService::attach_code_reference(&mut storage, root, &normalized_id, &value),
-                None => Err(LoTaRError::ValidationError("Unable to locate git repository".to_string())),
-            },
-            ("code", false) => ReferenceService::detach_code_reference(&mut storage, &normalized_id, &value),
-            ("file", true) => match repo_root.as_deref() {
-                Some(root) => ReferenceService::attach_file_reference(&mut storage, root, &normalized_id, &value),
-                None => Err(LoTaRError::ValidationError("Unable to locate git repository".to_string())),
-            },
-            ("file", false) => match repo_root.as_deref() {
-                Some(root) => ReferenceService::detach_file_reference(&mut storage, root, &normalized_id, &value),
-                None => Err(LoTaRError::ValidationError("Unable to locate git repository".to_string())),
-            },
-            ("jira", true) => ReferenceService::attach_platform_reference(&mut storage, &normalized_id, "jira", &value),
-            ("jira", false) => ReferenceService::detach_platform_reference(&mut storage, &normalized_id, "jira", &value),
-            ("github", true) => ReferenceService::attach_platform_reference(&mut storage, &normalized_id, "github", &value),
-            ("github", false) => ReferenceService::detach_platform_reference(&mut storage, &normalized_id, "github", &value),
-            _ => {
-                return err(req.id, -32602, "Invalid kind", Some(json!({"message": "kind must be one of: link, file, code, jira, github, attachment"})));
-            }
-        }
-        .map_err(|e| e.to_string());
-
-        match result {
-            Ok(outcome) => {
-                // link/code/file/platform items hold no store lock; hook
-                // dispatch here is already after every relevant lock.
-                ReferenceService::dispatch_post_commit(&mut storage, &outcome);
-                updated.push(json!({"id": normalized_id, "changed": outcome.changed, "task": outcome.task}))
-            }
+        match reference_writes::change(&mut storage, &normalized_id, kind, &value, is_add, &|_| {}) {
+            Ok(change) => updated.push(json!({"id": normalized_id, "changed": change.changed, "task": change.task})),
             Err(error) => {
-                failed.push(json!({"id": normalized_id, "error": error}));
+                failed.push(json!({"id": normalized_id, "error": error.to_string()}));
                 if stop_on_error {
                     break;
                 }
@@ -799,38 +737,13 @@ fn handle_task_bulk_reference_mutation(req: JsonRpcRequest, is_add: bool) -> Jso
     let payload = json!({
         "status": "ok",
         "action": if is_add { "add" } else { "remove" },
-        "kind": kind,
+        "kind": kind.as_str(),
         "value": value,
         "updated": updated,
         "failed": failed,
     });
 
     text_result(req.id, &payload)
-}
-
-/// Process ONE managed attachment reference item in a bulk batch. The
-/// task's canonical storage location is resolved first and fails closed
-/// (malformed, unknown, or ambiguous identity aborts only this item);
-/// the store and its cross-process lock come from the task's own
-/// project config at its actual root, so mixed-project batches with
-/// different `attachments.dir` stores never lock or precheck the wrong
-/// root. Adds require the named blob in THAT store; removes are
-/// reference-only and work with missing/stale blobs.
-fn attachment_bulk_item(storage: &mut Storage, full_id: &str, value: &str, is_add: bool) -> Result<ReferenceMutationOutcome, String> {
-    let location = storage.resolve_task_location(full_id).map_err(|e| e.to_string())?;
-    let project = location.id.project.clone();
-    let cfg = crate::config::resolution::config_for_project(&location.root, Some(&project)).map_err(|e| format!("Failed to load project config: {e}"))?;
-    let root = crate::services::attachment_service::AttachmentService::resolve_attachments_root(&location.root, &cfg).map_err(|e| e.to_string())?;
-    let _guard = crate::services::attachment_service::AttachmentService::lock_store(&root).map_err(|e| e.to_string())?;
-    if is_add {
-        crate::services::attachment_service::AttachmentService::resolve_attachment_path(&root, value)?;
-    }
-    if is_add {
-        crate::services::attachment_service::AttachmentService::attach_managed_reference(storage, full_id, value)
-    } else {
-        crate::services::attachment_service::AttachmentService::detach_managed_reference(storage, full_id, value)
-    }
-    .map_err(|e| e.to_string())
 }
 
 pub(crate) fn handle_task_reference_add(req: JsonRpcRequest) -> JsonRpcResponse {
@@ -848,8 +761,11 @@ fn handle_task_reference_mutation(req: JsonRpcRequest, is_add: bool) -> JsonRpcR
     };
     let project = req.params.get("project").and_then(|v| v.as_str());
     let kind = match req.params.get("kind").and_then(|v| v.as_str()) {
-        Some(s) if !s.trim().is_empty() => s.trim().to_ascii_lowercase(),
+        Some(s) if !s.trim().is_empty() => s.to_string(),
         _ => return err(req.id, -32602, "Missing kind", None),
+    };
+    let Some(kind) = ReferenceKind::from_name(&kind) else {
+        return err(req.id, -32602, "Invalid kind", Some(json!({"message": "kind must be one of: link, file, code, jira, github, attachment"})));
     };
     let value = match req.params.get("value").and_then(|v| v.as_str()) {
         Some(s) if !s.trim().is_empty() => s.trim().to_string(),
@@ -873,115 +789,20 @@ fn handle_task_reference_mutation(req: JsonRpcRequest, is_add: bool) -> JsonRpcR
     };
 
     let mut storage = Storage::new(&resolver.path);
-    let result: Result<ReferenceMutationOutcome, String> = {
-        // Managed attachment references participate in the blob lifecycle:
-        // hold the cross-process store lock across the mutation (store-lock ->
-        // task-lock order), exactly like the batch reference handler, REST
-        // upload/remove, and the CLI. The guard is scoped so it drops before
-        // post-commit hooks run. Repository `file` references can never
-        // resolve inside the store (rejected by the service guard) and stay
-        // unlocked.
-        let _store_guard = if kind == "attachment" {
-            let project = crate::storage::TaskId::parse(&full_id).ok().map(|parsed| parsed.project);
-            let cfg = crate::config::resolution::config_for_project(&resolver.path, project.as_deref())
-                .unwrap_or_else(|_| crate::config::types::ResolvedConfig::from_global(crate::config::types::GlobalConfig::default()));
-            let root = match crate::services::attachment_service::AttachmentService::resolve_attachments_root(&resolver.path, &cfg) {
-                Ok(root) => root,
-                Err(e) => {
-                    return err(
-                        req.id,
-                        -32000,
-                        if is_add { "Task reference add failed" } else { "Task reference remove failed" },
-                        Some(json!({"message": e.to_string()})),
-                    );
-                }
-            };
-            match crate::services::attachment_service::AttachmentService::lock_store(&root) {
-                Ok(guard) => {
-                    // Fail closed when the named blob is not present in the
-                    // store — checked UNDER the store lock (matching the
-                    // bulk handler and CLI) so a concurrent remove cannot
-                    // delete the blob between the check and the attach.
-                    if is_add && let Err(message) = crate::services::attachment_service::AttachmentService::resolve_attachment_path(&root, &value) {
-                        return err(req.id, -32000, "Task reference add failed", Some(json!({"message": message})));
-                    }
-                    Some(guard)
-                }
-                Err(e) => {
-                    return err(
-                        req.id,
-                        -32000,
-                        if is_add { "Task reference add failed" } else { "Task reference remove failed" },
-                        Some(json!({"message": e.to_string()})),
-                    );
-                }
-            }
-        } else {
-            None
-        };
-
-        match (kind.as_str(), is_add) {
-            ("link", true) => ReferenceService::attach_link_reference(&mut storage, &full_id, &value),
-            ("link", false) => ReferenceService::detach_link_reference(&mut storage, &full_id, &value),
-            ("code", true) => {
-                let repo_root = match code_repo_root(storage.root_path.as_path()) {
-                    Some(root) => root,
-                    None => {
-                        return err(req.id, -32000, "Task reference add failed", Some(json!({"message": "Unable to locate git repository"})));
-                    }
-                };
-                ReferenceService::attach_code_reference(&mut storage, &repo_root, &full_id, &value)
-            }
-            ("code", false) => ReferenceService::detach_code_reference(&mut storage, &full_id, &value),
-            ("file", true) => {
-                let repo_root = match code_repo_root(storage.root_path.as_path()) {
-                    Some(root) => root,
-                    None => {
-                        return err(req.id, -32000, "Task reference add failed", Some(json!({"message": "Unable to locate git repository"})));
-                    }
-                };
-                ReferenceService::attach_file_reference(&mut storage, &repo_root, &full_id, &value)
-            }
-            ("file", false) => {
-                let repo_root = match code_repo_root(storage.root_path.as_path()) {
-                    Some(root) => root,
-                    None => {
-                        return err(req.id, -32000, "Task reference remove failed", Some(json!({"message": "Unable to locate git repository"})));
-                    }
-                };
-                ReferenceService::detach_file_reference(&mut storage, &repo_root, &full_id, &value)
-            }
-            ("attachment", true) => crate::services::attachment_service::AttachmentService::attach_managed_reference(&mut storage, &full_id, &value),
-            ("attachment", false) => crate::services::attachment_service::AttachmentService::detach_managed_reference(&mut storage, &full_id, &value),
-            ("jira", true) => ReferenceService::attach_platform_reference(&mut storage, &full_id, "jira", &value),
-            ("jira", false) => ReferenceService::detach_platform_reference(&mut storage, &full_id, "jira", &value),
-            ("github", true) => ReferenceService::attach_platform_reference(&mut storage, &full_id, "github", &value),
-            ("github", false) => ReferenceService::detach_platform_reference(&mut storage, &full_id, "github", &value),
-            _ => {
-                return err(req.id, -32602, "Invalid kind", Some(json!({"message": "kind must be one of: link, file, code, jira, github, attachment"})));
-            }
-        }
-        .map_err(|e| e.to_string())
-    }; // the store guard (if any) has dropped: hooks are safe to run
-
-    if let Ok(outcome) = &result {
-        ReferenceService::dispatch_post_commit(&mut storage, outcome);
-    }
-
-    match result {
-        Ok(outcome) => {
+    match reference_writes::change(&mut storage, &full_id, kind, &value, is_add, &|_| {}) {
+        Ok(change) => {
             let payload = json!({
-                "task": outcome.task,
-                "changed": outcome.changed,
+                "task": change.task,
+                "changed": change.changed,
                 "action": if is_add { "add" } else { "remove" },
-                "kind": kind,
+                "kind": kind.as_str(),
                 "value": value,
                 "id": full_id,
             });
             text_result(req.id, &payload)
         }
-        Err(message) => {
-            err(req.id, -32000, if is_add { "Task reference add failed" } else { "Task reference remove failed" }, Some(json!({"message": message})))
+        Err(error) => {
+            err(req.id, -32000, if is_add { "Task reference add failed" } else { "Task reference remove failed" }, Some(json!({"message": error.to_string()})))
         }
     }
 }

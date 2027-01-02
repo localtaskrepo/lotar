@@ -5,31 +5,36 @@ use crate::cli::handlers::task::errors::TaskStorageAction;
 use crate::cli::handlers::task::mutation::{load_task, load_task_including_deleted};
 use crate::errors::LoTaRResult;
 use crate::output::{OutputFormat, OutputRenderer};
-use crate::services::attachment_service::{AttachmentService, StoredUpload, UploadFile};
-use crate::services::reference_service::ReferenceService;
+use crate::services::attachment_service::{AttachmentService, UploadFile};
+use crate::services::reference_writes;
+use crate::types::ReferenceKind;
 use crate::workspace::TasksDirectoryResolver;
-use crate::workspace::code_repo_root;
 use serde::Serialize;
 use serde_json::json;
 use std::path::{Path, PathBuf};
 
 pub fn handle_reference(args: TaskReferenceArgs, project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> LoTaRResult<()> {
-    match args.action {
-        TaskReferenceAction::List(list_args) => handle_list(&list_args, project, resolver, renderer),
+    let (add, kind, id, value) = match args.action {
+        TaskReferenceAction::List(list_args) => return handle_list(&list_args, project, resolver, renderer),
         TaskReferenceAction::Add(add_args) => match add_args.kind {
-            TaskReferenceKindAdd::Link { id, url } => handle_add_link(&id, &url, project, resolver, renderer),
-            TaskReferenceKindAdd::File { id, path } => handle_add_file(&id, &path, project, resolver, renderer),
-            TaskReferenceKindAdd::Attachment { id, name } => handle_add_attachment(&id, &name, project, resolver, renderer),
-            TaskReferenceKindAdd::Upload { id, paths, replace } => handle_upload_attachment(&id, &paths, &replace, project, resolver, renderer),
-            TaskReferenceKindAdd::Code { id, code } => handle_add_code(&id, &code, project, resolver, renderer),
+            TaskReferenceKindAdd::Upload { id, paths, replace } => return handle_upload(&id, &paths, &replace, project, resolver, renderer),
+            TaskReferenceKindAdd::Link { id, url } => (true, ReferenceKind::Link, id, url),
+            TaskReferenceKindAdd::File { id, path } => (true, ReferenceKind::File, id, path),
+            TaskReferenceKindAdd::Attachment { id, name } => (true, ReferenceKind::Attachment, id, name),
+            TaskReferenceKindAdd::Code { id, code } => (true, ReferenceKind::Code, id, code),
         },
         TaskReferenceAction::Remove(remove_args) => match remove_args.kind {
-            TaskReferenceKindRemove::Link { id, url } => handle_remove_link(&id, &url, project, resolver, renderer),
-            TaskReferenceKindRemove::File { id, path } => handle_remove_file(&id, &path, project, resolver, renderer),
-            TaskReferenceKindRemove::Attachment { id, name } => handle_remove_attachment(&id, &name, project, resolver, renderer),
-            TaskReferenceKindRemove::Code { id, code } => handle_remove_code(&id, &code, project, resolver, renderer),
+            TaskReferenceKindRemove::Link { id, url } => (false, ReferenceKind::Link, id, url),
+            TaskReferenceKindRemove::File { id, path } => (false, ReferenceKind::File, id, path),
+            TaskReferenceKindRemove::Attachment { id, name } => (false, ReferenceKind::Attachment, id, name),
+            TaskReferenceKindRemove::Code { id, code } => (false, ReferenceKind::Code, id, code),
         },
-    }
+    };
+    let mut ctx = TaskCommandContext::new(resolver, project, Some(&id))?;
+    let loaded = load_task(&mut ctx, &id, project)?;
+    let change = reference_writes::change(&mut ctx.storage, &loaded.full_id, kind, &value, add, &|note| renderer.log_info(note))?;
+    let action = if add { "add" } else { "remove" };
+    emit_reference_result(renderer, action, kind.as_str(), &loaded.full_id, &value, change.changed, &change.task)
 }
 
 /// One reference of `lotar task reference list` (DEV-2477).
@@ -72,7 +77,7 @@ fn handle_list(args: &TaskReferenceListArgs, project: Option<&str>, resolver: &T
         .filter(|(kind, _)| args.kinds.is_empty() || args.kinds.contains(kind))
         .collect();
     let store = if wanted.iter().any(|(kind, _)| *kind == TaskReferenceKind::Attachment) {
-        let config = task_project_config(ctx.storage_root(), &task.id)?;
+        let config = reference_writes::project_config(ctx.storage_root(), &task.id)?;
         Some(AttachmentService::compute_attachments_root(ctx.storage_root(), &config)?)
     } else {
         None
@@ -105,84 +110,6 @@ fn handle_list(args: &TaskReferenceListArgs, project: Option<&str>, resolver: &T
         renderer.emit_raw_stdout(format_args!("{kind}: {value}{file}"));
     }
     Ok(())
-}
-
-fn handle_add_link(task_id: &str, url: &str, project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> LoTaRResult<()> {
-    let mut ctx = TaskCommandContext::new(resolver, project, Some(task_id))?;
-    let loaded = load_task(&mut ctx, task_id, project)?;
-
-    let outcome = ReferenceService::attach_link_reference(&mut ctx.storage, &loaded.full_id, url)?;
-    ReferenceService::dispatch_post_commit(&mut ctx.storage, &outcome);
-
-    emit_reference_result(renderer, "add", "link", &loaded.full_id, url, outcome.changed, &outcome.task)
-}
-
-fn handle_remove_link(task_id: &str, url: &str, project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> LoTaRResult<()> {
-    let mut ctx = TaskCommandContext::new(resolver, project, Some(task_id))?;
-    let loaded = load_task(&mut ctx, task_id, project)?;
-
-    let outcome = ReferenceService::detach_link_reference(&mut ctx.storage, &loaded.full_id, url)?;
-    ReferenceService::dispatch_post_commit(&mut ctx.storage, &outcome);
-
-    emit_reference_result(renderer, "remove", "link", &loaded.full_id, url, outcome.changed, &outcome.task)
-}
-
-fn handle_add_code(task_id: &str, code: &str, project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> LoTaRResult<()> {
-    let mut ctx = TaskCommandContext::new(resolver, project, Some(task_id))?;
-    let loaded = load_task(&mut ctx, task_id, project)?;
-
-    let repo_root = code_repo_root(ctx.storage_root()).ok_or_else(|| "Unable to locate git repository".to_string())?;
-
-    let outcome = ReferenceService::attach_code_reference(&mut ctx.storage, &repo_root, &loaded.full_id, code)?;
-    ReferenceService::dispatch_post_commit(&mut ctx.storage, &outcome);
-
-    emit_reference_result(renderer, "add", "code", &loaded.full_id, code, outcome.changed, &outcome.task)
-}
-
-fn handle_remove_code(task_id: &str, code: &str, project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> LoTaRResult<()> {
-    let mut ctx = TaskCommandContext::new(resolver, project, Some(task_id))?;
-    let loaded = load_task(&mut ctx, task_id, project)?;
-
-    let outcome = ReferenceService::detach_code_reference(&mut ctx.storage, &loaded.full_id, code)?;
-    ReferenceService::dispatch_post_commit(&mut ctx.storage, &outcome);
-
-    emit_reference_result(renderer, "remove", "code", &loaded.full_id, code, outcome.changed, &outcome.task)
-}
-
-/// Resolve the attachments store root configured for the task's project.
-fn attachments_root_for(storage_root: &std::path::Path, task_id: &str) -> std::path::PathBuf {
-    let project = crate::storage::TaskId::parse(task_id).ok().map(|parsed| parsed.project);
-    let config = crate::config::resolution::config_for_project(storage_root, project.as_deref())
-        .unwrap_or_else(|_| crate::config::types::ResolvedConfig::from_global(crate::config::types::GlobalConfig::default()));
-    AttachmentService::resolve_attachments_root(storage_root, &config).unwrap_or_else(|_| storage_root.join("@attachments"))
-}
-
-fn handle_add_file(task_id: &str, path: &str, project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> LoTaRResult<()> {
-    let mut ctx = TaskCommandContext::new(resolver, project, Some(task_id))?;
-    let loaded = load_task(&mut ctx, task_id, project)?;
-
-    let repo_root = code_repo_root(ctx.storage_root()).ok_or_else(|| "Unable to locate git repository".to_string())?;
-
-    // Repository file references can never target the attachments store
-    // (the service guard rejects store paths), so no store lock is taken.
-    let outcome = ReferenceService::attach_file_reference(&mut ctx.storage, &repo_root, &loaded.full_id, path)?;
-    ReferenceService::dispatch_post_commit(&mut ctx.storage, &outcome);
-
-    emit_reference_result(renderer, "add", "file", &loaded.full_id, path, outcome.changed, &outcome.task)
-}
-
-fn handle_remove_file(task_id: &str, path: &str, project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> LoTaRResult<()> {
-    let mut ctx = TaskCommandContext::new(resolver, project, Some(task_id))?;
-    let loaded = load_task(&mut ctx, task_id, project)?;
-
-    let repo_root = code_repo_root(ctx.storage_root()).ok_or_else(|| "Unable to locate git repository".to_string())?;
-
-    // Repository file references can never target the attachments store
-    // (the service guard rejects store paths), so no store lock is taken.
-    let outcome = ReferenceService::detach_file_reference(&mut ctx.storage, &repo_root, &loaded.full_id, path)?;
-    ReferenceService::dispatch_post_commit(&mut ctx.storage, &outcome);
-
-    emit_reference_result(renderer, "remove", "file", &loaded.full_id, path, outcome.changed, &outcome.task)
 }
 
 /// Read a local file to upload; the error names the path.
@@ -226,8 +153,9 @@ fn read_upload_set(paths: &[String], config: &crate::config::types::ResolvedConf
 }
 
 /// Upload local files as managed attachments (DEV-224, DEV-1598): the same
-/// checks, metadata stripping and dedup as uploads from the web UI.
-fn handle_upload_attachment(
+/// checks, metadata stripping and dedup as uploads from the web UI. Several
+/// files are attached with one write of the task, all of them or none.
+fn handle_upload(
     task_id: &str,
     paths: &[String],
     replace: &[String],
@@ -235,87 +163,50 @@ fn handle_upload_attachment(
     resolver: &TasksDirectoryResolver,
     renderer: &OutputRenderer,
 ) -> LoTaRResult<()> {
-    let [path] = paths else {
-        if !replace.is_empty() {
-            return Err("--replace works with one file: replace one at a time".to_string().into());
-        }
-        return handle_upload_set(task_id, paths, project, resolver, renderer);
+    if paths.len() > 1 && !replace.is_empty() {
+        return Err("--replace works with one file: replace one at a time".to_string().into());
+    }
+    let single = match paths {
+        [path] => Some(read_upload(path)?),
+        _ => None,
     };
-    let UploadFile { filename, bytes } = read_upload(path)?;
-
-    let mut ctx = TaskCommandContext::new(resolver, project, Some(task_id))?;
-    // Resolves the task first, so an unknown ID never stores a blob.
-    let loaded = load_task(&mut ctx, task_id, project)?;
-    // A replaced name the task doesn't carry is a typo: refuse before storing.
-    let attached: Vec<&str> = loaded.task.references.iter().filter_map(|r| r.attachment.as_deref()).collect();
-    if let Some(missing) = replace.iter().find(|name| !attached.contains(&name.trim())) {
-        return Err(format!("{} has no attachment '{}' to replace", loaded.full_id, missing.trim()).into());
-    }
-    let storage_root = ctx.storage_root().to_path_buf();
-    let config = task_project_config(&storage_root, &loaded.full_id)?;
-
-    let upload = AttachmentService::upload_and_attach(&storage_root, &config, &loaded.full_id, &filename, bytes).map_err(|e| e.to_string())?;
-    // The store guard has dropped: post-commit hooks are safe to run.
-    ReferenceService::dispatch_post_commit(&mut ctx.storage, &upload.attach);
-    let mut attach = upload.attach;
-    if !replace.is_empty() {
-        let root = attachments_root_for(&storage_root, &loaded.full_id);
-        let replaced = {
-            let _store_guard = AttachmentService::lock_store(&root)?;
-            AttachmentService::replace_managed_references(&mut ctx.storage, &loaded.full_id, &upload.stored, replace)?
-        };
-        ReferenceService::dispatch_post_commit(&mut ctx.storage, &replaced);
-        attach = crate::services::reference_service::ReferenceMutationOutcome { changed: attach.changed || replaced.changed, ..replaced };
-    }
-    for warning in &upload.warnings {
-        renderer.emit_warning(format_args!("{warning}"));
-    }
-    if !matches!(renderer.format, OutputFormat::Json) {
-        // The stored name is what descriptions and comments link to (DEV-1442).
-        renderer.emit_info(format_args!("Stored as {}", upload.stored));
-        renderer.emit_info(format_args!("Link it in a comment or description: {}", attachment_markdown(&filename, &upload.stored)));
-    }
-    emit_reference_result(renderer, "add", "attachment", &loaded.full_id, &upload.stored, attach.changed, &attach.task)
-}
-
-/// The configuration of the task's project, which names its attachments store.
-fn task_project_config(storage_root: &std::path::Path, task_id: &str) -> Result<crate::config::types::ResolvedConfig, String> {
-    let parsed = crate::storage::TaskId::parse(task_id).map_err(|e| e.to_string())?;
-    crate::config::resolution::config_for_project(storage_root, Some(&parsed.project)).map_err(|e| format!("Failed to load project config: {e}"))
-}
-
-/// Upload several files with one write of the task: all of them or none
-/// (DEV-1598).
-fn handle_upload_set(task_id: &str, paths: &[String], project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> LoTaRResult<()> {
     let mut ctx = TaskCommandContext::new(resolver, project, Some(task_id))?;
     let loaded = load_task(&mut ctx, task_id, project)?;
-    let storage_root = ctx.storage_root().to_path_buf();
-    let config = task_project_config(&storage_root, &loaded.full_id)?;
-    let files = read_upload_set(paths, &config)?;
+    let files = match single {
+        Some(file) => vec![file],
+        None => read_upload_set(paths, &reference_writes::project_config(ctx.storage_root(), &loaded.full_id)?)?,
+    };
     let filenames: Vec<String> = files.iter().map(|file| file.filename.clone()).collect();
 
-    let upload = AttachmentService::upload_all_and_attach(&storage_root, &config, &loaded.full_id, files).map_err(|e| e.to_string())?;
-    // The store guard has dropped: post-commit hooks are safe to run.
-    ReferenceService::dispatch_post_commit(&mut ctx.storage, &upload.attach);
-
+    let upload = reference_writes::upload(&mut ctx.storage, &loaded.full_id, files, replace, &|note| renderer.log_info(note))?;
     for warning in upload.files.iter().flat_map(|file| &file.warnings) {
         renderer.emit_warning(format_args!("{warning}"));
+    }
+    if let ([filename], [file]) = (filenames.as_slice(), upload.files.as_slice()) {
+        let stored = &file.stored_path;
+        if !matches!(renderer.format, OutputFormat::Json) {
+            // The stored name is what descriptions and comments link to (DEV-1442).
+            renderer.emit_info(format_args!("Stored as {stored}"));
+            renderer.emit_info(format_args!("Link it in a comment or description: {}", attachment_markdown(filename, stored)));
+        }
+        return emit_reference_result(renderer, "add", "attachment", &loaded.full_id, stored, upload.changed, &upload.task);
     }
     let attached = upload.files.iter().filter(|file| file.attached).count();
     if matches!(renderer.format, OutputFormat::Json) {
         let listed: Vec<_> =
-            paths.iter().zip(&upload.files).map(|(path, file)| json!({ "path": path, "value": file.stored, "changed": file.attached })).collect();
+            paths.iter().zip(&upload.files).map(|(path, file)| json!({ "path": path, "value": file.stored_path, "changed": file.attached })).collect();
         renderer.emit_json(&json!({
             "action": "add",
             "kind": "attachment",
             "task_id": loaded.full_id,
             "files": listed,
-            "changed": upload.attach.changed,
-            "task": upload.attach.task,
+            "changed": upload.changed,
+            "task": upload.task,
         }));
     } else {
-        for (filename, StoredUpload { stored, attached, .. }) in filenames.iter().zip(&upload.files) {
-            let note = if *attached { "" } else { " (already attached)" };
+        for (filename, file) in filenames.iter().zip(&upload.files) {
+            let stored = &file.stored_path;
+            let note = if file.attached { "" } else { " (already attached)" };
             renderer.emit_info(format_args!("Stored as {stored}{note}: {}", attachment_markdown(filename, stored)));
         }
         let plural = if attached == 1 { "" } else { "s" };
@@ -334,44 +225,6 @@ fn attachment_markdown(filename: &str, stored: &str) -> String {
     let caption: String = stem.chars().filter(|c| !matches!(c, '[' | ']')).collect();
     let picture = if crate::services::task_query::is_image_name(stored) { "!" } else { "" };
     format!("{picture}[{caption}](attachment:{stored})")
-}
-
-/// Managed attachment references serialize with upload/remove reclamation
-/// under the store coordination lock (store-lock -> task-lock order).
-fn handle_add_attachment(task_id: &str, name: &str, project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> LoTaRResult<()> {
-    let mut ctx = TaskCommandContext::new(resolver, project, Some(task_id))?;
-    let loaded = load_task(&mut ctx, task_id, project)?;
-
-    let root = attachments_root_for(ctx.storage_root(), &loaded.full_id);
-    let outcome = {
-        let _store_guard = AttachmentService::lock_store(&root)?;
-        // Fail closed when the named blob is not present in the store.
-        AttachmentService::resolve_attachment_path(&root, name).map_err(|e| e.to_string())?;
-
-        AttachmentService::attach_managed_reference(&mut ctx.storage, &loaded.full_id, name)?
-    };
-    // The store guard has dropped: post-commit hooks are safe to run.
-    ReferenceService::dispatch_post_commit(&mut ctx.storage, &outcome);
-
-    emit_reference_result(renderer, "add", "attachment", &loaded.full_id, name, outcome.changed, &outcome.task)
-}
-
-/// Managed attachment reference detach; store lock held for parity with
-/// upload/remove reclamation, though detach itself never deletes blobs.
-fn handle_remove_attachment(task_id: &str, name: &str, project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> LoTaRResult<()> {
-    let mut ctx = TaskCommandContext::new(resolver, project, Some(task_id))?;
-    let loaded = load_task(&mut ctx, task_id, project)?;
-
-    let root = attachments_root_for(ctx.storage_root(), &loaded.full_id);
-    let outcome = {
-        let _store_guard = AttachmentService::lock_store(&root)?;
-
-        AttachmentService::detach_managed_reference(&mut ctx.storage, &loaded.full_id, name)?
-    };
-    // The store guard has dropped: post-commit hooks are safe to run.
-    ReferenceService::dispatch_post_commit(&mut ctx.storage, &outcome);
-
-    emit_reference_result(renderer, "remove", "attachment", &loaded.full_id, name, outcome.changed, &outcome.task)
 }
 
 fn emit_reference_result(

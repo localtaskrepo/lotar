@@ -100,8 +100,37 @@ pub(super) fn register(api_server: &mut ApiServer) {
                 )
             }
             Err(crate::services::attachment_service::UploadFailure::Rejected(msg)) => bad_request(msg),
-            Err(crate::services::attachment_service::UploadFailure::Store(msg)) => internal_error(msg),
+            Err(crate::services::attachment_service::UploadFailure::Store(e)) => internal_error(e.to_string()),
             Err(crate::services::attachment_service::UploadFailure::Failed(e)) => map_lotar_error(e),
+        }
+    });
+
+    // POST /api/tasks/attachments/upload-set {id, files: [{filename, content_base64}], replace?}
+    // All files or none, with one write of the task (DEV-2588).
+    api_server.register_handler("POST", "/api/tasks/attachments/upload-set", |req: &HttpRequest| {
+        use base64::Engine;
+
+        let payload: crate::api_types::AttachmentUploadSetRequest = try_response!(parse_body_or_empty(req));
+        if payload.id.trim().is_empty() {
+            return bad_request("Missing task id".into());
+        }
+        if payload.files.iter().any(|file| file.filename.trim().is_empty()) {
+            return bad_request("Missing filename".into());
+        }
+        let mut files = Vec::with_capacity(payload.files.len());
+        for file in payload.files {
+            let Ok(bytes) = base64::engine::general_purpose::STANDARD.decode(file.content_base64.trim()) else {
+                return bad_request(format!("Invalid base64 content for '{}'", file.filename));
+            };
+            files.push(crate::services::attachment_service::UploadFile { filename: file.filename, bytes });
+        }
+
+        let resolver = try_response!(resolve_tasks_dir());
+        let mut storage = crate::storage::manager::Storage::new(&resolver.path);
+        let publish = |storage: &mut crate::storage::manager::Storage, outcome: &_| publish_reference_change(storage, &resolver.path, outcome);
+        match crate::services::reference_writes::store_upload(&mut storage, payload.id.trim(), files, &payload.replace, &publish) {
+            Ok(response) => ok_json(200, json!({ "data": response })),
+            Err(e) => map_lotar_error(e),
         }
     });
 

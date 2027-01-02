@@ -313,7 +313,7 @@ fn rest_code_reference_add_needs_a_git_repository() {
 }
 
 #[test]
-fn rest_platform_reference_remove_covers_jira_and_github_only() {
+fn rest_generic_reference_remove_refuses_kinds_with_a_route_of_their_own() {
     let _fx = isolated_workspace();
     let api = server();
     let id = rest_create(&api, "TP", "Platform ref target");
@@ -324,7 +324,7 @@ fn rest_platform_reference_remove_covers_jira_and_github_only() {
 
     let (status, body) = post_reference(&api, "remove", json!({"id": id, "kind": "link", "value": "ABC-9"}));
     assert_eq!(status, 400, "{body}");
-    assert!(body.to_string().contains("Reference kind must be jira or github"), "{body}");
+    assert!(body.to_string().contains("Reference kind must be jira, github or attachment"), "{body}");
     assert_eq!(stored_references(&api, &id), json!([{"jira": "ABC-9"}, {"github": "org/repo#7"}]));
 
     for (kind, value, left) in [("jira", "ABC-9", json!([{"github": "org/repo#7"}])), ("github", "org/repo#7", json!([]))] {

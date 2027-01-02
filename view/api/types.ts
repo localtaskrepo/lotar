@@ -426,7 +426,7 @@ export interface LinkReferenceRemoveResponse {
     removed: boolean
 }
 
-export type TaskReferenceKind = 'jira' | 'github'
+export type TaskReferenceKind = 'jira' | 'github' | 'attachment'
 
 export interface GenericReferenceAddRequest {
     id: string

@@ -114,7 +114,7 @@ impl Instance {
     /// only briefly for a busy storage lock, to keep its request threads free;
     /// a command sends the refused request again until its own wait is over
     /// (DEV-1614).
-    fn post(&self, path: &str, body: &serde_json::Value) -> LoTaRResult<Option<serde_json::Value>> {
+    pub(crate) fn post(&self, path: &str, body: &serde_json::Value) -> LoTaRResult<Option<serde_json::Value>> {
         let start = Instant::now();
         loop {
             let answer = self.post_once(path, body);

@@ -54,7 +54,7 @@ pub enum UploadFailure {
     /// Refused by configuration (disabled or too large): a client error.
     Rejected(String),
     /// Writing the blob failed: a server error.
-    Store(String),
+    Store(LoTaRError),
     /// Resolving the store, locking, or attaching failed.
     Failed(LoTaRError),
 }
@@ -62,8 +62,8 @@ pub enum UploadFailure {
 impl std::fmt::Display for UploadFailure {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            UploadFailure::Rejected(msg) | UploadFailure::Store(msg) => f.write_str(msg),
-            UploadFailure::Failed(err) => write!(f, "{err}"),
+            UploadFailure::Rejected(msg) => f.write_str(msg),
+            UploadFailure::Store(err) | UploadFailure::Failed(err) => write!(f, "{err}"),
         }
     }
 }
@@ -352,7 +352,7 @@ impl AttachmentService {
 
     /// Store `files` as attachments of `task_id` and attach them in the order
     /// given, with one write of the task: the shared upload path behind the
-    /// REST upload route and `lotar task reference add upload` (DEV-224,
+    /// REST upload routes and `lotar task reference add upload` (DEV-224,
     /// DEV-1598). Enforces `attachments.max_upload_mb` on every file before
     /// storing any, strips photo metadata (DEV-216), deduplicates by content,
     /// and removes the blobs this call created when storing or attaching
@@ -434,7 +434,7 @@ impl AttachmentService {
     ) -> Result<(ReferenceMutationOutcome, Vec<String>), UploadFailure> {
         let mut names = Vec::with_capacity(files.len());
         for file in files {
-            let (blob, created) = Self::store_bytes(root, &file.filename, &file.bytes).map_err(|e| UploadFailure::Store(e.to_string()))?;
+            let (blob, created) = Self::store_bytes(root, &file.filename, &file.bytes).map_err(UploadFailure::Store)?;
             // Content already stored under another name keeps the requested
             // name as its own reference to the same blob (DEV-1439).
             names.push(Self::alias_for(&blob, &file.filename));

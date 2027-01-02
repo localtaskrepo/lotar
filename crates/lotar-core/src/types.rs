@@ -743,6 +743,26 @@ pub enum ReferenceKind {
     Github,
 }
 
+impl ReferenceKind {
+    /// The name the CLI, MCP and REST use, and the key in the task file.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Link => "link",
+            Self::Code => "code",
+            Self::File => "file",
+            Self::Attachment => "attachment",
+            Self::Jira => "jira",
+            Self::Github => "github",
+        }
+    }
+
+    /// The kind `name` means, in any letter case.
+    pub fn from_name(name: &str) -> Option<Self> {
+        let name = name.trim();
+        [Self::Link, Self::Code, Self::File, Self::Attachment, Self::Jira, Self::Github].into_iter().find(|kind| kind.as_str().eq_ignore_ascii_case(name))
+    }
+}
+
 impl ReferenceEntry {
     /// What the entry refers to, by kind.
     pub fn values(&self) -> impl Iterator<Item = (ReferenceKind, &str)> {
