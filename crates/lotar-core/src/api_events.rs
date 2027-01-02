@@ -99,14 +99,14 @@ pub fn emit_config_updated(triggered_by: Option<&str>) {
 type PushObserver = fn(&std::path::Path, &ApiEvent);
 static PUSH_OBSERVER: std::sync::OnceLock<PushObserver> = std::sync::OnceLock::new();
 
-/// Hears of every failed sync and rule of this process (DEV-2529) and of what its rules notify (DEV-2572), with the
+/// Hears of every ended sync and failed rule of this process (DEV-2529) and of what its rules notify (DEV-2572), with the
 /// tasks folder it happened in.
 pub fn set_push_observer(observer: PushObserver) {
     // Every entry point installs the same one.
     let _ = PUSH_OBSERVER.set(observer);
 }
 
-/// [`emit`] for a `sync_failed` or `automation_failed` event. The folder goes to the observer only, never into the
+/// [`emit`] for an `automation_failed` event. The folder goes to the observer only, never into the
 /// event, which browsers read.
 pub fn emit_failure(tasks_dir: &std::path::Path, event: &ApiEvent) {
     emit(event);

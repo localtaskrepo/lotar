@@ -110,12 +110,26 @@ impl Notice {
         }
     }
 
-    /// A `sync_failed` or `automation_failed` event; a dry run's failure is its caller's to read.
+    /// A `sync_failed` or `automation_failed` event, or a `sync_completed` one with failed items; a dry run's failure is
+    /// its caller's to read.
     pub(super) fn failure(event: &ApiEvent) -> Option<Self> {
         let text = |key| event.data.get(key).and_then(|value| value.as_str()).unwrap_or_default();
         match event.kind.as_str() {
             "sync_failed" if event.data.get("dry_run").and_then(serde_json::Value::as_bool) != Some(true) => {
                 Some(Self::new(Topic::Failure, "", format!("Sync of {} failed", text("remote")), text("error")))
+            }
+            "sync_completed" => {
+                let report = &event.data["report"];
+                let count = |key| report["summary"][key].as_u64().unwrap_or(0);
+                let failed = count("failed");
+                if failed == 0 || report["dry_run"] == true {
+                    return None;
+                }
+                let items = if failed == 1 { "item" } else { "items" };
+                let title = format!("Sync of {}: {failed} {items} failed", report["remote"].as_str().unwrap_or_default());
+                let direction = if report["direction"] == "pull" { "Pull" } else { "Push" };
+                let body = format!("{direction}: {} created, {} updated, {} skipped.", count("created"), count("updated"), count("skipped"));
+                Some(Self::new(Topic::Failure, "", title, &body))
             }
             "automation_failed" => {
                 let title = format!("Automation rule '{}' failed on {}", text("rule"), text("id"));
@@ -264,5 +278,20 @@ mod tests {
         assert_eq!((following[0].title.as_str(), following[0].silent, following[0].keep), ("DEMO-1: New comment", true, true));
         options.followed = PushLevel::Off;
         assert!(messages(&notices, &options).is_empty());
+    }
+
+    #[test]
+    fn a_sync_with_failed_items_is_a_failure_unless_it_is_a_dry_run() {
+        let notice = |failed: u64, dry_run: bool| {
+            let report = serde_json::json!({
+                "remote": "origin", "direction": "pull", "dry_run": dry_run,
+                "summary": { "created": 1, "updated": 2, "skipped": 3, "failed": failed },
+            });
+            Notice::failure(&ApiEvent { kind: "sync_completed".into(), data: serde_json::json!({ "report": report }) })
+        };
+        let said = notice(5, false).unwrap();
+        assert_eq!((said.title.as_str(), said.body.as_str()), ("Sync of origin: 5 items failed", "Pull: 1 created, 2 updated, 3 skipped."));
+        assert_eq!(notice(5, true), None);
+        assert_eq!(notice(0, false), None);
     }
 }

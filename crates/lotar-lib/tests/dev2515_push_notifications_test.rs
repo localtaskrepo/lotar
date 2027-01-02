@@ -549,6 +549,68 @@ fn a_rule_that_fails_in_another_process_is_announced() {
     assert!(serve.stop().success());
 }
 
+/// DEV-2536: a sync of any process that ends with failed items, not one without.
+#[cfg(unix)]
+#[test]
+fn a_sync_that_ends_with_failed_items_is_announced_once() {
+    let fixture = Fixture::new();
+    let home = fixture.repo.parent().unwrap();
+    std::fs::write(
+        fixture.repo.join(".tasks/config.yml"),
+        format!(
+            "{CONFIG}default.project: DEMO\nremotes:\n  origin: {{ provider: github, repo: acme/demo, auth_profile: fixture, mapping: {{ title: title }} }}\n"
+        ),
+    )
+    .unwrap();
+    let api = super::dev300_cli_sync_followups_test::failing_server();
+    std::fs::write(
+        home.join(".lotar"),
+        format!("auth_profiles:\n  fixture: {{ provider: github, method: token, token_env: dev2536-fake-token, api_url: '{api}' }}\n"),
+    )
+    .unwrap();
+    std::fs::set_permissions(home.join(".lotar"), std::os::unix::fs::PermissionsExt::from_mode(0o600)).unwrap();
+    let mut serve = serve_with(&fixture.repo, &fixture.state, &fixture.service, |cmd| {
+        cmd.env("HOME", home).env("LOTAR_IGNORE_HOME_CONFIG", "0");
+    });
+    let device = fixture.service.device("phone");
+    subscribe(&serve, &device);
+    choose(&serve, &device, &[("failure", json!("sound"))]);
+
+    let push = |failed: u64| {
+        let mut cmd = crate::common::lotar_cmd().unwrap();
+        cmd.current_dir(&fixture.repo)
+            .env("LOTAR_PUSH_STATE_DIR", &fixture.state)
+            .env("LOTAR_TEST_FAST_IO", "1")
+            .env("HOME", home)
+            .env("LOTAR_IGNORE_HOME_CONFIG", "0");
+        let out = cmd.args(["push", "origin", "--format", "json"]).output().unwrap();
+        let stdout = String::from_utf8_lossy(&out.stdout);
+        let line = stdout.lines().find(|line| line.contains("\"summary\"")).unwrap_or_else(|| panic!("{stdout}{}", String::from_utf8_lossy(&out.stderr)));
+        assert_eq!(serde_json::from_str::<Value>(line).unwrap()["summary"]["failed"], failed, "{line}");
+    };
+    // Not announced: it would come before the next one.
+    push(0);
+    for number in [1, 2] {
+        fixture.write(number, "Linked", "Todo", "ben");
+        let path = fixture.repo.join(format!(".tasks/DEMO/{number}.yml"));
+        let ticket = std::fs::read_to_string(&path).unwrap();
+        std::fs::write(&path, format!("{ticket}references:\n  - github: acme/demo#{number}\n")).unwrap();
+    }
+    push(2);
+    let message = json!({ "title": "Sync of origin: 2 items failed", "body": "Push: 0 created, 0 updated, 0 skipped.", "url": "/" });
+    assert_eq!(fixture.service.next().message, message);
+
+    // The server's own sync.
+    let answer = hub_json(&serve, "POST", "/api/sync/push", Some(r#"{"remote":"origin","task_id":"DEMO-1"}"#), 200);
+    assert_eq!(answer["data"]["summary"]["failed"], 1, "{answer}");
+    assert_eq!(fixture.service.next().message["title"], "Sync of origin: 1 item failed");
+
+    // Each came once: the next message is about something else.
+    fixture.write(3, "Next", "NeedsAnswer", "ada");
+    assert_eq!(fixture.service.next().message["url"], "/task/DEMO-3");
+    assert!(serve.stop().success());
+}
+
 /// DEV-2572: a rule's `notify` reaches the devices from any process, once in a while.
 #[test]
 fn a_rule_notifies_the_devices_that_want_it_from_another_process() {

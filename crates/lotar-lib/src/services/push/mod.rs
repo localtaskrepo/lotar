@@ -595,7 +595,7 @@ pub fn start(served: Served) {
                         let wakes = !notice.is_empty()
                             || matches!(
                                 event.kind.as_str(),
-                                "task_created" | "task_updated" | "task_deleted" | "config_updated" | "sync_failed" | "automation_failed"
+                                "task_created" | "task_updated" | "task_deleted" | "config_updated" | "sync_completed" | "sync_failed" | "automation_failed"
                             );
                         happened.extend(notice);
                         if wakes {

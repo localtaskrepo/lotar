@@ -19,7 +19,7 @@ fn lotar(dir: &std::path::Path, home: &std::path::Path) -> assert_cmd::Command {
 }
 
 /// Answers every HTTP request with 500 until the test ends.
-fn failing_server() -> String {
+pub(super) fn failing_server() -> String {
     server(|| ("500 Internal Server Error", "{\"message\":\"stub failure\"}".into()))
 }
 

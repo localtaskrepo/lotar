@@ -378,8 +378,9 @@ impl SyncService {
         })();
 
         if let Err(err) = outcome {
-            emit_sync_failure(
+            emit_sync_end(
                 &resolver.path,
+                "sync_failed",
                 json!({
                     "run_id": recorder.context.run_id.clone(),
                     "direction": recorder.context.direction.as_str(),
@@ -411,7 +412,8 @@ impl SyncService {
         };
 
         let report_meta = recorder.meta(report_status, warnings.clone(), info.clone(), stored_path);
-        emit_sync_event(
+        emit_sync_end(
+            &resolver.path,
             "sync_completed",
             json!({
                 "run_id": report_meta.id.clone(),

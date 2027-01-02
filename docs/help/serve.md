@@ -237,7 +237,7 @@ A browser or installed app that [turned notifications on](./preferences.md#notif
 
 - The server sends them itself over Web Push, through the push service of each browser (Google, Apple, Mozilla or Microsoft), so it needs outgoing `https`. The ticket's ID and title are encrypted for the device; the push service sees only that something was sent.
 - The first use makes a key pair for the server. It is kept with the devices, their choices, the followed tickets and what was already announced in `push.json`, readable only by you, in the `lotar` folder of your user data directory (`~/Library/Application Support` on macOS, `~/.local/share` on Linux) or in the folder [`LOTAR_PUSH_STATE_DIR`](./environment.md) names. Without the file every device has to turn notifications on again.
-- A failed sync or automation rule of another `lotar` process, such as an agent worker, and what a rule's [`notify`](./automation.md#phone-notifications) action says is kept in `push.json` until the server sends it, within about five seconds.
+- A failed sync or automation rule, or a sync that ended with failed items, of another `lotar` process, such as an agent worker, and what a rule's [`notify`](./automation.md#phone-notifications) action says is kept in `push.json` until the server sends it, within about five seconds.
 - A push service that fails is tried again three times within about six minutes. A device it reports as gone is removed.
 
 ### Capabilities

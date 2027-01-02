@@ -67,7 +67,7 @@ The same card has the attachment and link options: show attachments, show link r
 | A ticket is assigned to you | Also a ticket that isn't waiting. | Off |
 | An agent job fails | On any ticket. | Off |
 | The agent queue stalls | Tickets wait, but no job starts, as [queue stall](./agent.md#queue-stalls) detection finds it. | Off |
-| A sync or automation rule fails | Also a rule or sync that ran outside the server, on the same machine. Not a dry run, and not a sync that stops before it starts, such as one with a refused login. | Off |
+| A sync or automation rule fails | Also a rule or sync that ran outside the server, on the same machine. A sync that ends with failed items is announced once, with their number. Not a dry run, and not a sync that stops before it starts, such as one with a refused login. | Off |
 | An automation rule notifies you | What a rule's [`notify`](./automation.md#phone-notifications) action says, in its own words. | Sound |
 
 **Follow a ticket** with the bell in its header; the bell is blue while you do. Following belongs to the server, so every device of yours that wants followed tickets hears about it. Only what happens from then on is announced.

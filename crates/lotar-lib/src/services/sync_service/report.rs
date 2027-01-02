@@ -113,8 +113,11 @@ pub(super) fn emit_sync_event(kind: &str, payload: JsonValue) {
     crate::api_events::emit(&crate::api_events::ApiEvent { kind: kind.to_string(), data: payload });
 }
 
-pub(super) fn emit_sync_failure(tasks_dir: &std::path::Path, payload: JsonValue) {
-    crate::api_events::emit_failure(tasks_dir, &crate::api_events::ApiEvent { kind: "sync_failed".to_string(), data: payload });
+/// [`emit_sync_event`] for the end of a run, which the notifications hear of too.
+pub(super) fn emit_sync_end(tasks_dir: &std::path::Path, kind: &str, payload: JsonValue) {
+    let event = crate::api_events::ApiEvent { kind: kind.to_string(), data: payload };
+    crate::api_events::emit(&event);
+    crate::api_events::notify_devices(tasks_dir, &event);
 }
 
 pub(super) fn make_run_id(client_run_id: Option<&str>) -> String {
