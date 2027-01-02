@@ -1145,3 +1145,91 @@ fn a_guarded_field_is_refused_whether_or_not_a_job_holds_the_ticket() {
     assert_eq!(status, 200, "{answer}");
     assert_eq!(held(), Some((Some("sam".to_string()), Some("Done".to_string()))));
 }
+
+/// DEV-2593: in a sandbox that hides lotar's records, a job's command doesn't
+/// see that its job runs. The ticket's current values set back still reach
+/// the instance, which drops what it recorded.
+#[test]
+fn a_sandboxed_jobs_current_values_drop_what_was_recorded() {
+    use lotar::services::agent_active_jobs;
+    use std::os::unix::fs::PermissionsExt;
+
+    /// Stops the server and opens the hidden folder again, also when an assertion fails.
+    struct Cleanup(std::process::Child, PathBuf);
+    impl Drop for Cleanup {
+        fn drop(&mut self) {
+            let _ = self.0.kill();
+            let _ = self.0.wait();
+            let _ = std::fs::set_permissions(&self.1, std::fs::Permissions::from_mode(0o700));
+        }
+    }
+
+    let ws = workspace(LIMITS);
+    lotar(&ws, "ann").succeeds(&["assignee", "TEST-1", "@fix"]);
+    let hidden = ws.root.join("hidden");
+    std::fs::create_dir(&hidden).unwrap();
+    std::fs::set_permissions(&hidden, std::fs::Permissions::from_mode(0o000)).unwrap();
+    let server = lotar(&ws, "server").args(["serve", "--port", "0"]).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().unwrap();
+    let mut server = Cleanup(server, hidden.clone());
+    let mut lines = BufReader::new(server.0.stdout.take().unwrap()).lines().map_while(Result::ok);
+    assert!(lines.any(|line| line.contains("URL: http://")));
+    running(&ws, "job-1", "TEST-1");
+    let job = job(&ws, Place::Local, "fix");
+    let sandboxed = || {
+        let mut cmd = job.lotar();
+        cmd.env("LOTAR_AGENT_QUEUE_DIR", &hidden);
+        cmd
+    };
+    let held = || agent_active_jobs::peek_outcome(&ws.fixtures.tasks_root, "job-1").map(|outcome| (outcome.assignee, outcome.status));
+
+    sandboxed().succeeds(&["assignee", "TEST-1", "ann"]);
+    assert_eq!(held().and_then(|held| held.0).as_deref(), Some("ann"));
+    let (ok, text) = sandboxed().text(&["assignee", "TEST-1", "@fix"]);
+    assert!(ok && text.contains("deferred assignee cleared"), "{text}");
+    assert_eq!(held().and_then(|held| held.0), None);
+
+    sandboxed().succeeds(&["status", "TEST-1", "Done"]);
+    assert_eq!(held().and_then(|held| held.1).as_deref(), Some("Done"));
+    let (ok, text) = sandboxed().text(&["--format", "json", "status", "TEST-1", "Todo"]);
+    assert!(ok && text.contains("deferred status cleared") && text.contains("\"deferred\""), "{text}");
+    assert_eq!(held().and_then(|held| held.1), None);
+}
+
+/// DEV-2593: an assignee with `@` that names no profile is a mistake, not a
+/// person, also for a job that may assign agents.
+#[test]
+fn a_limited_job_assigns_no_unknown_agent() {
+    let ws = workspace(LIMITS);
+    let refused = |place: Place, profile: &str| {
+        let job = job(&ws, place, profile);
+        let says = "may not assign @nobody-here: no agent profile has that name";
+        for args in [
+            &["assignee", "TEST-1", "@nobody-here"][..],
+            &["status", "TEST-1", "InProgress", "--assignee", "@nobody-here"],
+            &["task", "edit", "TEST-1", "--assignee", "@nobody-here"],
+            &["add", "bad", "--assignee", "@nobody-here"],
+        ] {
+            let (ok, text) = job.lotar().text(args);
+            assert!(!ok && text.contains(says) && text.contains("job-1"), "{profile} {args:?}: {text}");
+        }
+        for (path, body) in [
+            ("/api/tasks/update", json!({"id": "TEST-1", "assignee": "@nobody-here"})),
+            ("/api/tasks/add", json!({"title": "bad", "project": "TEST", "assignee": "@nobody-here"})),
+        ] {
+            let (status, answer) = job.rest(path, &body);
+            assert!((400..500).contains(&status) && answer.contains("may not assign"), "{profile} {path}: {status} {answer}");
+        }
+    };
+    let before = all_tickets(&ws);
+    refused(Place::Local, "fix");
+    refused(Place::Local, "triage");
+    assert_eq!(all_tickets(&ws), before);
+
+    let job = job(&ws, Place::Local, "fix");
+    job.lotar().succeeds(&["assignee", "TEST-1", "@me"]);
+    job.lotar().succeeds(&["assignee", "TEST-1", "ann"]);
+    job.lotar().succeeds(&["assignee", "TEST-1", "@ann"]);
+    // Without a job nothing changes: the `@` goes.
+    lotar(&ws, "ann").succeeds(&["assignee", "TEST-1", "@bob"]);
+    assert!(text(&ws, 1).contains("assignee: bob"), "{}", text(&ws, 1));
+}

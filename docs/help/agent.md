@@ -696,6 +696,8 @@ agent:
 
 A refusal names the job and says what to do instead (`Agent job job-… works on DEV-1 and may not change DEV-2. Comment on it, link it, or file a ticket of your own`); REST answers 403, or 400 where the ticket's change itself is refused. `allow` opens more for the jobs of a profile: `tickets` (other tickets, also their sprints and releases, delete, archive and move), `tags`, `fields`, `agents` (assign agents, steer jobs) and `workspace` (sprints and which tickets are in them, releases, config, rules, sync). The limits are those of the job's own project. What LoTaR does as a consequence, such as an [automation rule](automation.md) a job's change fires or a rule's `run` command, isn't the job's and has no limits. Once the job has ended, its writes are refused under limits; reading still works.
 
+An assignee written with `@` that names no agent profile, such as a misspelled one, is refused to every job under limits, also one with `agents`: write a person's name without the `@`. `@me` and the assignee the ticket already has stay accepted.
+
 **What it protects from, and what not.** The identity stops an agent from passing for a person or another agent through LoTaR, by mistake or because a text it read told it to. It is no wall around an agent that sets out to get past it. Without a sandbox, an agent that runs as you has these ways:
 
 - It can edit the files in `.tasks/` directly, past every check.

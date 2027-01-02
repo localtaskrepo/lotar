@@ -354,6 +354,14 @@ pub fn check_status_and_assignee(root: &Path, id: &str, before: &Task, status: O
     Ok(())
 }
 
+/// Whether the caller may assign `@profile`, which no agent profile has as its
+/// name. Not a question of permission: a job that may assign agents meant one.
+pub fn check_unknown_agent(profile: &str) -> Result<(), String> {
+    let Some(job) = limited()? else { return Ok(()) };
+    let why = format!("assign @{profile}: no agent profile has that name");
+    Err(job.refusal(&why, "Write a person's name without the @"))
+}
+
 /// Whether the caller may put `id` into sprints or take it out of them: the
 /// sprint's file holds its members, so [`check_change`] doesn't see it.
 pub fn check_sprints(root: &Path, id: &str) -> Result<(), String> {

@@ -152,6 +152,9 @@ impl<'a> CliValidator<'a> {
         {
             return Err(format!("'@{name}' is an abstract agent profile: assign a profile that extends it").into());
         }
+        if field_label == "Assignee" {
+            self.people.check_agent(trimmed)?;
+        }
         // Normalize: strip @ for non-directive / non-agent values.
         let result = normalize_member_value(trimmed, |name| self.config.is_agent(name));
         if !allow_unknown {

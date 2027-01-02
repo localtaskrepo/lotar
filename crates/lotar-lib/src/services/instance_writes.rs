@@ -17,6 +17,7 @@ use crate::api_types::{
 };
 use crate::errors::{LoTaRError, LoTaRResult};
 use crate::services::finding_service::{AddOptions, Added, FindingService};
+use crate::services::job_identity::Credentials;
 use crate::services::task_edit::TaskEdit;
 use crate::services::task_questions::{AddedComment, CommentRequest};
 use crate::services::task_service::{TaskService, TaskUpdateContext, TaskUpdateReceipt};
@@ -69,9 +70,7 @@ pub fn instance_for(tasks_dir: &Path, project: Option<&str>, note: &dyn Fn(&str)
     let identity = crate::services::job_identity::credentials(tasks_dir);
     let person = identity.is_none() && crate::utils::job_identity::is_person();
     let service = identity.is_none() && crate::utils::job_identity::is_service();
-    // A sandboxed job can't read the instance's record: its own file names the address.
-    let told = || identity.as_ref().filter(|_| !crate::services::instance::had_server(tasks_dir)).and_then(|identity| identity.url.clone());
-    let Some(url) = crate::services::instance::instance_url(tasks_dir).or_else(told) else {
+    let Some(url) = address(tasks_dir, identity.as_ref()) else {
         if !NOTED.swap(true, Ordering::Relaxed) {
             note("No instance serves this folder; writing the task files directly");
         }
@@ -95,11 +94,19 @@ pub fn instance_for(tasks_dir: &Path, project: Option<&str>, note: &dyn Fn(&str)
     })
 }
 
+/// Where the running instance that serves `tasks_dir` listens. A sandboxed job
+/// can't read the instance's record: its own file names the address.
+fn address(tasks_dir: &Path, identity: Option<&Credentials>) -> Option<String> {
+    let told = || identity.filter(|_| !crate::services::instance::had_server(tasks_dir)).and_then(|identity| identity.url.clone());
+    crate::services::instance::instance_url(tasks_dir).or_else(told)
+}
+
 /// Whether a running instance serves `tasks_dir`. A paused job's retry may
 /// wait in its memory, which this process can't see, so a change back to
 /// the current value goes to it to drop what that job recorded (DEV-1296).
+/// Nor does a sandboxed job see that it runs itself (DEV-2593).
 pub fn served(tasks_dir: &Path) -> bool {
-    crate::services::instance::instance_url(tasks_dir).is_some()
+    address(tasks_dir, crate::services::job_identity::credentials(tasks_dir).as_ref()).is_some()
 }
 
 fn reachable(url: &str) -> bool {

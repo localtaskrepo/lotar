@@ -1,0 +1,162 @@
+title: lotar assignee <ID> <current> says 'already' and leaves a deferred assignee in place
+status: Merging
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2027-01-02T05:21:59.502007+00:00
+modified: 2027-01-02T05:45:48.018168+00:00
+relationships:
+  related:
+  - standards:STD-1805
+  - DEV-1296
+comments:
+- date: 2027-01-02T05:40:44.581287+00:00
+  author: claude
+  text: |-
+    Both parts are fixed, not live yet.
+
+    - **Setting the current value back:** in a sandbox a job's `lotar` can't read the record of the running instance, so it said "already" and never asked it. It now uses the address in the job's own identity file, as other writes do. The recorded assignee is dropped and the command says so. `lotar status` had the same bug and is fixed too; `--clear` uses the same lookup (`crates/lotar-lib/src/services/instance_writes.rs`).
+    - **Unknown `@name`:** with job limits on, an assignee such as `@nobody` that names no agent profile is refused, also for jobs that may assign agents. Before, it was saved as a person. `@me`, plain names and the ticket's present assignee still work. People and automation rules are unaffected. It holds in the CLI, REST, MCP and the options of a question.
+    - **Tests:** two new ones in `dev2516_job_identity_test.rs` failed before the fix. They cover the CLI and REST; MCP, question options and `--clear` share the code but have no test of their own.
+    - **Docs:** `docs/help/agent.md`, job limits.
+
+    Not verified here: 9 tests that start agents or T3 sessions, or need sockets in `/tmp` (`dev503` 2, `dev510`, `dev626`, `dev278`, `agent_automation_integration_test`, 3 in `hosted::tests`).
+
+    My mistake: a test run overwrote `t1.log` and `t2.log` in the shared temp folder `/tmp/claude-501`, logs of another session.
+
+    No overlap with main. lotar commits after this job, so there is no hash. No lasting guidance finding.
+  report:
+    checks:
+    - command: nextest dev2516_job_identity_test
+      result: passed
+    - command: nextest dev1030, dev320, job_identity, task_validation, instance_writes
+      result: passed
+    - command: nextest assignee, question, automation, help_docs, mcp
+      result: failed
+      reason: 689 of 698 pass; the other 9 fail the same without this change (sandbox)
+    - command: npm run lint
+      result: not_run
+      reason: all parts passed except zizmor, whose uv cache the sandbox refuses; no workflow file changed
+    - command: npm run test:changed
+      result: passed
+    next: Merge; its full suite runs the 9 tests the sandbox stops
+  job: job-20270102T052513.519Z-25
+- date: 2027-01-02T05:45:30.973912+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - Reviewed `21b0edf51` against `main` (`991af3959`), `DEV-2593`, `DEV-1296`, `AGENTS.md`, and callers of `instance_writes::served`, `PersonCheck::check_both`, and `CliValidator::validate_assignee`.
+    - `instance_writes::served` now shares `address()` with `instance_for()`, so a sandboxed job falls back to its identity file URL and sends current-value `assignee`, `status`, and `--clear` writes to the running instance to drop recorded deferred values.
+    - `PersonCheck::check_agent` + `job_identity::check_unknown_agent` refuse unknown `@name` assignees under `agent.job_limits` (including profiles with `agents`) across CLI, REST, MCP, task move, and question options while keeping `@me`, plain person names, non-job callers, automation rules, and the ticket's present assignee accepted; `docs/help/agent.md` matches the behavior.
+    - Reran targeted Rust tests (83 passed, including both new `DEV-2593` tests in `crates/lotar-lib/tests/dev2516_job_identity_test.rs`), full `npm run lint` (including `zizmor`, clippy, fmt, and gates), and `npm run test:changed` (`view/__tests__/docLinks.spec.ts`, 4 passed). No findings or follow-up tickets.
+  report:
+    commits:
+    - hash: 21b0edf51
+      what: fix sandboxed instance lookup for deferred clears and refuse unknown @agent assignees under job limits
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^dev2516_job_identity_test::/) | test(/^dev1030/) | test(/^dev320/) | test(/job_identity/) | test(/task_validation/) | test(/instance_writes/)'
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+  job: job-20270102T054114.308Z-43
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A04ceadac824cce354c7c21e5b8dde222b2d0c09d9dd5fd815ab1b829e34a2b45
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A84e4e9ef0900a0679a7c0f3423ae09a7ed0acda634a832e903b5c3a14e198b9f
+description: |-
+  Found in a sandboxed Claude job (standards STD-1805, lotar `0.18.0-next.153`), in this order, while the job ran on STD-1805 (assignee `@fix`):
+
+  1. `lotar assignee STD-1805 @sandbox-check` (no such profile) wasn't refused: `sandbox-check will be assigned when job ... ends`. The job log then said lotar would cancel the job in 120 s.
+  2. `lotar assignee STD-1805 @fix` answered `Task STD-1805 assignee is already @fix`, and not that the recorded change was dropped. With `--format json`: `"changed": false`, no `deferred`.
+  3. `lotar task edit STD-1805 --assignee @fix` then answered `deferred assignee cleared; the job's rules decide when job ... ends`, so the change was still recorded after step 2.
+
+  `docs/help/agent.md` (Status and assignee during a job) says a change back to the value the ticket already has drops what was recorded. DEV-1296 fixed the like for `lotar status` and a queued job.
+
+  Not checked: why step 2 doesn't reach the server, and whether `agent.job_limits` should refuse step 1 (an unknown name with `@` loses the `@` and counts as a person).
+
+  ## Done when
+  - [x] During a job, `lotar assignee <ID> <current value>` drops a recorded assignee and says so, also through the running instance; a test covers it.
+  - [x] During a job with limits on, an assignee written with `@` that names no profile is refused, or the docs say why not.
+tags:
+- spare
+- critical-change
+history:
+- at: 2027-01-02T05:22:01.014018+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1296"]}'
+- at: 2027-01-02T05:24:23.228428+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2027-01-02T05:24:23.910986+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2027-01-02T05:25:54.982247+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2027-01-02T05:26:00.262202+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A04ceadac824cce354c7c21e5b8dde222b2d0c09d9dd5fd815ab1b829e34a2b45
+- at: 2027-01-02T05:40:43.883760+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +2 -2 lines
+  - field: tags
+    old: spare
+    new: spare, critical-change
+- at: 2027-01-02T05:41:08.700677+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2027-01-02T05:41:09.391532+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@review-critical'
+- at: 2027-01-02T05:41:21.568077+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A84e4e9ef0900a0679a7c0f3423ae09a7ed0acda634a832e903b5c3a14e198b9f
+- at: 2027-01-02T05:45:31.340015+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: spare, critical-change
+    new: spare, critical-change, review-passed
+- at: 2027-01-02T05:45:48.018168+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-critical'
+    new: '@merge'
+  - field: tags
+    old: spare, critical-change, review-passed
+    new: spare, critical-change
+fix_provider: claude

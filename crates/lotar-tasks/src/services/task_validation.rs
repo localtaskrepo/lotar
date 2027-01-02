@@ -281,6 +281,18 @@ impl PersonCheck<'_> {
         }
     }
 
+    /// Refuse an agent job under `agent.job_limits` an assignee with `@` that
+    /// names no agent profile: without its `@` it would be saved as a person
+    /// (DEV-2593). The ticket's present assignee stays accepted.
+    pub fn check_agent(&self, raw: &str) -> Result<(), String> {
+        let name = raw.trim();
+        let held = self.on_ticket[0].is_some_and(|held| member_for_comparison(held) == member_for_comparison(name));
+        match name.strip_prefix('@') {
+            Some(profile) if !held && !is_builtin_directive(name) && !self.config.is_agent(profile) => crate::utils::job_identity::check_unknown_agent(profile),
+            _ => Ok(()),
+        }
+    }
+
     /// [`Self::check`] and [`Self::check_me`] of an assignee and a reporter
     /// about to be saved.
     pub fn check_both(&self, assignee: Option<&str>, reporter: Option<&str>) -> LoTaRResult<()> {
@@ -288,6 +300,7 @@ impl PersonCheck<'_> {
             if let Some(value) = value {
                 self.check(label, value)
                     .and_then(|()| self.check_me(value))
+                    .and_then(|()| if label == "Assignee" { self.check_agent(value) } else { Ok(()) })
                     .map_err(|message| LoTaRError::ValidationError(format!("{label} validation failed: {message}")))?;
             }
         }
