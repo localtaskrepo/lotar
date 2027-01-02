@@ -2,9 +2,14 @@
 //! `lotar list`. Only the notifications read it.
 
 use super::filter_hints::{declared_fields, filter_advice};
+use crate::config::candidate::ConfigScope;
+use crate::config::operations::canonicalize_field_name;
+use crate::config::persistence::load_project_config_from_dir;
+use crate::config::resolution::{config_for_project, get_project_config};
 use crate::config::types::ResolvedConfig;
 use crate::config::validation::errors::{ValidationError, ValidationResult};
 use crate::services::task_list::{TaskQuery, TaskQueryInput};
+use crate::storage::transaction::MultiFileTransaction;
 use crate::utils::search_syntax::{self, empty_filters, undeclared_fields, unknown_keys};
 use std::path::Path;
 
@@ -41,20 +46,43 @@ pub fn validate(config: &ResolvedConfig, project: Option<&str>, tasks_root: &Pat
     let Some(text) = configured(config) else {
         return result;
     };
-    if let Err(problem) = resolve(text, config, project, tasks_root)
-        && !(project.is_none() && works_in_a_project(text, config, tasks_root))
-    {
-        let message = format!("'{text}' can't be used, so every ticket that starts waiting is announced: {problem}");
+    let in_effect = |_: &str, config: &ResolvedConfig| configured(config) == Some(text);
+    if let Some(message) = problem(text, config, project, tasks_root, in_effect) {
         result.add_error(ValidationError::error(Some(FIELD.to_string()), message));
     }
     result
 }
 
-/// The global filter may name a status or field that only projects have.
-fn works_in_a_project(text: &str, base: &ResolvedConfig, tasks_root: &Path) -> bool {
-    let projects = crate::storage::transaction::MultiFileTransaction::project_prefixes(tasks_root).unwrap_or_default();
-    projects.iter().any(|project| {
-        crate::config::resolution::get_project_config(base, project, tasks_root)
-            .is_ok_and(|config| configured(&config) == Some(text) && resolve(text, &config, Some(project), tasks_root).is_ok())
-    })
+/// What `config set` warns about when `entries` set the filter in `scope` to one that can't be used. It reads the saved
+/// configuration with the new filter put in, so a dry run gets the same answer as the write.
+pub fn set_warning<'a>(mut entries: impl Iterator<Item = (&'a str, &'a str)>, scope: &ConfigScope, tasks_root: &Path) -> Option<ValidationError> {
+    let is_global = matches!(scope, ConfigScope::Global);
+    let (_, value) = entries.find(|(field, _)| canonicalize_field_name(field, is_global).is_ok_and(|name| name == "notifications_waiting_filter"))?;
+    let text = value.trim();
+    if text.is_empty() {
+        return None;
+    }
+    let project = match scope {
+        ConfigScope::Global => None,
+        ConfigScope::Project(prefix) => Some(prefix.as_str()),
+    };
+    let config = config_for_project(tasks_root, project).ok()?;
+    let inherits = |project: &str, _: &ResolvedConfig| {
+        load_project_config_from_dir(project, tasks_root)
+            .is_ok_and(|config| config.notifications_waiting_filter.as_deref().is_none_or(|own| own.trim() == text))
+    };
+    problem(text, &config, project, tasks_root, inherits).map(|message| ValidationError::warning(Some(FIELD.to_string()), message))
+}
+
+/// Why `text` can't be used. The global filter may name a status or field that only projects have: it is fine when it
+/// works in one that `uses` it.
+fn problem(text: &str, config: &ResolvedConfig, project: Option<&str>, tasks_root: &Path, uses: impl Fn(&str, &ResolvedConfig) -> bool) -> Option<String> {
+    let problem = resolve(text, config, project, tasks_root).err()?;
+    let works_in = |project: &String| {
+        get_project_config(config, project, tasks_root).is_ok_and(|config| uses(project, &config) && resolve(text, &config, Some(project), tasks_root).is_ok())
+    };
+    if project.is_none() && MultiFileTransaction::project_prefixes(tasks_root).unwrap_or_default().iter().any(works_in) {
+        return None;
+    }
+    Some(format!("'{text}' can't be used, so every ticket that starts waiting is announced: {problem}"))
 }

@@ -8,6 +8,7 @@ use crate::config::source_labels::{
 use crate::config::types::{ConfigError, CustomFieldsFrom};
 use crate::config::validation::errors::ValidationResult;
 use crate::errors::{LoTaRError, LoTaRResult};
+use crate::services::waiting_filter;
 use crate::workspace::TasksDirectoryResolver;
 use jiff::Timestamp;
 use std::collections::BTreeMap;
@@ -297,11 +298,13 @@ impl ConfigService {
         use crate::config::candidate::{self, ConfigSetRequest};
 
         let entries = values.iter().map(|(field, value)| (field.clone(), value.clone())).collect();
-        let result = candidate::apply_config_set(&resolver.path, scope, &ConfigSetRequest { entries, force: false, dry_run: false, expected_version })
+        let mut result = candidate::apply_config_set(&resolver.path, scope, &ConfigSetRequest { entries, force: false, dry_run: false, expected_version })
             .map_err(|e| match e {
                 ConfigError::Conflict(message) => LoTaRError::Conflict(message),
                 other => LoTaRError::ValidationError(other.to_string()),
             })?;
+        let entries = values.iter().map(|(field, value)| (field.as_str(), value.as_str()));
+        result.validation.warnings.extend(waiting_filter::set_warning(entries, scope, &resolver.path));
 
         Ok(ConfigSetOutcome { updated: result.updated, validation: result.validation, version: result.version })
     }

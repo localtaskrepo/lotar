@@ -6,6 +6,7 @@ use crate::config::operations::canonicalize_field_name;
 use crate::errors::LoTaRResult;
 use crate::output::OutputRenderer;
 use crate::services::config_service::ConfigService;
+use crate::services::waiting_filter;
 use crate::types::{Priority, TaskStatus};
 use crate::workspace::TasksDirectoryResolver;
 
@@ -50,12 +51,13 @@ impl ConfigHandler {
 
         // One candidate: schema, config, resolved, and real-task validation
         // before a single atomic write. Dry runs omit only the write.
-        let result = candidate::apply_config_set(
+        let mut result = candidate::apply_config_set(
             &resolver.path,
             &scope,
             &ConfigSetRequest { entries: vec![(trimmed_field.to_string(), value.to_string())], force, dry_run, expected_version: None },
         )
         .map_err(|e| format!("Configuration change rejected: {}", e))?;
+        result.validation.warnings.extend(waiting_filter::set_warning(std::iter::once((trimmed_field, value)), &scope, &resolver.path));
 
         let warnings = &result.validation.warnings;
 

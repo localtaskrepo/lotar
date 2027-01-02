@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2027-01-01T23:50:30.626885+00:00
-modified: 2027-01-02T00:39:31.338695+00:00
+modified: 2027-01-02T00:57:03.173593+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -92,6 +92,30 @@ comments:
     - command: npm run lint (frontend, js, fmt, backend, workflows, gates)
       result: passed
   job: job-20270102T003328.515Z-38
+- date: 2027-01-02T00:57:01.696288+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2580` is in `main`.
+
+    - Rebased `agent/DEV-2580` onto `main` (`ea8e6ee66634`): `017f9e090aec`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 17 min on `017f9e090aec`: https://github.com/localtaskrepo/lotar/actions/runs/53224241891
+    - Fast-forwarded `main` to `017f9e090aec`
+    - Amended the pending `.tasks` changes into the merged commit: `e0961ed623fd`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: e0961ed62
+      what: 'DEV-2580 Sprint review counts Örs and örs as two statuses, and the field picker offers Übung and übung: letter case is ignored only for A to Z'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53224241891'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53224241891'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53224241891'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aff2a0669e530da74ee80d1f3fc8533a006066fb6889c8fe6e4c7bbd70a76a7f1
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A92281226b4c6bb36e5bf57483b1c793bb875d1758f0b1bd37b1e68dde235b6bc
@@ -115,6 +139,7 @@ description: |-
 tags:
 - spare
 - critical-change
+- live-pending
 history:
 - at: 2027-01-01T23:50:35.495036+00:00
   actor: claude
@@ -194,4 +219,10 @@ history:
   - field: tags
     old: spare, critical-change, review-passed
     new: spare, critical-change
+- at: 2027-01-02T00:57:03.173593+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare, critical-change
+    new: spare, critical-change, live-pending
 fix_provider: claude
