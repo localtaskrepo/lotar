@@ -5,7 +5,7 @@ type: Chore
 reporter: claude
 assignee: '@merge'
 created: 2027-01-01T08:12:19.105427+00:00
-modified: 2027-01-02T02:39:08.566094+00:00
+modified: 2027-01-02T02:59:09.580622+00:00
 effort: 1.67pt
 relationships:
   depends_on:
@@ -53,6 +53,33 @@ comments:
     - Not rerun: lint and `npm run test:changed` (docs only; the merge runs them).
     - Minor, filed as DEV-2591: `docs/developers/sse.md` was already behind the help page (no `usage_changed`, `waiting_for_you`).
   job: job-20270102T020834.329Z-13
+- date: 2027-01-02T02:59:08.312600+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2537` is in `main`.
+
+    - Rebased `agent/DEV-2537` onto `main` (`9d7134d49383`): `4c1977ed42e7`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 23 min on `4c1977ed42e7`: https://github.com/localtaskrepo/lotar/actions/runs/53236794924
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2537` onto `main` (`fd09263f8a52`): `bcb418a1940e`
+    - The CI run passed on `4c1977ed42e7`, and the rebase onto `main` was clean: `bcb418a1940e` landed without a new run
+    - Fast-forwarded `main` to `bcb418a1940e`
+    - Amended the pending `.tasks` changes into the merged commit: `54d3e28e3657`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 54d3e28e3
+      what: DEV-2537 List agent_queue_stalled among the SSE event kinds
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53236794924, on `4c1977ed42e7` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53236794924, on `4c1977ed42e7` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53236794924, on `4c1977ed42e7` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A13bbf2dc182e7f5d3e8fc34cadc0a8236fcba1ab6445faf079ec7c134595a37b
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A06e704580162f8b2e8b97c40f1af5731ee4757969fd92d3df4a255b4b7cef3d3
@@ -67,6 +94,7 @@ tags:
 - docs
 - spare
 - small-diff
+- live-pending
 history:
 - at: 2027-01-01T08:12:23.547382+00:00
   actor: claude
@@ -150,4 +178,10 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2536"]}'
+- at: 2027-01-02T02:59:09.580622+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: docs, spare, small-diff
+    new: docs, spare, small-diff, live-pending
 fix_provider: claude

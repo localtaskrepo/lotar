@@ -453,6 +453,8 @@ export interface GenericReferenceRemoveResponse {
 export interface CodeReferenceAddRequest {
     id: string
     code: string
+    /** The linked worktree whose files are meant; the checkout of the tasks folder without one. */
+    worktree?: string
 }
 
 export interface CodeReferenceAddResponse {
@@ -474,6 +476,8 @@ export interface FileReferenceAddRequest {
     id: string
     /** Repository-relative file path (never a managed attachments-store blob). */
     path: string
+    /** The linked worktree whose files are meant; the checkout of the tasks folder without one. */
+    worktree?: string
 }
 
 export interface FileReferenceAddResponse {
@@ -484,6 +488,8 @@ export interface FileReferenceAddResponse {
 export interface FileReferenceRemoveRequest {
     id: string
     path: string
+    /** The linked worktree whose files are meant; the checkout of the tasks folder without one. */
+    worktree?: string
 }
 
 export interface FileReferenceRemoveResponse {

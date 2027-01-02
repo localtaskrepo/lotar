@@ -20,7 +20,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
         let resolver = try_response!(resolve_tasks_dir());
 
         let mut storage = crate::storage::manager::Storage::new(&resolver.path);
-        match mutate(&mut storage, &payload.id, ReferenceKind::Link, &payload.url, true) {
+        match mutate(&mut storage, &payload.id, ReferenceKind::Link, &payload.url, true, None) {
             Ok(outcome) => {
                 publish_reference_change(&mut storage, resolver.path.as_path(), &outcome);
                 ok_json(200, json!({"data": crate::api_types::LinkReferenceAddResponse { task: outcome.task, added: outcome.changed }}))
@@ -44,7 +44,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
         let resolver = try_response!(resolve_tasks_dir());
 
         let mut storage = crate::storage::manager::Storage::new(&resolver.path);
-        match mutate(&mut storage, &payload.id, ReferenceKind::Link, &payload.url, false) {
+        match mutate(&mut storage, &payload.id, ReferenceKind::Link, &payload.url, false, None) {
             Ok(outcome) => {
                 publish_reference_change(&mut storage, resolver.path.as_path(), &outcome);
                 ok_json(200, json!({"data": crate::api_types::LinkReferenceRemoveResponse { task: outcome.task, removed: outcome.changed }}))
@@ -68,7 +68,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
         let resolver = try_response!(resolve_tasks_dir());
 
         let mut storage = crate::storage::manager::Storage::new(&resolver.path);
-        match mutate(&mut storage, &payload.id, ReferenceKind::Code, &payload.code, true) {
+        match mutate(&mut storage, &payload.id, ReferenceKind::Code, &payload.code, true, payload.worktree.as_deref()) {
             Ok(outcome) => {
                 publish_reference_change(&mut storage, resolver.path.as_path(), &outcome);
                 ok_json(200, json!({"data": crate::api_types::CodeReferenceAddResponse { task: outcome.task, added: outcome.changed }}))
@@ -92,7 +92,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
         let resolver = try_response!(resolve_tasks_dir());
 
         let mut storage = crate::storage::manager::Storage::new(&resolver.path);
-        match mutate(&mut storage, &payload.id, ReferenceKind::Code, &payload.code, false) {
+        match mutate(&mut storage, &payload.id, ReferenceKind::Code, &payload.code, false, None) {
             Ok(outcome) => {
                 publish_reference_change(&mut storage, resolver.path.as_path(), &outcome);
                 ok_json(200, json!({"data": crate::api_types::CodeReferenceRemoveResponse { task: outcome.task, removed: outcome.changed }}))
@@ -116,7 +116,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
         let resolver = try_response!(resolve_tasks_dir());
 
         let mut storage = crate::storage::manager::Storage::new(&resolver.path);
-        match mutate(&mut storage, &payload.id, ReferenceKind::File, &payload.path, true) {
+        match mutate(&mut storage, &payload.id, ReferenceKind::File, &payload.path, true, payload.worktree.as_deref()) {
             Ok(outcome) => {
                 publish_reference_change(&mut storage, resolver.path.as_path(), &outcome);
                 ok_json(200, json!({"data": crate::api_types::FileReferenceAddResponse { task: outcome.task, added: outcome.changed }}))
@@ -140,7 +140,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
         let resolver = try_response!(resolve_tasks_dir());
 
         let mut storage = crate::storage::manager::Storage::new(&resolver.path);
-        match mutate(&mut storage, &payload.id, ReferenceKind::File, &payload.path, false) {
+        match mutate(&mut storage, &payload.id, ReferenceKind::File, &payload.path, false, payload.worktree.as_deref()) {
             Ok(outcome) => {
                 publish_reference_change(&mut storage, resolver.path.as_path(), &outcome);
                 ok_json(200, json!({"data": crate::api_types::FileReferenceRemoveResponse { task: outcome.task, removed: outcome.changed }}))
@@ -169,7 +169,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
         let resolver = try_response!(resolve_tasks_dir());
 
         let mut storage = crate::storage::manager::Storage::new(&resolver.path);
-        match mutate(&mut storage, &payload.id, kind, &payload.value, true) {
+        match mutate(&mut storage, &payload.id, kind, &payload.value, true, None) {
             Ok(outcome) => {
                 publish_reference_change(&mut storage, resolver.path.as_path(), &outcome);
                 ok_json(200, json!({"data": crate::api_types::GenericReferenceAddResponse { task: outcome.task, added: outcome.changed }}))
@@ -198,7 +198,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
         let resolver = try_response!(resolve_tasks_dir());
 
         let mut storage = crate::storage::manager::Storage::new(&resolver.path);
-        match mutate(&mut storage, &payload.id, kind, &payload.value, false) {
+        match mutate(&mut storage, &payload.id, kind, &payload.value, false, None) {
             Ok(outcome) => {
                 publish_reference_change(&mut storage, resolver.path.as_path(), &outcome);
                 ok_json(200, json!({"data": crate::api_types::GenericReferenceRemoveResponse { task: outcome.task, removed: outcome.changed }}))

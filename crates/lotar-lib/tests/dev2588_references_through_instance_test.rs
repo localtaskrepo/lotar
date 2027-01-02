@@ -3,13 +3,16 @@
 //! when the command itself can't write the tasks folder.
 #![cfg(unix)]
 
+use crate::common::env_mutex::EnvVarGuard;
 use crate::dev1171_relationships_agent_through_instance_test::{Server, Workspace, lotar, serve, workspace};
+use lotar::api_server::{ApiServer, HttpRequest};
 use lotar::services::agent_queue_service::{canonical_tasks_dir, queue_hash};
 use serde_json::{Value, json};
+use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::fs::PermissionsExt;
-use std::path::Path;
-use std::process::Stdio;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
 
 const NOTE: &str = "Writing through the running instance at";
 
@@ -95,7 +98,11 @@ impl Drop for ReadOnly {
 
 /// Run `lotar task reference <args>`: whether it worked, its JSON answer, and stderr.
 fn reference(ws: &Workspace, args: &[&str]) -> (bool, Value, String) {
-    let out = lotar(ws).args(["--verbose", "--format", "json", "task", "reference"]).args(args).output().unwrap();
+    reference_as(lotar(ws), args)
+}
+
+fn reference_as(mut command: Command, args: &[&str]) -> (bool, Value, String) {
+    let out = command.args(["--verbose", "--format", "json", "task", "reference"]).args(args).output().unwrap();
     let stdout = String::from_utf8_lossy(&out.stdout);
     (out.status.success(), serde_json::from_str(&stdout).unwrap_or(Value::Null), String::from_utf8_lossy(&out.stderr).into_owned())
 }
@@ -220,8 +227,8 @@ fn a_refused_reference_reads_the_same_either_way() {
 }
 
 /// Call MCP `tools` one after another: the text of each answer.
-fn mcp(ws: &Workspace, tools: &[(&str, Value)]) -> Vec<Value> {
-    let mut server = lotar(ws).arg("mcp").stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().unwrap();
+fn mcp(mut command: Command, tools: &[(&str, Value)]) -> Vec<Value> {
+    let mut server = command.arg("mcp").stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().unwrap();
     let mut stdin = server.stdin.take().unwrap();
     let mut lines = BufReader::new(server.stdout.take().unwrap()).lines();
     let client = json!({"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "test", "version": "1"}});
@@ -257,17 +264,108 @@ fn mcp_reference_tools_go_through_the_instance() {
     for (kind, value) in kinds {
         let single = json!({"id": "TEST-1", "kind": kind, "value": value});
         let bulk = json!({"ids": ["TEST-1", "TEST-2"], "kind": kind, "value": value});
-        let added = mcp(&sandboxed.ws, &[("task_reference_add", single.clone()), ("task_bulk_reference_add", bulk.clone())]);
+        let added = mcp(lotar(&sandboxed.ws), &[("task_reference_add", single.clone()), ("task_bulk_reference_add", bulk.clone())]);
         assert_eq!(added[0]["changed"], true, "{added:?}");
         assert_eq!((&added[1]["updated"][0]["changed"], &added[1]["updated"][1]["changed"]), (&json!(false), &json!(true)), "{added:?}");
         for number in [1, 2] {
             assert_eq!(references(&served, number), json!([{kind: value}]));
         }
         assert_eq!(last_actor(&served, 2), "tester");
-        let removed = mcp(&sandboxed.ws, &[("task_reference_remove", single), ("task_bulk_reference_remove", bulk)]);
+        let removed = mcp(lotar(&sandboxed.ws), &[("task_reference_remove", single), ("task_bulk_reference_remove", bulk)]);
         assert_eq!((&removed[0]["changed"], &removed[1]["updated"][1]["changed"]), (&json!(true), &json!(true)), "{removed:?}");
         for number in [1, 2] {
             assert_eq!(references(&served, number), json!([]));
         }
     }
+}
+
+/// A linked worktree of `ws` without a tasks folder, as `git worktree add`
+/// leaves it when git ignores `.tasks`. Its `src/a.rs` is longer, and only
+/// it has `src/new.rs`.
+fn linked_worktree(ws: &Workspace) -> PathBuf {
+    let top = ws.root.join("wt");
+    let admin = ws.root.join(".git/worktrees/wt");
+    std::fs::create_dir_all(&admin).unwrap();
+    std::fs::create_dir_all(top.join("src")).unwrap();
+    std::fs::write(admin.join("gitdir"), format!("{}\n", top.join(".git").display())).unwrap();
+    std::fs::write(admin.join("commondir"), "../..\n").unwrap();
+    std::fs::write(admin.join("HEAD"), "ref: refs/heads/work\n").unwrap();
+    std::fs::write(top.join(".git"), format!("gitdir: {}\n", admin.display())).unwrap();
+    std::fs::write(top.join("src/a.rs"), "one\ntwo\nthree\n").unwrap();
+    std::fs::write(top.join("src/new.rs"), "new\nfile\n").unwrap();
+    top
+}
+
+/// The tickets are the main checkout's, the code is the worktree's, with an
+/// instance on the main checkout as without one.
+#[test]
+fn references_from_a_linked_worktree_name_its_own_files() {
+    for through in [false, true] {
+        let ws = repository();
+        let worktree = linked_worktree(&ws);
+        let _server = through.then(|| serve(&ws));
+        let command = |dir: &Path| {
+            let mut command = lotar(&ws);
+            command.current_dir(dir);
+            command
+        };
+        let absolute = worktree.join("src/new.rs").display().to_string();
+        for (kind, typed, saved) in [
+            ("file", "src/new.rs", "src/new.rs"),
+            ("file", absolute.as_str(), "src/new.rs"),
+            ("code", "src/new.rs#2", "src/new.rs#2"),
+            ("code", "src/a.rs#3", "src/a.rs#3"),
+        ] {
+            let (ok, _, stderr) = reference_as(command(&worktree.join("src")), &["add", kind, "TEST-1", typed]);
+            assert!(ok, "{typed}: {stderr}");
+            assert_eq!(stderr.contains(NOTE), through, "{stderr}");
+            assert_eq!(references(&ws, 1), json!([{kind: saved}]), "{typed}");
+            // A code reference is removed by its saved text.
+            let typed = if kind == "code" { saved } else { typed };
+            let (ok, answer, stderr) = reference_as(command(&worktree), &["remove", kind, "TEST-1", typed]);
+            assert!(ok && answer["changed"] == true, "{typed}: {stderr}");
+            assert_eq!(references(&ws, 1), json!([]), "{typed}");
+
+            let reference = json!({"id": "TEST-1", "kind": kind, "value": typed});
+            let answers = mcp(command(&worktree), &[("task_reference_add", reference.clone()), ("task_reference_remove", reference)]);
+            assert_eq!((&answers[0]["changed"], &answers[1]["changed"]), (&json!(true), &json!(true)), "{typed}: {answers:?}");
+        }
+        let (ok, _, stderr) = reference_as(command(&worktree), &["add", "code", "TEST-1", "src/a.rs#4"]);
+        assert!(!ok && stderr.contains("Reference line 4 exceeds file length 3"), "{stderr}");
+        let (ok, _, stderr) = reference(&ws, &["add", "file", "TEST-1", "src/new.rs"]);
+        assert!(!ok && stderr.contains("Reference target not found"), "the main checkout has no such file: {stderr}");
+    }
+}
+
+/// A request can't make the instance look at a folder git doesn't list as a
+/// worktree of the repository, also not one whose `.git` file claims to be.
+#[test]
+fn a_reference_request_names_only_a_worktree_of_the_repository() {
+    let ws = repository();
+    let worktree = linked_worktree(&ws);
+    let claims = ws.root.join("claims");
+    std::fs::create_dir_all(claims.join("src")).unwrap();
+    std::fs::copy(worktree.join(".git"), claims.join(".git")).unwrap();
+    std::fs::write(claims.join("src/new.rs"), "new\n").unwrap();
+    let _tasks_dir = EnvVarGuard::set("LOTAR_TASKS_DIR", &ws.fixtures.tasks_root.to_string_lossy());
+    let mut api = ApiServer::new();
+    lotar::routes::initialize(&mut api);
+    let send = |path: &str, body: Value| {
+        let response = api.handle_request(&HttpRequest {
+            method: "POST".to_string(),
+            path: format!("/api/tasks/references/{path}"),
+            query: HashMap::new(),
+            headers: HashMap::new(),
+            body: serde_json::to_vec(&body).unwrap(),
+        });
+        (response.status, String::from_utf8_lossy(&response.body).into_owned())
+    };
+    for folder in [claims, worktree.join("src"), ws.root.join("gone"), PathBuf::from("/")] {
+        for (path, field) in [("file/add", "path"), ("file/remove", "path"), ("code/add", "code")] {
+            let (status, body) = send(path, json!({"id": "TEST-1", field: "src/new.rs", "worktree": folder}));
+            assert!(status == 400 && body.contains("is not a worktree of this repository"), "{path} {}: {status} {body}", folder.display());
+        }
+    }
+    let (status, body) = send("file/add", json!({"id": "TEST-1", "path": "src/new.rs", "worktree": worktree}));
+    assert_eq!(status, 200, "{body}");
 }

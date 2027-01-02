@@ -6982,6 +6982,10 @@
           "code": {
             "type": "string",
             "description": "Code reference token in the form path#Lstart-Lend."
+          },
+          "worktree": {
+            "type": "string",
+            "description": "Absolute path of the linked git worktree whose files are meant, one git lists for this repository; any other folder is refused with 400. Without it, the checkout of the tasks folder."
           }
         },
         "required": [
@@ -7046,6 +7050,10 @@
           "path": {
             "type": "string",
             "description": "Repository-relative file path; must resolve inside the repository root and outside the managed attachments store."
+          },
+          "worktree": {
+            "type": "string",
+            "description": "Absolute path of the linked git worktree whose files are meant, one git lists for this repository; any other folder is refused with 400. Without it, the checkout of the tasks folder."
           }
         },
         "required": [
@@ -7077,6 +7085,10 @@
           },
           "path": {
             "type": "string"
+          },
+          "worktree": {
+            "type": "string",
+            "description": "Absolute path of the linked git worktree whose files are meant, one git lists for this repository; any other folder is refused with 400. Without it, the checkout of the tasks folder."
           }
         },
         "required": [

@@ -31,24 +31,35 @@ pub struct ReferenceChange {
 }
 
 /// Add or remove one reference of `id` in the files. The caller runs the
-/// post-commit hooks; no lock is held any more when this returns.
-pub fn mutate(storage: &mut Storage, id: &str, kind: ReferenceKind, value: &str, add: bool) -> LoTaRResult<ReferenceMutationOutcome> {
+/// post-commit hooks; no lock is held any more when this returns. `worktree`
+/// is the linked worktree whose code a file or code reference names, for a
+/// command that ran in one.
+pub fn mutate(storage: &mut Storage, id: &str, kind: ReferenceKind, value: &str, add: bool, worktree: Option<&str>) -> LoTaRResult<ReferenceMutationOutcome> {
     match (kind, add) {
         (ReferenceKind::Link, true) => ReferenceService::attach_link_reference(storage, id, value),
         (ReferenceKind::Link, false) => ReferenceService::detach_link_reference(storage, id, value),
-        (ReferenceKind::Code, true) => ReferenceService::attach_code_reference(storage, &repo_root(storage)?, id, value),
+        (ReferenceKind::Code, true) => ReferenceService::attach_code_reference(storage, &repo_root(storage, worktree)?, id, value),
         // Matches the stored text only, so it works outside a repository too.
         (ReferenceKind::Code, false) => ReferenceService::detach_code_reference(storage, id, value),
-        (ReferenceKind::File, true) => ReferenceService::attach_file_reference(storage, &repo_root(storage)?, id, value),
-        (ReferenceKind::File, false) => ReferenceService::detach_file_reference(storage, &repo_root(storage)?, id, value),
+        (ReferenceKind::File, true) => ReferenceService::attach_file_reference(storage, &repo_root(storage, worktree)?, id, value),
+        (ReferenceKind::File, false) => ReferenceService::detach_file_reference(storage, &repo_root(storage, worktree)?, id, value),
         (ReferenceKind::Jira | ReferenceKind::Github, true) => ReferenceService::attach_platform_reference(storage, id, kind.as_str(), value),
         (ReferenceKind::Jira | ReferenceKind::Github, false) => ReferenceService::detach_platform_reference(storage, id, kind.as_str(), value),
         (ReferenceKind::Attachment, _) => mutate_attachment(storage, id, value, add),
     }
 }
 
-fn repo_root(storage: &Storage) -> LoTaRResult<PathBuf> {
-    crate::workspace::code_repo_root(&storage.root_path).ok_or_else(|| "Unable to locate git repository".into())
+/// The checkout whose files a reference names. A `worktree` a request names
+/// must be one git lists for the repository of the tasks folder, so no caller
+/// can point the instance at another folder.
+fn repo_root(storage: &Storage, worktree: Option<&str>) -> LoTaRResult<PathBuf> {
+    let root = crate::workspace::code_repo_root(&storage.root_path).ok_or("Unable to locate git repository")?;
+    let Some(worktree) = worktree else { return Ok(root) };
+    Path::new(worktree)
+        .canonicalize()
+        .ok()
+        .filter(|dir| crate::utils::git::checkout_tops(&root).contains(dir))
+        .ok_or_else(|| LoTaRError::ValidationError(format!("'{worktree}' is not a worktree of this repository")))
 }
 
 /// Attach or detach a file of the store the task's project configures, under
@@ -77,7 +88,7 @@ pub fn project_config(root: &Path, id: &str) -> LoTaRResult<ResolvedConfig> {
 /// the files with the post-commit hooks run here.
 pub fn change(storage: &mut Storage, id: &str, kind: ReferenceKind, value: &str, add: bool, note: &dyn Fn(&str)) -> LoTaRResult<ReferenceChange> {
     let action = if add { "add" } else { "remove" };
-    let (path, body) = match kind {
+    let (path, mut body) = match kind {
         ReferenceKind::Link => (format!("link/{action}"), json!({ "id": id, "url": value })),
         ReferenceKind::Code => (format!("code/{action}"), json!({ "id": id, "code": value })),
         ReferenceKind::File => (format!("file/{action}"), json!({ "id": id, "path": value })),
@@ -86,10 +97,17 @@ pub fn change(storage: &mut Storage, id: &str, kind: ReferenceKind, value: &str,
         }
     };
     let root = storage.root_path.clone();
+    // The instance runs elsewhere: it can't tell which worktree's code is meant.
+    if (kind == ReferenceKind::File || (kind == ReferenceKind::Code && add))
+        && crate::workspace::worktree_code_dir(&root).is_some()
+        && let Some(worktree) = crate::workspace::code_repo_root(&root)
+    {
+        body["worktree"] = json!(worktree);
+    }
     if let Some(answer) = send(&root, project_of(&root, id).as_deref(), note, &format!("/api/tasks/references/{path}"), &body) {
         return data(answer?);
     }
-    let outcome = mutate(storage, id, kind, value, add)?;
+    let outcome = mutate(storage, id, kind, value, add, None)?;
     ReferenceService::dispatch_post_commit(storage, &outcome);
     Ok(ReferenceChange { task: outcome.task, changed: outcome.changed })
 }
