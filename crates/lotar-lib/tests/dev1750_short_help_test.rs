@@ -143,3 +143,31 @@ fn the_job_instructions_edit_and_upload_commands_run() {
     assert_eq!(task["tags"], serde_json::json!(["new"]), "{shown}");
     assert_eq!(task["references"].as_array().map(Vec::len), Some(2), "{shown}");
 }
+
+/// DEV-2603: both ways the job prompt links a waiting ticket run as written, and `show` lists
+/// the link on the ticket that waits.
+#[test]
+fn the_job_instructions_depends_on_forms_link_the_waiting_ticket() {
+    let docs = std::fs::read_to_string(std::path::Path::new(env!("REPO_ROOT")).join("docs/help/agent-instructions.md")).unwrap();
+    let line = |start: &str| docs.lines().find_map(|line| line.strip_prefix("\"${{lotar.bin}}\" ").filter(|line| line.starts_with(start))).expect(start);
+    let dir = workspace();
+    let add = |title: &str, options: &str| {
+        let created: serde_json::Value = serde_json::from_str(&run_line(dir.path(), &format!("add \"{title}\" {options} --format json"))).unwrap();
+        created["task"]["id"].as_str().expect("an ID").to_string()
+    };
+
+    let other = add("Other", "");
+    let (link, note) = line("task relationships add ").split_once('#').unwrap();
+    assert_eq!(note.trim(), "this ticket waits for <OTHER-ID>");
+    run_line(dir.path(), &link.replace("${{ticket.id}}", "AUTH-12").replace("<OTHER-ID>", &other));
+
+    let (_, option) = line("add ").split_once("if it waits: ").unwrap();
+    let new = add("New", &option.split(';').next().unwrap().replace("<ID>", &other));
+
+    for waiting in ["AUTH-12", new.as_str()] {
+        let shown = run_line(dir.path(), &format!("show {waiting}"));
+        assert!(shown.contains(&format!("Depends on: {other}")), "{shown}");
+    }
+    let shown = run_line(dir.path(), &format!("show {other}"));
+    assert!(shown.contains("Blocks: ") && !shown.contains("Depends on"), "{shown}");
+}

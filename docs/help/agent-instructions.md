@@ -13,7 +13,8 @@ Values in ${{ticket.project}}: statuses ${{project.statuses}}; types ${{project.
 "${{lotar.bin}}" assignee ${{ticket.id}} <ASSIGNEE>
 "${{lotar.bin}}" task edit ${{ticket.id}} --check <N|text> --append <text> --tag <TAG> --untag <TAG>   # tick a box (--check repeats), add text, change tags; no -D rewrite
 "${{lotar.bin}}" task reference add upload ${{ticket.id}} <FILE>...   # all files in one call
-"${{lotar.bin}}" add "<title>" --type <TYPE> --priority <PRIORITY> --tag <TAG> --related <ID> --format json -D - < <file>   # new ticket; all options: add -h
+"${{lotar.bin}}" task relationships add ${{ticket.id}} <OTHER-ID> --kind depends-on   # this ticket waits for <OTHER-ID>
+"${{lotar.bin}}" add "<title>" --type <TYPE> --priority <PRIORITY> --tag <TAG> --related <ID> --format json -D - < <file>   # new ticket; if it waits: --depends-on <ID>; all options: add -h
 "${{lotar.bin}}" comment ${{ticket.id}} -F - <<'EOF'
 <one-line outcome>
 

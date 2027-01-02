@@ -1636,10 +1636,11 @@ fn built_in_instructions_retry_a_sandbox_blocked_command_before_a_handback() {
 /// DEV-620: the built-in instructions were 3.9k characters in every job; they say the same in two thirds.
 /// DEV-1750 raised the limit from 2600 for the `lotar add` line, which saves agents the help page,
 /// DEV-1802 from 2760 for the project's statuses (also the waiting ones), types and priorities, which saves them `config show`,
-/// DEV-2601 from 2950 for uploads of several files and the tag options of `task edit`, which save a call per file and the help.
+/// DEV-2601 from 2950 for uploads of several files and the tag options of `task edit`, which save a call per file and the help,
+/// DEV-2603 from 3100 for the link to a ticket this one waits for, which a third of the agents looked up in the help.
 #[test]
 fn built_in_instructions_stay_short() {
-    assert!(DEFAULT_AGENT_INSTRUCTIONS.chars().count() <= 3100, "{} characters", DEFAULT_AGENT_INSTRUCTIONS.chars().count());
+    assert!(DEFAULT_AGENT_INSTRUCTIONS.chars().count() <= 3260, "{} characters", DEFAULT_AGENT_INSTRUCTIONS.chars().count());
 }
 
 #[test]
