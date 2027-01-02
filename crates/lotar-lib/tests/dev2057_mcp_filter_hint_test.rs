@@ -9,6 +9,7 @@ const TEXT: &str = r#""asignee:" is no filter, so it was searched as text. Did y
 const FIELD: &str = r#"No ticket here has a field "asignee". Did you mean "assignee:"?"#;
 const EMPTY_HINT: &str = r#""tag:" has no value, so it can't filter. Write the value right after the colon."#;
 const OPERATOR: &str = r#""OR" between filters was searched as text. Filters are combined already: a ticket must match them all. Write several values of one filter in one: tag:a,b."#;
+const PARENTHESES: &str = "Parentheses don't group filters: they are read as part of the words and values. Filters are combined already: a ticket must match them all. Write several values of one filter in one: tag:a,b.";
 const BACKLOGS: [&str; 2] = ["sprint_backlog", "release_backlog"];
 
 /// `CP` declares `iteration`, `OP` declares `wave`; `area` is on a listed
@@ -52,6 +53,7 @@ fn an_empty_list_names_the_misspelled_filter() {
         ("tag:", EMPTY_HINT),
         ("status: todo", r#""status:" has no value, so it can't filter. Write the value right after the colon."#),
         ("assignee:bob OR assignee:alice", OPERATOR),
+        ("(assignee:bob OR assignee:alice)", PARENTHESES),
         ("asignee:bob asignee=bob", &format!("{TEXT} {FIELD}")),
     ] {
         let found = list("task_list", query);

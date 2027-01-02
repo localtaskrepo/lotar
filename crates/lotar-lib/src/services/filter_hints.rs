@@ -3,7 +3,8 @@
 //! found" (DEV-1644, DEV-1957, DEV-2057, DEV-2404), and its refusal where the
 //! query picks tickets to change (DEV-2063, DEV-2068). Also what they say when
 //! most results match only in a comment (DEV-2291), or when nothing matches a
-//! query with `OR` or `AND` between filters (DEV-2585).
+//! query with `OR` or `AND` between filters (DEV-2585) or parentheses around
+//! them (DEV-2587).
 
 use crate::api_types::TaskDTO;
 use crate::cli::handlers::stats::common::scope_configs;
@@ -14,7 +15,7 @@ use crate::services::task_query::{SortKey, SortSpec};
 use crate::storage::DeletionFilter;
 use crate::storage::layout::ArchiveFilter;
 use crate::storage::manager::Storage;
-use crate::utils::search_syntax::{UnknownKey, empty_filters, operator_between_filters, undeclared_fields, unknown_keys};
+use crate::utils::search_syntax::{UnknownKey, empty_filters, has_parenthesized_filter, operator_between_filters, undeclared_fields, unknown_keys};
 use crate::utils::text_search::{SearchQuery, Searchable};
 use crate::workspace::TasksDirectoryResolver;
 use jiff::Timestamp;
@@ -104,8 +105,8 @@ pub fn selected_tasks(
 /// The hints for the query `text`: about every unknown filter after an empty
 /// result, else about the excluded ones that look misspelled, which leave
 /// nothing out. The same for filters without a value, for which the text alone
-/// is enough. After an empty result also about an `OR` or `AND` between
-/// filters. `configs` are those the query was resolved with,
+/// is enough. After an empty result also about parentheses around filters,
+/// else about an `OR` or `AND` between them. `configs` are those the query was resolved with,
 /// `project_configs` loads the ones of every listed project, `find` answers a
 /// query over their tickets.
 pub fn filter_hints(
@@ -123,7 +124,9 @@ pub fn filter_hints(
         .collect();
     let empty = empty_filters(text).into_iter().filter(|filter| nothing_found || filter.excluded);
     hints.extend(empty.map(|filter| format!("\"{}:\" has no value, so it can't filter. Write the value right after the colon.", filter.key)));
-    if let Some(operator) = operator_between_filters(text).filter(|_| nothing_found) {
+    if nothing_found && has_parenthesized_filter(text) {
+        hints.push(format!("{PARENTHESES_PROBLEM} {OPERATOR_ADVICE}"));
+    } else if let Some(operator) = operator_between_filters(text).filter(|_| nothing_found) {
         hints.push(format!("\"{operator}\" between filters was searched as text. {OPERATOR_ADVICE}"));
     }
     match absent_fields(text, nothing_found, project_configs, find) {
@@ -177,7 +180,9 @@ pub fn comment_matches_hint<'a>(
     })
 }
 
-/// What to write instead of an `OR` or `AND` between filters.
+pub(super) const PARENTHESES_PROBLEM: &str = "Parentheses don't group filters: they are read as part of the words and values.";
+
+/// What to write instead of parentheses around filters, or an `OR` or `AND` between them.
 pub(super) const OPERATOR_ADVICE: &str = "Filters are combined already: a ticket must match them all. Write several values of one filter in one: tag:a,b.";
 
 pub(super) fn declared_fields<'a>(configs: &[&'a ResolvedConfig]) -> Vec<&'a str> {

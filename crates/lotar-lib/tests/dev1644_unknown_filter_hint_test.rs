@@ -130,6 +130,39 @@ fn an_operator_between_filters_is_named_when_nothing_is_found() {
     assert!(text.contains("CP-1") && !text.contains("CP-2") && !text.contains("between filters"), "{text}");
 }
 
+/// DEV-2587: no suggested command is made of the pieces.
+#[test]
+fn parentheses_around_filters_are_named_when_nothing_is_found() {
+    let ws = workspace();
+    let hint = "Parentheses don't group filters: they are read as part of the words and values. Filters are combined already: a ticket must match them all. Write several values of one filter in one: tag:a,b.";
+    for args in [
+        &["(tag:a OR tag:b)"][..],
+        &["(tag:a or tag:b)"],
+        &["(tag:a", "OR", "tag:b)"],
+        &["(tag:a OR tag:b)", "--all-repos"],
+        &["(tag:a) OR (tag:b)"],
+        &["(giraffe OR zebra tag:a)"],
+        &["(title:giraffe OR title:zebra)"],
+        &["(tag:a tag:c OR tag:b)"],
+    ] {
+        let (text, _) = list(&ws, args);
+        assert!(text.contains("No tasks found matching the search criteria.") && text.contains(hint), "{args:?}: {text}");
+        assert!(!text.contains("Every word must match") && !text.contains("between filters"), "{args:?}: {text}");
+    }
+    let (text, _) = list(&ws, &["(giraffe zebra)"]);
+    assert!(!text.contains(hint) && text.contains(r"for any of them: lotar list '/\(giraffe|zebra\)/'"), "{text}");
+    let json = silent_in(ws.path()).text_ok(&["--format", "json", "list", "(tag:a OR tag:b)"]);
+    assert!(!json.contains("Parentheses"), "{json}");
+    // They stay search text, so a ticket with that text is found, without a hint.
+    let ticket = ws.path().join(".tasks/CP/1.yml");
+    std::fs::write(&ticket, std::fs::read_to_string(&ticket).unwrap().replace("Hub page", "Hub (tag:a) page")).unwrap();
+    let (text, _) = list(&ws, &["(tag:a)"]);
+    assert!(text.contains("CP-1") && !text.contains("CP-2") && !text.contains(hint), "{text}");
+    // The command for plain words runs and finds them as written.
+    let (text, _) = list(&ws, &[r"/\(tag|zebra\)/"]);
+    assert!(text.contains("CP-1"), "{text}");
+}
+
 #[test]
 fn this_hint_replaces_the_one_for_several_words() {
     let ws = workspace();

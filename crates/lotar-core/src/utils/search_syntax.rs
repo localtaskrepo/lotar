@@ -675,23 +675,65 @@ pub fn empty_filters(input: &str) -> Vec<EmptyFilter> {
 /// (DEV-2585). It is search text, no operator. Quoted, in a regular expression
 /// or next to a search word, it is text on purpose and left out.
 pub fn operator_between_filters(input: &str) -> Option<&'static str> {
-    const MARK: &str = "\u{e000}";
     // `q=` replaces the words.
     if parse(input).filters.contains_key("q") {
         return None;
     }
-    let tokens: Vec<String> = split_top_level(input, char::is_whitespace).into_iter().filter(|token| !token.is_empty()).collect();
+    let tokens = tokens(input);
     let is_filter = |token: &str| !parse(token).filters.is_empty();
-    // Not where it is part of a `/regex with spaces/`.
-    let is_word = |index: usize| {
-        let mut marked = tokens.clone();
-        marked[index] = MARK.to_string();
-        SearchQuery::parse(&parse(&marked.join(" ")).text).unscoped_words().any(|word| word == MARK)
-    };
     tokens.windows(3).enumerate().find_map(|(before, near)| {
         let operator = ["OR", "AND"].into_iter().find(|operator| near[1] == *operator)?;
-        (is_filter(&near[0]) && is_filter(&near[2]) && is_word(before + 1)).then_some(operator)
+        (is_filter(&near[0]) && is_filter(&near[2]) && !in_pattern(&tokens, before + 1)).then_some(operator)
     })
+}
+
+/// Whether `input` puts parentheses around a filter or a scoped word such as
+/// `title:x`: `(tag:a OR tag:b)`, `(login tag:a)` (DEV-2587). They group
+/// nothing, but become part of the words and values. Quoted or in a regular
+/// expression they are text on purpose and left out.
+pub fn has_parenthesized_filter(input: &str) -> bool {
+    // `q=` replaces the words.
+    if parse(input).filters.contains_key("q") {
+        return false;
+    }
+    let is_filter = |token: &str| {
+        let parsed = parse(token);
+        let text = SearchQuery::parse(&parsed.text);
+        let is_scoped = !token.starts_with('-') && !parsed.text.is_empty() && !text.has_phrase_or_pattern() && text.unscoped_words().next().is_none();
+        !parsed.filters.is_empty() || is_scoped
+    };
+    let count = |token: &str, paren: char| token.matches(paren).count();
+    let tokens = tokens(input);
+    let mut is_open = false;
+    for (index, token) in tokens.iter().enumerate() {
+        let opened = token.strip_prefix('-').unwrap_or(token);
+        let inner = opened.trim_start_matches('(');
+        if inner.len() < opened.len() && !in_pattern(&tokens, index) {
+            if is_filter(inner) {
+                return true;
+            }
+            is_open |= count(token, '(') > count(token, ')');
+        } else if is_open && token.ends_with(')') && count(token, ')') > count(token, '(') {
+            if is_filter(token) {
+                return true;
+            }
+            is_open = false;
+        }
+    }
+    false
+}
+
+/// The parts of `input` between spaces outside quotes.
+fn tokens(input: &str) -> Vec<String> {
+    split_top_level(input, char::is_whitespace).into_iter().filter(|token| !token.is_empty()).collect()
+}
+
+/// Whether the token at `index` is part of a `/regex with spaces/`.
+fn in_pattern(tokens: &[String], index: usize) -> bool {
+    const MARK: &str = "\u{e000}";
+    let mut marked = tokens.to_vec();
+    marked[index] = MARK.to_string();
+    !SearchQuery::parse(&parse(&marked.join(" ")).text).unscoped_words().any(|word| word == MARK)
 }
 
 /// The keys of `key=value` filters in `input`, each once, that are no filter,
@@ -782,6 +824,7 @@ mod tests {
             ("hub -status:Done zebra", "/hub|zebra/ -status:Done"),
             ("send-as status:\"In Progress\" footer", "/send-as|footer/ status:\"In Progress\""),
             ("a.b c++ (x|y) $HOME", r"/a\.b|c\+\+|\(x\|y\)|\$HOME/"),
+            ("(hub zebra)", r"/\(hub|zebra\)/"),
             ("src/cli docs/", "/src/cli|docs//"),
             ("don't stop", r"/don\x27t|stop/"),
             ("login redirect -oauth title:fix", "/login|redirect/ -oauth title:fix"),
@@ -872,6 +915,47 @@ mod tests {
             "tag:a OR tag:b q=hub",
         ] {
             assert_eq!(operator_between_filters(input), None, "{input}");
+        }
+    }
+
+    #[test]
+    fn parentheses_around_filters_are_found() {
+        for input in [
+            "(tag:a OR tag:b)",
+            "(tag:a or tag:b)",
+            "( (tag:a) OR tag:b )",
+            "((tag:a AND priority:high) OR tag:b)",
+            "(tag:a)",
+            "(-tag:a login)",
+            "-(tag:a OR tag:b)",
+            "hub (status:\"In Progress\" OR tag:b)",
+            "(area=x OR affects>=1)",
+            "(login tag:a)",
+            "(login OR oauth tag:a) hub",
+            "(title:hub OR title:zebra)",
+            "(login title:hub)",
+            "/x y/ (tag:a)",
+        ] {
+            assert!(has_parenthesized_filter(input), "{input}");
+        }
+        for input in [
+            "",
+            "()",
+            "tag:a OR tag:b",
+            "(hub zebra)",
+            "(hub OR zebra) tag:a",
+            "(hub zebra) tag:f(x)",
+            "(hub -zebra)",
+            "(error:42 http://example.org/a)",
+            "tag:a)",
+            "call(tag:a)",
+            "\"(tag:a OR tag:b)\"",
+            "tag:\"(a)\"",
+            "/(tag:a|tag:b)/",
+            "/x (tag:a y/",
+            "(tag:a) q=hub",
+        ] {
+            assert!(!has_parenthesized_filter(input), "{input}");
         }
     }
 

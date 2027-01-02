@@ -1,7 +1,7 @@
 //! `notifications.waiting_filter` (DEV-2571): which waiting tickets are announced, as a query in the language of
 //! `lotar list`. Only the notifications read it.
 
-use super::filter_hints::{OPERATOR_ADVICE, declared_fields, filter_advice};
+use super::filter_hints::{OPERATOR_ADVICE, PARENTHESES_PROBLEM, declared_fields, filter_advice};
 use crate::config::candidate::ConfigScope;
 use crate::config::operations::canonicalize_field_name;
 use crate::config::persistence::load_project_config_from_dir;
@@ -10,7 +10,7 @@ use crate::config::types::ResolvedConfig;
 use crate::config::validation::errors::{ValidationError, ValidationResult};
 use crate::services::task_list::{TaskQuery, TaskQueryInput};
 use crate::storage::transaction::MultiFileTransaction;
-use crate::utils::search_syntax::{self, empty_filters, operator_between_filters, undeclared_fields, unknown_keys};
+use crate::utils::search_syntax::{self, empty_filters, has_parenthesized_filter, operator_between_filters, undeclared_fields, unknown_keys};
 use std::path::Path;
 
 const FIELD: &str = "notifications.waiting_filter";
@@ -21,8 +21,8 @@ pub fn configured(config: &ResolvedConfig) -> Option<&str> {
 }
 
 /// The query `text` stands for among the tickets of `project`, whose configuration is `config`; else what is wrong with
-/// it. Stricter than `lotar list`: a word that looks like a filter or
-/// an operator but is none would keep every ticket quiet.
+/// it. Stricter than `lotar list`: a word that looks like a filter, an
+/// operator or a group but is none would keep every ticket quiet.
 pub fn resolve(text: &str, config: &ResolvedConfig, project: Option<&str>, tasks_root: &Path) -> Result<TaskQuery, String> {
     let declared = declared_fields(&[config]);
     if let Some(unknown) = unknown_keys(text, &declared).first() {
@@ -33,6 +33,9 @@ pub fn resolve(text: &str, config: &ResolvedConfig, project: Option<&str>, tasks
     }
     if let Some(unknown) = undeclared_fields(text, &declared).first() {
         return Err(format!("\"{}\" is no filter and no field in custom.fields. {}", unknown.key, filter_advice(unknown)));
+    }
+    if has_parenthesized_filter(text) {
+        return Err(format!("{PARENTHESES_PROBLEM} {OPERATOR_ADVICE}"));
     }
     if let Some(operator) = operator_between_filters(text) {
         return Err(format!("\"{operator}\" between filters is search text. {OPERATOR_ADVICE}"));

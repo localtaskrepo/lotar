@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2027-01-01T11:54:16.481398+00:00
-modified: 2027-01-02T02:10:56.376822+00:00
+modified: 2027-01-02T02:34:31.755378+00:00
 effort: 2.19pt
 relationships:
   related:
@@ -108,6 +108,32 @@ comments:
     lotar's merge needs the merge agent: rebasing `agent/DEV-2551` onto `main` conflicts in `crates/lotar-agent/tests/fixtures/config_canonical_golden.txt`, `crates/lotar-core/src/config/resolution.rs`, `crates/lotar-core/tests/fixtures/config_canonical_golden.txt`; lotar aborted the rebase, `agent/DEV-2551` is unchanged.
   report:
     next: The merge agent takes over in a new session
+- date: 2027-01-02T02:34:21.273729+00:00
+  author: claude
+  text: |-
+    Merged into `main` and pushed: `review.states` now decides which statuses only the reporter and `review.reviewers` can move a ticket out of.
+
+    - **Conflict with DEV-2571:** both tickets added a config key in `config/resolution.rs`; both keys are kept.
+    - **Fixtures:** both `config_canonical_golden.txt` files were regenerated, and the field count in `merge_golden_tests.rs` is now 53. Many home/global labels in them swapped: the test alternates them by key position, and there is one more key.
+    - **Checks:** all CI jobs passed on `be3079b1f`. The merged commit `f90f98388` adds only the pending ticket files under `.tasks`.
+    - **Trust:** no rules or agent profiles changed; `lotar trust --status` says Trusted.
+    - **Not from this ticket:** `repos.ts localtaskrepo/lotar` lists 4 open findings: the merged `DEV-1620` worktree can be removed, `.tasks/DEV/automation.yml` is behind the standards copy, `DEV-1473` and `DEV-1471` are past due, and `DEV-1439` has an untracked follow-up step.
+  report:
+    commits:
+    - hash: f90f98388
+      what: review.states names the statuses only the reporter and review.reviewers can move a ticket out of
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53234419770, on be3079b1f'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53234419770, on be3079b1f'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/53234419770, on be3079b1f'
+    next: None for this ticket; it reaches users with the next release
+  job: job-20270102T020924.878Z-15
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A451b1328941664e731e8226b87998453c28660403bce807680c156dff841812f
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A02343785d64ca630ce1ffbe72d176f072e9b658e7fd965ff19b7b53cfabac7d7
@@ -147,6 +173,7 @@ description: |-
 tags:
 - critical-change
 - spare
+- live-pending
 history:
 - at: 2027-01-01T11:54:17.607976+00:00
   actor: claude
@@ -307,4 +334,10 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A85be87cd9f663c823a7cbe85dbc298e9937afae7c3a5a2280b106ccf00771af5
+- at: 2027-01-02T02:34:31.755378+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: critical-change, spare
+    new: critical-change, spare, live-pending
 fix_provider: claude
