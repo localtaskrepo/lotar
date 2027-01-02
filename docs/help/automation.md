@@ -841,7 +841,7 @@ The actor is the name the ticket's history would record ([Identity & Users](iden
 - a person in the web UI, recognised by the `Origin` header a browser sends with every change
 - a [trusted service](#trusted-services), for the names it may speak for
 
-Anything else is unverified: a script or a scheduled command that isn't a trusted service's, an MCP client that isn't a job's, a REST request with only a name, and a change [held until a job ends](agent.md#status-and-assignee-during-a-job). A program can send the `Origin` header too, and then counts as a person in the web UI, under the name of the user `lotar serve` runs as. So `actor_verified` tells a person from a script or an agent that uses LoTaR the normal way, not from a program that poses as the web UI.
+Anything else is unverified: a script or a scheduled command that isn't a trusted service's, an MCP client that isn't a job's, a REST request with only a name, and a change [held until a job ends](agent.md#status-and-assignee-during-a-job). A program can pose as a person, though: it can send the `Origin` header too, and then counts as the user `lotar serve` runs as, or run `lotar` in a pseudo-terminal without the variables that mark an agent's shell. So `actor_verified` tells a person from a script or an agent that uses LoTaR the normal way, not from one that poses as the web UI or a terminal.
 
 This rule takes an approval only from `mallox` in person, within that limit:
 
